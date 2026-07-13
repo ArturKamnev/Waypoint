@@ -71,7 +71,6 @@ export async function createLearningProject(
       direction: input.direction,
       current_level: input.currentLevel,
       weekly_hours: input.weeklyHours,
-      status: "draft",
     })
     .select(projectColumns)
     .single<LearningProject>()

@@ -1,6 +1,6 @@
 begin;
 
-select plan(11);
+select plan(16);
 
 select has_table('public', 'learning_projects', 'learning_projects table exists');
 select has_column('public', 'learning_projects', 'deleted_at', 'projects support soft delete');
@@ -47,6 +47,34 @@ select throws_ok(
   'new row violates row-level security policy for table "learning_projects"',
   'RLS prevents user_id spoofing on insert'
 );
+select lives_ok(
+  $$insert into public.learning_projects (user_id, title, raw_goal, direction, current_level, weekly_hours) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'RLS insert project', 'Create a project with the authenticated owner and database defaults.', 'python', 'beginner', 3)$$,
+  'an authenticated user creates a project for themselves'
+);
+select is(
+  (select user_id from public.learning_projects where title = 'RLS insert project'),
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'::uuid,
+  'the created project keeps the authenticated user id'
+);
+select is(
+  (select status from public.learning_projects where title = 'RLS insert project'),
+  'draft',
+  'the database assigns draft status without client access to status'
+);
+select throws_ok(
+  $$delete from public.learning_projects where id = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'$$,
+  '42501',
+  'permission denied for table learning_projects',
+  'an authenticated user cannot hard-delete another project'
+);
+set local role anon;
+select throws_ok(
+  $$insert into public.learning_projects (user_id, title, raw_goal) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'Guest project', 'A guest must never be allowed to create a learning project.')$$,
+  '42501',
+  'permission denied for table learning_projects',
+  'a guest cannot create a project'
+);
+set local role authenticated;
 select lives_ok(
   $$update public.learning_projects set deleted_at = now() where id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'$$,
   'a user can soft delete their own project'
