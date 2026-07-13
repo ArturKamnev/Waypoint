@@ -41,7 +41,7 @@ After changing any Vercel server environment value, create a new production depl
 
 ## Deploy and rollback
 
-Deploy from the repository root with Node 22 and pnpm 11. The Vercel project uses the root workspace install/build commands and `apps/web/.next` as its Next.js output directory.
+Deploy from the repository root with Node 22 and pnpm 11. The Vercel project uses the root workspace install/build commands and `apps/web/.next` as its Next.js output directory, declared in `vercel.json`; do not override it with `.` in the Vercel Project Settings.
 
 For rollback, promote the latest known-good production deployment in the Vercel dashboard. Do not alter database migrations during a rollback.
 
