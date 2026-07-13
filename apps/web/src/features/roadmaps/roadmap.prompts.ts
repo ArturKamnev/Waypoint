@@ -2,21 +2,21 @@ import type { LearningProject, ProjectInterview } from "@learn2future/database"
 import type { AiTaskInput } from "@learn2future/ai/server"
 
 import type { LearningProfileOutput } from "../interviews/interview.schemas"
-import type { RoadmapGenerationOutput } from "./roadmap.schemas"
+import { roadmapJsonSchema, type RoadmapGenerationOutput } from "./roadmap.schemas"
 
-export const ROADMAP_PROMPT_VERSION = "roadmap-v1"
+export const ROADMAP_PROMPT_VERSION = "roadmap-v2-structured"
+export const ROADMAP_SCHEMA_VERSION = "learning-roadmap-v2"
 
 export function buildRoadmapGenerationInput(
   project: LearningProject,
   interview: ProjectInterview,
   profile: LearningProfileOutput,
 ): AiTaskInput {
-  return {
-    messages: [
+  const messages: AiTaskInput["messages"] = [
       {
         role: "system",
         content:
-          "You are Learn2Future's AI mentor. Return only JSON. Create a concise editable learning roadmap, not lessons, exercises, or a course. Include 8-20 distinct topics, place missing prerequisites before dependent topics, and use directed dependencies from prerequisite to next topic. Required dependencies must be acyclic. Every node needs a concrete learning outcome and realistic time estimate. Use only node types foundation, theory, practice, project, checkpoint; edge types required, recommended; difficulties beginner, intermediate, advanced.",
+          "Create a concise editable learning roadmap, not lessons or a course. Create 8-15 topics. Each description is 1-3 sentences, each learning outcome is one measurable action, and the final node is practical or project work. Required dependencies are acyclic.",
       },
       {
         role: "user",
@@ -56,7 +56,57 @@ export function buildRoadmapGenerationInput(
           },
         }),
       },
+    ]
+  const structuredOutput = { name: "learning_roadmap", strict: true as const, schema: roadmapJsonSchema }
+  return {
+    messages,
+    structuredOutput,
+    requireParameters: true,
+    responseHealing: true,
+    maxOutputTokens: 2200,
+  }
+}
+
+export function buildCompactRoadmapGenerationInput(
+  project: LearningProject,
+  interview: ProjectInterview,
+  profile: LearningProfileOutput,
+): AiTaskInput {
+  const input = buildRoadmapGenerationInput(project, interview, profile)
+  return {
+    ...input,
+    messages: [
+      {
+        role: "system",
+        content:
+          "Create a compact editable learning roadmap, never lessons. Use exactly 8 topics, very short titles, one short sentence per description, one measurable outcome, and finish with practical or project work. Required dependencies are acyclic.",
+      },
+      input.messages[1]!,
     ],
+    maxOutputTokens: 1400,
+  }
+}
+
+export function buildRoadmapRepairInput(
+  invalidOutput: unknown,
+  issuePaths: readonly string[],
+): AiTaskInput {
+  return {
+    messages: [
+      {
+        role: "system",
+        content:
+          "Repair only the JSON structure to satisfy the supplied JSON Schema. Preserve the roadmap meaning. Return the corrected object only; do not add commentary.",
+      },
+      {
+        role: "user",
+        content: JSON.stringify({ invalidOutput, issuePaths, schema: roadmapJsonSchema }),
+      },
+    ],
+    structuredOutput: { name: "learning_roadmap_repair", strict: true, schema: roadmapJsonSchema },
+    requireParameters: true,
+    responseHealing: true,
+    maxOutputTokens: 1800,
   }
 }
 

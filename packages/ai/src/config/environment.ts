@@ -8,6 +8,7 @@ import {
 } from "../router/types"
 
 export const OPENROUTER_FREE_MODEL = "openrouter/free"
+export const DEFAULT_OPENROUTER_ROADMAP_PRIMARY_MODEL = "tencent/hy3:free"
 
 const openRouterFreePricing: AiPricingConfig = {
   pricingVersion: "openrouter-free-2026-07",
@@ -16,20 +17,24 @@ const openRouterFreePricing: AiPricingConfig = {
       inputUsdPerMillionTokens: 0,
       outputUsdPerMillionTokens: 0,
     },
+    [`openrouter:${DEFAULT_OPENROUTER_ROADMAP_PRIMARY_MODEL}`]: {
+      inputUsdPerMillionTokens: 0,
+      outputUsdPerMillionTokens: 0,
+    },
   },
 }
 
-function createOpenRouterFreeRoutingRules(): AiRoutingRules {
+function createOpenRouterFreeRoutingRules(roadmapPrimaryModel: string, freeRouterModel: string): AiRoutingRules {
   return Object.fromEntries(
     AI_TASK_TYPES.map((taskType) => [
       taskType,
       {
-        primary: { provider: "openrouter", model: OPENROUTER_FREE_MODEL },
+        primary: { provider: "openrouter", model: freeRouterModel },
         // The OpenRouter Free Models Router selects an available free model per request.
         // Retrying it as the fallback gives the operation another independently routed model.
-        fallback: { provider: "openrouter", model: OPENROUTER_FREE_MODEL },
+        fallback: { provider: "openrouter", model: freeRouterModel },
       },
-    ]),
+    ]).map(([taskType, rule]) => taskType === "roadmap_generation" ? [taskType, { primary: { provider: "openrouter", model: roadmapPrimaryModel }, fallback: { provider: "openrouter", model: freeRouterModel } }] : [taskType, rule]),
   ) as AiRoutingRules
 }
 
@@ -86,6 +91,8 @@ function jsonEnvironmentValue<TSchema extends z.ZodType>(schema: TSchema) {
 
 const aiEnvironmentSchema = z.object({
   AI_PROVIDER_MODE: z.enum(["standard", "openrouter_free"]).default("standard"),
+  OPENROUTER_ROADMAP_PRIMARY_MODEL: z.string().min(1).default(DEFAULT_OPENROUTER_ROADMAP_PRIMARY_MODEL),
+  OPENROUTER_FREE_ROUTER_MODEL: z.string().min(1).default(OPENROUTER_FREE_MODEL),
   AI_ENABLED: z
     .enum(["true", "false"])
     .default("true")
@@ -141,7 +148,7 @@ export function createAiRouterConfig(environment: AiEnvironment): AiRouterConfig
 
   return {
     routingRules: isOpenRouterFreeMode
-      ? createOpenRouterFreeRoutingRules()
+      ? createOpenRouterFreeRoutingRules(environment.OPENROUTER_ROADMAP_PRIMARY_MODEL, environment.OPENROUTER_FREE_ROUTER_MODEL)
       : environment.AI_ROUTING_RULES!,
     pricing: isOpenRouterFreeMode ? openRouterFreePricing : environment.AI_MODEL_PRICING!,
     limits: {

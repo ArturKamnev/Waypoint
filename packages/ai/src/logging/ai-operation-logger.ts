@@ -2,7 +2,7 @@ import type { AiErrorCode } from "../errors/ai-error"
 import type { AiProviderName, AiTaskType } from "../router/types"
 
 export interface AiOperationLogEntry {
-  event: "started" | "attempt" | "succeeded" | "failed"
+  event: "started" | "attempt" | "response" | "validation" | "succeeded" | "failed" | "warning"
   requestId: string
   taskType: AiTaskType
   provider: AiProviderName
@@ -11,6 +11,17 @@ export interface AiOperationLogEntry {
   latencyMs?: number
   errorCode?: AiErrorCode
   providerStatus?: number
+  requestedModel?: string
+  actualModel?: string
+  finishReason?: string | null
+  contentType?: "string" | "array" | "null" | "object"
+  contentLength?: number
+  responseFormatUsed?: "json_object" | "json_schema"
+  schemaName?: string
+  jsonParseSucceeded?: boolean
+  zodValidationSucceeded?: boolean
+  zodIssuePaths?: string[]
+  repairAttempted?: boolean
 }
 
 export interface AiOperationLogger {

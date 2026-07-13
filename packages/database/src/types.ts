@@ -10,9 +10,11 @@ export type Database = {
     Tables: {
       ai_requests: {
         Row: {
+          actual_model: string | null
           created_at: string
           error_code: string | null
           estimated_cost_usd: number
+          finish_reason: string | null
           id: string
           input_tokens: number
           latency_ms: number
@@ -21,15 +23,19 @@ export type Database = {
           pricing_version: string
           project_id: string | null
           provider: string
+          repair_attempted: boolean
           request_id: string
+          requested_model: string
           status: string
           task_type: string
           user_id: string
         }
         Insert: {
+          actual_model?: string | null
           created_at?: string
           error_code?: string | null
           estimated_cost_usd?: number
+          finish_reason?: string | null
           id?: string
           input_tokens?: number
           latency_ms?: number
@@ -38,15 +44,19 @@ export type Database = {
           pricing_version: string
           project_id?: string | null
           provider: string
+          repair_attempted?: boolean
           request_id: string
+          requested_model: string
           status: string
           task_type: string
           user_id: string
         }
         Update: {
+          actual_model?: string | null
           created_at?: string
           error_code?: string | null
           estimated_cost_usd?: number
+          finish_reason?: string | null
           id?: string
           input_tokens?: number
           latency_ms?: number
@@ -55,7 +65,9 @@ export type Database = {
           pricing_version?: string
           project_id?: string | null
           provider?: string
+          repair_attempted?: boolean
           request_id?: string
+          requested_model?: string
           status?: string
           task_type?: string
           user_id?: string

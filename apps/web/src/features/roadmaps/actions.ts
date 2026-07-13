@@ -39,8 +39,11 @@ import { learningProfileOutputSchema } from "../interviews/interview.schemas"
 import { projectIdSchema } from "../projects/project.schema"
 import {
   buildRoadmapGenerationInput,
+  buildCompactRoadmapGenerationInput,
+  buildRoadmapRepairInput,
   buildRoadmapReviewInput,
   ROADMAP_PROMPT_VERSION,
+  ROADMAP_SCHEMA_VERSION,
 } from "./roadmap.prompts"
 import {
   editableRoadmapEdgeSchema,
@@ -140,6 +143,7 @@ export async function generateRoadmapAction(
       generationMetadata: {
         state: "generating",
         promptVersion: ROADMAP_PROMPT_VERSION,
+        schemaVersion: ROADMAP_SCHEMA_VERSION,
       } satisfies Json,
     })
     if (reservationError || !roadmap) {
@@ -159,6 +163,8 @@ export async function generateRoadmapAction(
       projectId: project.id,
       taskType: "roadmap_generation",
       input: buildRoadmapGenerationInput(project, interview, profile.data),
+      compactRetryInput: buildCompactRoadmapGenerationInput(project, interview, profile.data),
+      repair: { buildInput: buildRoadmapRepairInput },
       outputSchema: roadmapGenerationOutputSchema,
       requestId: crypto.randomUUID(),
     })
@@ -205,9 +211,14 @@ export async function generateRoadmapAction(
       generation_metadata: {
         state: "ready",
         promptVersion: ROADMAP_PROMPT_VERSION,
-        generatedRequestId: generated.requestId,
+        schemaVersion: ROADMAP_SCHEMA_VERSION,
+        generationRequestId: generated.requestId,
+        actualModel: generated.model,
         reviewRequestId: reviewed?.requestId ?? null,
         reviewApplied: reviewed !== null,
+        repairUsed: generated.repairAttempted,
+        nodeCount: finalRoadmap.nodes.length,
+        edgeCount: finalRoadmap.edges.length,
       } satisfies Json,
     })
     if (updateError) throw updateError
@@ -230,6 +241,8 @@ export async function generateRoadmapAction(
         generation_metadata: {
           state: "error",
           promptVersion: ROADMAP_PROMPT_VERSION,
+          schemaVersion: ROADMAP_SCHEMA_VERSION,
+          ...(cause instanceof AiRouterError ? { errorCode: cause.code } : {}),
         } satisfies Json,
       })
     }
@@ -472,7 +485,7 @@ function getRoadmapErrorMessage(cause: unknown) {
     if (cause.code === "AI_USER_DAILY_REQUEST_LIMIT")
       return "Лимит AI-запросов на сегодня исчерпан."
     if (cause.code === "AI_DISABLED") return "AI-ментор временно недоступен."
-    if (cause.code === "AI_INVALID_OUTPUT" || cause.code === "AI_INVALID_JSON")
+    if (cause.code === "AI_INVALID_OUTPUT" || cause.code === "AI_INVALID_JSON" || cause.code === "AI_INVALID_ROADMAP_STRUCTURE" || cause.code === "AI_INVALID_ROADMAP_GRAPH" || cause.code === "AI_OUTPUT_TRUNCATED")
       return "AI вернул некорректную структуру roadmap. Повторите генерацию позже."
   }
   return "Не удалось создать roadmap. Попробуйте ещё раз."

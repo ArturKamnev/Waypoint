@@ -3,11 +3,18 @@ import { z } from "zod"
 import { AiRouterError } from "../errors/ai-error"
 import type { AiProviderRequest, AiProviderResponse } from "./provider"
 
+const contentPartSchema = z.object({ text: z.string().optional() }).passthrough()
 const completionSchema = z.object({
+  model: z.string().optional(),
   choices: z
     .array(
       z.object({
-        message: z.object({ content: z.string().nullable().optional() }),
+        finish_reason: z.string().nullable().optional(),
+        message: z.object({
+          content: z.union([z.string(), z.array(contentPartSchema)]).nullable().optional(),
+          parsed: z.unknown().optional(),
+          refusal: z.string().nullable().optional(),
+        }),
       }),
     )
     .min(1),
@@ -43,7 +50,18 @@ export async function requestChatCompletion(
         messages: request.input.messages,
         max_tokens: request.maxOutputTokens,
         temperature: 0,
-        response_format: { type: "json_object" },
+        response_format: request.input.structuredOutput
+          ? {
+              type: "json_schema",
+              json_schema: {
+                name: request.input.structuredOutput.name,
+                strict: request.input.structuredOutput.strict,
+                schema: request.input.structuredOutput.schema,
+              },
+            }
+          : { type: "json_object" },
+        ...(request.input.requireParameters ? { provider: { require_parameters: true } } : {}),
+        ...(request.input.responseHealing ? { plugins: [{ id: "response-healing" }] } : {}),
       }),
       signal: request.signal,
     })
@@ -76,17 +94,51 @@ export async function requestChatCompletion(
   }
 
   const parsed = completionSchema.safeParse(body)
-  if (!parsed.success || !parsed.data.choices[0]?.message.content) {
+  if (!parsed.success || !parsed.data.choices[0]) {
+    throw new AiRouterError("AI_PROVIDER_INVALID_RESPONSE")
+  }
+
+  const choice = parsed.data.choices[0]
+  if (choice.finish_reason === "length") throw new AiRouterError("AI_OUTPUT_TRUNCATED")
+  if (choice.message.refusal) throw new AiRouterError("AI_PROVIDER_REFUSAL")
+  const rawContent = choice.message.content
+  const content =
+    typeof rawContent === "string"
+      ? rawContent
+      : Array.isArray(rawContent)
+        ? rawContent.map((part) => part.text ?? "").join("")
+        : undefined
+  const contentType =
+    choice.message.parsed !== undefined
+      ? "object"
+      : typeof rawContent === "string"
+        ? "string"
+        : Array.isArray(rawContent)
+          ? "array"
+          : "null"
+  if (choice.message.parsed === undefined && !content?.trim()) {
     throw new AiRouterError("AI_PROVIDER_INVALID_RESPONSE")
   }
 
   const usage = parsed.data.usage
   if (usage?.prompt_tokens === undefined || usage.completion_tokens === undefined) {
-    return { content: parsed.data.choices[0].message.content }
+    return {
+      ...(content === undefined ? {} : { content }),
+      ...(choice.message.parsed === undefined ? {} : { structuredOutput: choice.message.parsed }),
+      actualModel: parsed.data.model,
+      finishReason: choice.finish_reason,
+      contentType,
+      contentLength: content?.length ?? 0,
+    }
   }
 
   return {
-    content: parsed.data.choices[0].message.content,
+    ...(content === undefined ? {} : { content }),
+    ...(choice.message.parsed === undefined ? {} : { structuredOutput: choice.message.parsed }),
     usage: { inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens },
+    actualModel: parsed.data.model,
+    finishReason: choice.finish_reason,
+    contentType,
+    contentLength: content?.length ?? 0,
   }
 }

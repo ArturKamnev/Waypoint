@@ -26,6 +26,10 @@ interface ProviderAttempt {
   provider: AiProviderName
   inputTokens: number
   outputTokens: number
+  actualModel?: string | undefined
+  finishReason?: string | null | undefined
+  contentType?: "string" | "array" | "null" | "object" | undefined
+  contentLength?: number | undefined
 }
 
 export class AiRouter {
@@ -47,6 +51,7 @@ export class AiRouter {
     const startedAt = this.now()
     const initialAttempt = this.initialAttempt(input.taskType)
     let attemptForLog = initialAttempt
+    let repairAttempted = false
     this.log("info", {
       event: "started",
       requestId: input.requestId,
@@ -61,8 +66,10 @@ export class AiRouter {
       const rule = this.config.routingRules[input.taskType]
       const candidates = rule.fallback ? [rule.primary, rule.fallback] : [rule.primary]
       let lastError: AiRouterError | undefined
+      let compactRetryUsed = false
 
       for (const candidate of candidates) {
+        let activeInput = input.input
         for (let retry = 0; retry < 2; retry += 1) {
           try {
             attemptForLog = {
@@ -79,11 +86,78 @@ export class AiRouter {
               model: candidate.model,
               attempt: retry + 1,
             })
-            const attempt = await this.executeProviderAttempt(candidate, input)
+            const provider = this.providers.get(candidate.provider)
+            if (
+              input.taskType === "roadmap_generation" &&
+              activeInput.structuredOutput &&
+              provider?.isStructuredOutputModelAvailable &&
+              !(await provider.isStructuredOutputModelAvailable(candidate.model, new AbortController().signal))
+            ) {
+              this.log("info", {
+                event: "warning", requestId: input.requestId, taskType: input.taskType,
+                provider: candidate.provider, model: candidate.model, errorCode: "AI_STRUCTURED_MODEL_UNAVAILABLE",
+              })
+              break
+            }
+            const attempt = await this.executeProviderAttempt(candidate, { ...input, input: activeInput })
             attemptForLog = attempt
-            const parsedJson = this.parseResponseJson(attempt.content)
-            const validated = input.outputSchema.safeParse(parsedJson)
-            if (!validated.success) throw new AiRouterError("AI_INVALID_OUTPUT")
+            this.log("info", {
+              event: "response", requestId: input.requestId, taskType: input.taskType,
+              provider: attempt.provider, model: attempt.candidate.model, requestedModel: attempt.candidate.model,
+              ...(attempt.actualModel === undefined ? {} : { actualModel: attempt.actualModel }),
+              ...(attempt.finishReason === undefined ? {} : { finishReason: attempt.finishReason }),
+              ...(attempt.contentType === undefined ? {} : { contentType: attempt.contentType }),
+              ...(attempt.contentLength === undefined ? {} : { contentLength: attempt.contentLength }),
+              responseFormatUsed: input.input.structuredOutput ? "json_schema" : "json_object",
+              ...(input.input.structuredOutput ? { schemaName: input.input.structuredOutput.name } : {}),
+            })
+            let parsedJson: unknown
+            try {
+              parsedJson = attempt.structuredOutput ?? this.parseResponseJson(attempt.content ?? "")
+            } catch (error) {
+              this.log("info", {
+                event: "validation", requestId: input.requestId, taskType: input.taskType,
+                provider: attempt.provider, model: attempt.candidate.model,
+                jsonParseSucceeded: false, zodValidationSucceeded: false,
+              })
+              throw error
+            }
+            let validated = input.outputSchema.safeParse(parsedJson)
+            this.log("info", { event: "validation", requestId: input.requestId, taskType: input.taskType, provider: attempt.provider, model: attempt.candidate.model, jsonParseSucceeded: true, zodValidationSucceeded: validated.success, ...(validated.success ? {} : { zodIssuePaths: validated.error.issues.map((issue) => issue.path.join(".")).slice(0, 20) }) })
+            if (!validated.success && input.repair && !repairAttempted) {
+              repairAttempted = true
+              const issuePaths = validated.error.issues.map((issue) => issue.path.join(".")).slice(0, 20)
+              this.log("info", {
+                event: "warning", requestId: input.requestId, taskType: input.taskType,
+                provider: candidate.provider, model: candidate.model, repairAttempted: true,
+                zodIssuePaths: issuePaths,
+              })
+              try {
+                const repair = await this.executeProviderAttempt(candidate, {
+                  ...input,
+                  input: input.repair.buildInput(parsedJson, issuePaths),
+                })
+                attemptForLog = repair
+                const repairedJson = repair.structuredOutput ?? this.parseResponseJson(repair.content ?? "")
+                validated = input.outputSchema.safeParse(repairedJson)
+                this.log("info", {
+                  event: "validation", requestId: input.requestId, taskType: input.taskType,
+                  provider: repair.provider, model: repair.candidate.model, jsonParseSucceeded: true,
+                  zodValidationSucceeded: validated.success, repairAttempted: true,
+                  ...(validated.success ? {} : { zodIssuePaths: validated.error.issues.map((issue) => issue.path.join(".")).slice(0, 20) }),
+                })
+                if (validated.success) Object.assign(attempt, repair)
+              } catch {
+                throw new AiRouterError("AI_INVALID_ROADMAP_STRUCTURE")
+              }
+            }
+            if (!validated.success) {
+              const isGraphFailure =
+                input.taskType === "roadmap_generation" &&
+                validated.error.issues.length > 0 &&
+                validated.error.issues.every((issue) => issue.code === "custom")
+              throw new AiRouterError(isGraphFailure ? "AI_INVALID_ROADMAP_GRAPH" : input.taskType === "roadmap_generation" ? "AI_INVALID_ROADMAP_STRUCTURE" : "AI_INVALID_OUTPUT")
+            }
 
             const latencyMs = Math.max(0, this.now().getTime() - startedAt.getTime())
             const estimatedCostUsd = calculateEstimatedCostUsd(
@@ -96,16 +170,17 @@ export class AiRouter {
             const result: AiRouterResult<TSchema> = {
               data: validated.data,
               provider: attempt.provider,
-              model: attempt.candidate.model,
+              model: attempt.actualModel ?? attempt.candidate.model,
               inputTokens: attempt.inputTokens,
               outputTokens: attempt.outputTokens,
               estimatedCostUsd,
               latencyMs,
+              repairAttempted,
               requestId: input.requestId,
             }
 
             await this.record({
-              ...this.requestLogBase(input, startedAt, attempt),
+              ...this.requestLogBase(input, startedAt, attempt, repairAttempted),
               status: "success",
               estimatedCostUsd,
               latencyMs,
@@ -117,11 +192,17 @@ export class AiRouter {
               provider: result.provider,
               model: result.model,
               latencyMs,
+              repairAttempted,
             })
             return result
           } catch (error) {
             const normalized = normalizeAiError(error)
             lastError = normalized
+            if (normalized.code === "AI_OUTPUT_TRUNCATED" && input.compactRetryInput && !compactRetryUsed) {
+              compactRetryUsed = true
+              activeInput = input.compactRetryInput
+              continue
+            }
             if (!normalized.retryable) break
           }
         }
@@ -131,7 +212,7 @@ export class AiRouter {
     } catch (error) {
       let normalized = normalizeAiError(error)
       try {
-        await this.recordFailure(input, startedAt, attemptForLog, normalized)
+        await this.recordFailure(input, startedAt, attemptForLog, normalized, repairAttempted)
       } catch (recordError) {
         normalized = normalizeAiError(recordError)
       }
@@ -143,6 +224,7 @@ export class AiRouter {
         model: attemptForLog.candidate.model,
         latencyMs: Math.max(0, this.now().getTime() - startedAt.getTime()),
         errorCode: normalized.code,
+        repairAttempted,
         ...(normalized.providerStatus === undefined
           ? {}
           : { providerStatus: normalized.providerStatus }),
@@ -186,7 +268,7 @@ export class AiRouter {
   private async executeProviderAttempt<TSchema extends z.ZodType>(
     candidate: AiRouteCandidate,
     input: AiRouterExecuteInput<TSchema>,
-  ): Promise<ProviderAttempt & { content: string }> {
+  ): Promise<ProviderAttempt & { content?: string; structuredOutput?: unknown }> {
     const provider = this.providers.get(candidate.provider)
     if (!provider) throw new AiRouterError("AI_PROVIDER_UNAVAILABLE")
 
@@ -195,14 +277,14 @@ export class AiRouter {
         provider.complete({
           model: candidate.model,
           input: input.input,
-          maxOutputTokens: this.config.limits.maxOutputTokens,
+          maxOutputTokens: input.input.maxOutputTokens ?? this.config.limits.maxOutputTokens,
           signal,
         }),
       this.config.limits.timeoutMs,
     )
     const inputTokens = response.usage?.inputTokens ?? 0
     const outputTokens = response.usage?.outputTokens ?? 0
-    if (outputTokens > this.config.limits.maxOutputTokens) {
+    if (outputTokens > (input.input.maxOutputTokens ?? this.config.limits.maxOutputTokens)) {
       throw new AiRouterError("AI_RESPONSE_TOKEN_LIMIT")
     }
 
@@ -211,13 +293,18 @@ export class AiRouter {
       provider: provider.name,
       inputTokens,
       outputTokens,
-      content: response.content,
+      ...(response.content === undefined ? {} : { content: response.content }),
+      ...(response.structuredOutput === undefined ? {} : { structuredOutput: response.structuredOutput }),
+      ...(response.actualModel === undefined ? {} : { actualModel: response.actualModel }),
+      ...(response.finishReason === undefined ? {} : { finishReason: response.finishReason }),
+      contentType: response.contentType,
+      contentLength: response.contentLength,
     }
   }
 
   private parseResponseJson(content: string): unknown {
     try {
-      return JSON.parse(content) as unknown
+      return JSON.parse(cleanJsonContent(content)) as unknown
     } catch {
       throw new AiRouterError("AI_INVALID_JSON")
     }
@@ -232,6 +319,7 @@ export class AiRouter {
     input: AiRouterExecuteInput<TSchema>,
     startedAt: Date,
     attempt: ProviderAttempt,
+    repairAttempted = false,
   ): Omit<AiRequestLog, "status" | "estimatedCostUsd" | "latencyMs" | "errorCode"> {
     return {
       requestId: input.requestId,
@@ -240,6 +328,10 @@ export class AiRouter {
       taskType: input.taskType,
       provider: attempt.provider,
       model: attempt.candidate.model,
+      requestedModel: attempt.candidate.model,
+      ...(attempt.actualModel === undefined ? {} : { actualModel: attempt.actualModel }),
+      ...(attempt.finishReason === undefined ? {} : { finishReason: attempt.finishReason }),
+      repairAttempted,
       inputTokens: attempt.inputTokens,
       outputTokens: attempt.outputTokens,
       pricingVersion: this.config.pricing.pricingVersion,
@@ -252,11 +344,12 @@ export class AiRouter {
     startedAt: Date,
     attempt: ProviderAttempt,
     error: AiRouterError,
+    repairAttempted: boolean,
   ) {
     if (error.code === "AI_DUPLICATE_REQUEST_ID") return
 
     await this.record({
-      ...this.requestLogBase(input, startedAt, attempt),
+      ...this.requestLogBase(input, startedAt, attempt, repairAttempted),
       status: "error",
       estimatedCostUsd: 0,
       latencyMs: Math.max(0, this.now().getTime() - startedAt.getTime()),
@@ -279,6 +372,16 @@ export class AiRouter {
       // Observability must never affect a learner request.
     }
   }
+}
+
+function cleanJsonContent(value: string) {
+  const trimmed = value.replace(/^\uFEFF/u, "").trim()
+  const fenced = trimmed.match(/^```json\s*([\s\S]*?)\s*```$/iu)
+  if (fenced?.[1]) return fenced[1].trim()
+  const first = trimmed.indexOf("{")
+  const last = trimmed.lastIndexOf("}")
+  if (first > 0 && last > first && trimmed.indexOf("{", first + 1) === -1) return trimmed.slice(first, last + 1)
+  return trimmed
 }
 
 function utcDayStart(now: Date) {

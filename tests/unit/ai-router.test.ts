@@ -120,14 +120,17 @@ describe("AI Router", () => {
     expect(result.model).toBe("primary-model")
   })
 
-  it("routes every task through the OpenRouter Free Models Router in free mode", () => {
+  it("uses a checked free structured primary only for roadmap generation", () => {
     const config = createAiRouterConfig(
       parseAiEnvironment({ AI_PROVIDER_MODE: "openrouter_free", AI_KILL_SWITCH: "false" }),
     )
 
     for (const taskType of Object.keys(config.routingRules)) {
       const rule = config.routingRules[taskType as keyof typeof config.routingRules]
-      expect(rule.primary).toEqual({ provider: "openrouter", model: "openrouter/free" })
+      expect(rule.primary).toEqual({
+        provider: "openrouter",
+        model: taskType === "roadmap_generation" ? "tencent/hy3:free" : "openrouter/free",
+      })
       expect(rule.fallback).toEqual({ provider: "openrouter", model: "openrouter/free" })
     }
     expect(config.pricing.models["openrouter:openrouter/free"]).toMatchObject({

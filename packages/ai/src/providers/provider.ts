@@ -13,11 +13,18 @@ export interface AiProviderUsage {
 }
 
 export interface AiProviderResponse {
-  content: string
+  content?: string
+  structuredOutput?: unknown
   usage?: AiProviderUsage
+  actualModel?: string | undefined
+  finishReason?: string | null | undefined
+  contentType?: "string" | "array" | "null" | "object" | undefined
+  contentLength?: number | undefined
 }
 
 export interface AiProvider {
   readonly name: AiProviderName
   complete(request: AiProviderRequest): Promise<AiProviderResponse>
+  /** Returns false only when a configured model cannot meet this structured request. */
+  isStructuredOutputModelAvailable?(model: string, signal: AbortSignal): Promise<boolean>
 }

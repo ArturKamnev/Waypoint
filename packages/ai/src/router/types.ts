@@ -25,6 +25,18 @@ export interface AiPromptMessage {
 /** Prompts are constructed by task-specific server services and are never persisted by the router. */
 export interface AiTaskInput {
   messages: readonly AiPromptMessage[]
+  structuredOutput?: {
+    name: string
+    schema: Record<string, unknown>
+    strict: true
+  }
+  requireParameters?: boolean
+  responseHealing?: boolean
+  maxOutputTokens?: number
+}
+
+export interface AiStructuredOutputRepair {
+  buildInput(invalidOutput: unknown, issuePaths: readonly string[]): AiTaskInput
 }
 
 export interface AiRouteCandidate {
@@ -71,6 +83,10 @@ export interface AiRouterExecuteInput<TSchema extends z.ZodType> {
   input: AiTaskInput
   outputSchema: TSchema
   requestId: string
+  /** One bounded retry for a truncated initial structured-output response. */
+  compactRetryInput?: AiTaskInput
+  /** One bounded repair for JSON that parses but fails the output contract. */
+  repair?: AiStructuredOutputRepair
 }
 
 export interface AiRouterResult<TSchema extends z.ZodType> {
@@ -82,6 +98,7 @@ export interface AiRouterResult<TSchema extends z.ZodType> {
   estimatedCostUsd: number
   latencyMs: number
   requestId: string
+  repairAttempted: boolean
 }
 
 export interface AiUsageSummary {
@@ -96,6 +113,10 @@ export interface AiRequestLog {
   taskType: AiTaskType
   provider: AiProviderName
   model: string
+  requestedModel: string
+  actualModel?: string
+  finishReason?: string | null
+  repairAttempted: boolean
   status: "success" | "error"
   inputTokens: number
   outputTokens: number
