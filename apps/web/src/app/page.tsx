@@ -1,3 +1,5 @@
+import Link from "next/link"
+
 import { PRODUCT_NAME } from "@learn2future/core"
 import { DotPattern } from "@learn2future/ui/components/magicui/dot-pattern"
 import { Badge } from "@learn2future/ui/components/ui/badge"
@@ -50,11 +52,11 @@ export default function HomePage() {
             </CardContent>
 
             <CardFooter className="flex-col items-stretch gap-3 p-6 sm:flex-row sm:items-center sm:p-10">
-              <Button type="button" disabled className="sm:w-auto">
-                Открыть приложение
+              <Button asChild className="sm:w-auto">
+                <Link href="/auth/sign-in">Войти в приложение</Link>
               </Button>
               <span className="text-sm text-muted-foreground">
-                Станет доступно на следующем этапе
+                Доступ ограничен участниками закрытого alpha-тестирования.
               </span>
             </CardFooter>
           </Card>

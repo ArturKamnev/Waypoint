@@ -13,7 +13,10 @@ test("renders the product shell without browser errors", async ({ page }, testIn
   await expect(page).toHaveTitle(/Learn2Future/)
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Учитесь последовательно")
   await expect(page.getByText("Разработка MVP")).toBeVisible()
-  await expect(page.getByRole("button", { name: "Открыть приложение" })).toBeDisabled()
+  await expect(page.getByRole("link", { name: "Войти в приложение" })).toHaveAttribute(
+    "href",
+    "/auth/sign-in",
+  )
 
   const bodyWidth = await page.locator("body").evaluate((element) => element.scrollWidth)
   expect(bodyWidth).toBeLessThanOrEqual(testInfo.project.use.viewport?.width ?? bodyWidth)
