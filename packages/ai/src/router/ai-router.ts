@@ -209,6 +209,29 @@ export class AiRouter {
             return result
           } catch (error) {
             const normalized = normalizeAiError(error)
+            attemptForLog = {
+              ...attemptForLog,
+              ...(normalized.actualModel === undefined ? {} : { actualModel: normalized.actualModel }),
+              ...(normalized.finishReason === undefined ? {} : { finishReason: normalized.finishReason }),
+              ...(normalized.providerStatus === undefined ? {} : { httpStatus: normalized.providerStatus }),
+              ...(normalized.contentType === undefined ? {} : { contentType: normalized.contentType }),
+              ...(normalized.contentLength === undefined ? {} : { contentLength: normalized.contentLength }),
+            }
+            if (normalized.actualModel !== undefined || normalized.finishReason !== undefined) {
+              this.log("info", {
+                event: "response", requestId: input.requestId, taskType: input.taskType,
+                provider: attemptForLog.provider, model: attemptForLog.candidate.model,
+                requestedModel: attemptForLog.candidate.model,
+                ...(normalized.actualModel === undefined ? {} : { actualModel: normalized.actualModel }),
+                ...(normalized.finishReason === undefined ? {} : { finishReason: normalized.finishReason }),
+                ...(normalized.contentType === undefined ? {} : { contentType: normalized.contentType }),
+                ...(normalized.contentLength === undefined ? {} : { contentLength: normalized.contentLength }),
+                responseFormatUsed: activeInput.structuredOutput ? "json_schema" : "json_object",
+                ...(activeInput.structuredOutput ? { schemaName: activeInput.structuredOutput.name } : {}),
+                strictMode: Boolean(activeInput.structuredOutput?.strict),
+                requireParameters: Boolean(activeInput.requireParameters),
+              })
+            }
             lastError = normalized
             if (normalized.code === "AI_OUTPUT_TRUNCATED" && input.compactRetryInput && !compactRetryUsed) {
               compactRetryUsed = true

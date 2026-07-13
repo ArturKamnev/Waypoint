@@ -63,7 +63,7 @@ export function buildRoadmapGenerationInput(
     structuredOutput,
     requireParameters: true,
     responseHealing: true,
-    maxOutputTokens: 2200,
+    maxOutputTokens: 2800,
   }
 }
 
@@ -83,7 +83,7 @@ export function buildCompactRoadmapGenerationInput(
       },
       input.messages[1]!,
     ],
-    maxOutputTokens: 1400,
+    maxOutputTokens: 2600,
   }
 }
 

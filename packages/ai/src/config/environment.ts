@@ -9,7 +9,7 @@ import {
 } from "../router/types"
 
 export const OPENROUTER_FREE_MODEL = "openrouter/free"
-export const DEFAULT_OPENROUTER_ROADMAP_PRIMARY_MODEL = "tencent/hy3:free"
+export const DEFAULT_OPENROUTER_ROADMAP_PRIMARY_MODEL = "nvidia/nemotron-3-super-120b-a12b:free"
 
 const openRouterFreePricing: AiPricingConfig = {
   pricingVersion: "openrouter-free-2026-07",
@@ -25,17 +25,16 @@ const openRouterFreePricing: AiPricingConfig = {
   },
 }
 
-function createOpenRouterFreeRoutingRules(roadmapPrimaryModel: string, freeRouterModel: string): AiRoutingRules {
+function createOpenRouterFreeRoutingRules(freeRouterModel: string): AiRoutingRules {
   const structuredTaskTypes = new Set<AiTaskType>([
     "roadmap_generation",
     "lesson_generation",
     "practice_generation",
     "answer_evaluation",
   ])
-  const structuredPrimaryModel =
-    roadmapPrimaryModel === OPENROUTER_FREE_MODEL || roadmapPrimaryModel === freeRouterModel
-      ? DEFAULT_OPENROUTER_ROADMAP_PRIMARY_MODEL
-      : roadmapPrimaryModel
+  // In the free mode this is intentionally fixed: an environment override must not turn
+  // a critical structured task back into the random free-model router.
+  const structuredPrimaryModel = DEFAULT_OPENROUTER_ROADMAP_PRIMARY_MODEL
   return Object.fromEntries(
     AI_TASK_TYPES.map((taskType) => [
       taskType,
@@ -164,7 +163,7 @@ export function createAiRouterConfig(environment: AiEnvironment): AiRouterConfig
 
   return {
     routingRules: isOpenRouterFreeMode
-      ? createOpenRouterFreeRoutingRules(environment.OPENROUTER_ROADMAP_PRIMARY_MODEL, environment.OPENROUTER_FREE_ROUTER_MODEL)
+      ? createOpenRouterFreeRoutingRules(environment.OPENROUTER_FREE_ROUTER_MODEL)
       : environment.AI_ROUTING_RULES!,
     pricing: isOpenRouterFreeMode ? openRouterFreePricing : environment.AI_MODEL_PRICING!,
     limits: {

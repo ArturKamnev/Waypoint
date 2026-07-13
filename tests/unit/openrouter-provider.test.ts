@@ -62,7 +62,9 @@ describe("OpenRouter structured-output adapter", () => {
     await expect(empty.complete(request())).rejects.toMatchObject({ code: "AI_EMPTY_RESPONSE" } satisfies Partial<AiRouterError>)
 
     const truncated = providerWithBody({ choices: [{ finish_reason: "length", message: { content: "{\"answer\":\"" } }] }).provider
-    await expect(truncated.complete(request())).rejects.toMatchObject({ code: "AI_OUTPUT_TRUNCATED" } satisfies Partial<AiRouterError>)
+    await expect(truncated.complete(request())).rejects.toMatchObject({
+      code: "AI_OUTPUT_TRUNCATED", finishReason: "length", contentType: "string", contentLength: 11,
+    } satisfies Partial<AiRouterError>)
   })
 
   it("checks a fixed model through the documented singular model endpoint", async () => {

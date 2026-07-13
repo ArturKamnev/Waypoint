@@ -59,13 +59,28 @@ export class AiRouterError extends Error {
   readonly retryable: boolean
 
   readonly providerStatus?: number
+  readonly actualModel?: string
+  readonly finishReason?: string | null
+  readonly contentType?: "string" | "array" | "null" | "object"
+  readonly contentLength?: number
 
-  constructor(code: AiErrorCode, options: { retryable?: boolean; providerStatus?: number } = {}) {
+  constructor(code: AiErrorCode, options: {
+    retryable?: boolean
+    providerStatus?: number
+    actualModel?: string
+    finishReason?: string | null
+    contentType?: "string" | "array" | "null" | "object"
+    contentLength?: number
+  } = {}) {
     super(publicMessages[code])
     this.name = "AiRouterError"
     this.code = code
     this.retryable = options.retryable ?? false
     if (options.providerStatus !== undefined) this.providerStatus = options.providerStatus
+    if (options.actualModel !== undefined) this.actualModel = options.actualModel
+    if (options.finishReason !== undefined) this.finishReason = options.finishReason
+    if (options.contentType !== undefined) this.contentType = options.contentType
+    if (options.contentLength !== undefined) this.contentLength = options.contentLength
   }
 }
 

@@ -99,8 +99,6 @@ export async function requestChatCompletion(
   }
 
   const choice = parsed.data.choices[0]
-  if (choice.finish_reason === "length") throw new AiRouterError("AI_OUTPUT_TRUNCATED")
-  if (choice.message.refusal) throw new AiRouterError("AI_PROVIDER_REFUSAL")
   const rawContent = choice.message.content
   const content =
     typeof rawContent === "string"
@@ -116,6 +114,16 @@ export async function requestChatCompletion(
         : Array.isArray(rawContent)
           ? "array"
           : "null"
+  if (choice.finish_reason === "length") {
+    throw new AiRouterError("AI_OUTPUT_TRUNCATED", {
+      ...(parsed.data.model === undefined ? {} : { actualModel: parsed.data.model }),
+      finishReason: choice.finish_reason,
+      providerStatus: response.status,
+      contentType,
+      contentLength: content?.length ?? 0,
+    })
+  }
+  if (choice.message.refusal) throw new AiRouterError("AI_PROVIDER_REFUSAL")
   if (choice.message.parsed === undefined && !content?.trim()) {
     throw new AiRouterError("AI_EMPTY_RESPONSE")
   }
