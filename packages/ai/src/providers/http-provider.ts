@@ -53,10 +53,19 @@ export async function requestChatCompletion(
   }
 
   if (response.status === 429) {
-    throw new AiRouterError("AI_PROVIDER_RATE_LIMIT", { retryable: true })
+    throw new AiRouterError("AI_PROVIDER_RATE_LIMIT", { retryable: true, providerStatus: 429 })
+  }
+  if (response.status === 401 || response.status === 403) {
+    throw new AiRouterError("AI_PROVIDER_AUTHENTICATION", { providerStatus: response.status })
+  }
+  if (response.status === 402) {
+    throw new AiRouterError("AI_PROVIDER_PAYMENT_REQUIRED", { providerStatus: 402 })
   }
   if (!response.ok) {
-    throw new AiRouterError("AI_PROVIDER_UNAVAILABLE", { retryable: response.status >= 500 })
+    throw new AiRouterError("AI_PROVIDER_UNAVAILABLE", {
+      retryable: response.status >= 500,
+      providerStatus: response.status,
+    })
   }
 
   let body: unknown

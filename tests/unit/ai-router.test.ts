@@ -8,6 +8,8 @@ import {
   AiRouterError,
   MockAiProvider,
   calculateEstimatedCostUsd,
+  createAiRouterConfig,
+  parseAiEnvironment,
   type AiRequestLog,
   type AiRouterConfig,
   type AiUsageStore,
@@ -118,6 +120,22 @@ describe("AI Router", () => {
     expect(result.model).toBe("primary-model")
   })
 
+  it("routes every task through the OpenRouter Free Models Router in free mode", () => {
+    const config = createAiRouterConfig(
+      parseAiEnvironment({ AI_PROVIDER_MODE: "openrouter_free", AI_KILL_SWITCH: "false" }),
+    )
+
+    for (const taskType of Object.keys(config.routingRules)) {
+      const rule = config.routingRules[taskType as keyof typeof config.routingRules]
+      expect(rule.primary).toEqual({ provider: "openrouter", model: "openrouter/free" })
+      expect(rule.fallback).toEqual({ provider: "openrouter", model: "openrouter/free" })
+    }
+    expect(config.pricing.models["openrouter:openrouter/free"]).toMatchObject({
+      inputUsdPerMillionTokens: 0,
+      outputUsdPerMillionTokens: 0,
+    })
+  })
+
   it("returns a validated structured response", async () => {
     const router = new AiRouter(createConfig(), {
       providers: [successProvider("openrouter")],
@@ -141,6 +159,63 @@ describe("AI Router", () => {
     await expect(router.execute(createRequest("invalid-output-1"))).rejects.toMatchObject({
       code: "AI_INVALID_OUTPUT",
     } satisfies Partial<AiRouterError>)
+  })
+
+  it("emits safe metadata when an AI operation fails", async () => {
+    const events: Array<{ event: string; errorCode?: string; providerStatus?: number }> = []
+    const router = new AiRouter(createConfig(), {
+      providers: [
+        new MockAiProvider("openrouter", async () => {
+          throw new AiRouterError("AI_PROVIDER_PAYMENT_REQUIRED", { providerStatus: 402 })
+        }),
+      ],
+      usageStore: new MemoryUsageStore(),
+      logger: {
+        info(entry) {
+          events.push(entry)
+        },
+        error(entry) {
+          events.push(entry)
+        },
+      },
+    })
+
+    await expect(router.execute(createRequest("logged-failure-1"))).rejects.toMatchObject({
+      code: "AI_PROVIDER_PAYMENT_REQUIRED",
+    })
+    expect(events.at(-1)).toMatchObject({
+      event: "failed",
+      errorCode: "AI_PROVIDER_PAYMENT_REQUIRED",
+      providerStatus: 402,
+    })
+  })
+
+  it("still emits a runtime failure event when AI usage persistence is unavailable", async () => {
+    const events: Array<{ event: string; errorCode?: string }> = []
+    const router = new AiRouter(createConfig(), {
+      providers: [successProvider("openrouter")],
+      usageStore: {
+        hasRequest: async () => false,
+        getUserDailyUsage: async () => ({ requestCount: 0, estimatedCostUsd: 0 }),
+        getGlobalDailyUsage: async () => ({ requestCount: 0, estimatedCostUsd: 0 }),
+        record: async () => {
+          throw new Error("usage store unavailable")
+        },
+      },
+      logger: {
+        info(entry) {
+          events.push(entry)
+        },
+        error(entry) {
+          events.push(entry)
+        },
+      },
+    })
+
+    await expect(router.execute(createRequest("usage-log-failure-1"))).rejects.toMatchObject({
+      code: "AI_USAGE_LOG_FAILED",
+    })
+    expect(events.at(-1)).toMatchObject({ event: "failed", errorCode: "AI_USAGE_LOG_FAILED" })
   })
 
   it("times out a provider that does not resolve", async () => {

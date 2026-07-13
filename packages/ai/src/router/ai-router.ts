@@ -3,6 +3,7 @@ import type { z } from "zod"
 import { AiRouterError, normalizeAiError } from "../errors/ai-error"
 import type { AiProvider } from "../providers/provider"
 import { calculateEstimatedCostUsd, modelPricingKey } from "../usage/pricing"
+import type { AiOperationLogEntry, AiOperationLogger } from "../logging/ai-operation-logger"
 import type {
   AiProviderName,
   AiRequestLog,
@@ -17,6 +18,7 @@ export interface AiRouterDependencies {
   providers: readonly AiProvider[]
   usageStore: AiUsageStore
   now?: () => Date
+  logger?: AiOperationLogger
 }
 
 interface ProviderAttempt {
@@ -45,6 +47,13 @@ export class AiRouter {
     const startedAt = this.now()
     const initialAttempt = this.initialAttempt(input.taskType)
     let attemptForLog = initialAttempt
+    this.log("info", {
+      event: "started",
+      requestId: input.requestId,
+      taskType: input.taskType,
+      provider: initialAttempt.provider,
+      model: initialAttempt.candidate.model,
+    })
 
     try {
       await this.assertRequestAllowed(input, startedAt)
@@ -62,6 +71,14 @@ export class AiRouter {
               inputTokens: 0,
               outputTokens: 0,
             }
+            this.log("info", {
+              event: "attempt",
+              requestId: input.requestId,
+              taskType: input.taskType,
+              provider: candidate.provider,
+              model: candidate.model,
+              attempt: retry + 1,
+            })
             const attempt = await this.executeProviderAttempt(candidate, input)
             attemptForLog = attempt
             const parsedJson = this.parseResponseJson(attempt.content)
@@ -93,6 +110,14 @@ export class AiRouter {
               estimatedCostUsd,
               latencyMs,
             })
+            this.log("info", {
+              event: "succeeded",
+              requestId: input.requestId,
+              taskType: input.taskType,
+              provider: result.provider,
+              model: result.model,
+              latencyMs,
+            })
             return result
           } catch (error) {
             const normalized = normalizeAiError(error)
@@ -104,8 +129,24 @@ export class AiRouter {
 
       throw lastError ?? new AiRouterError("AI_PROVIDER_ERROR")
     } catch (error) {
-      const normalized = normalizeAiError(error)
-      await this.recordFailure(input, startedAt, attemptForLog, normalized)
+      let normalized = normalizeAiError(error)
+      try {
+        await this.recordFailure(input, startedAt, attemptForLog, normalized)
+      } catch (recordError) {
+        normalized = normalizeAiError(recordError)
+      }
+      this.log("error", {
+        event: "failed",
+        requestId: input.requestId,
+        taskType: input.taskType,
+        provider: attemptForLog.provider,
+        model: attemptForLog.candidate.model,
+        latencyMs: Math.max(0, this.now().getTime() - startedAt.getTime()),
+        errorCode: normalized.code,
+        ...(normalized.providerStatus === undefined
+          ? {}
+          : { providerStatus: normalized.providerStatus }),
+      })
       throw normalized
     } finally {
       this.inFlightRequestIds.delete(input.requestId)
@@ -228,6 +269,14 @@ export class AiRouter {
       await this.dependencies.usageStore.record(request)
     } catch {
       throw new AiRouterError("AI_USAGE_LOG_FAILED")
+    }
+  }
+
+  private log(level: "info" | "error", entry: AiOperationLogEntry) {
+    try {
+      this.dependencies.logger?.[level](entry)
+    } catch {
+      // Observability must never affect a learner request.
     }
   }
 }

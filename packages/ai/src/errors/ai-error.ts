@@ -5,6 +5,8 @@ export const AI_ERROR_CODES = [
   "AI_GLOBAL_DAILY_BUDGET_EXCEEDED",
   "AI_RESPONSE_TOKEN_LIMIT",
   "AI_TIMEOUT",
+  "AI_PROVIDER_AUTHENTICATION",
+  "AI_PROVIDER_PAYMENT_REQUIRED",
   "AI_PROVIDER_UNAVAILABLE",
   "AI_PROVIDER_RATE_LIMIT",
   "AI_PROVIDER_ERROR",
@@ -23,6 +25,8 @@ const publicMessages: Record<AiErrorCode, string> = {
   AI_GLOBAL_DAILY_BUDGET_EXCEEDED: "AI is temporarily unavailable.",
   AI_RESPONSE_TOKEN_LIMIT: "The AI response exceeded the allowed size.",
   AI_TIMEOUT: "The AI request timed out.",
+  AI_PROVIDER_AUTHENTICATION: "AI is temporarily unavailable.",
+  AI_PROVIDER_PAYMENT_REQUIRED: "AI is temporarily unavailable.",
   AI_PROVIDER_UNAVAILABLE: "AI is temporarily unavailable.",
   AI_PROVIDER_RATE_LIMIT: "AI is temporarily busy. Please try again later.",
   AI_PROVIDER_ERROR: "AI is temporarily unavailable.",
@@ -36,11 +40,14 @@ export class AiRouterError extends Error {
   readonly code: AiErrorCode
   readonly retryable: boolean
 
-  constructor(code: AiErrorCode, options: { retryable?: boolean } = {}) {
+  readonly providerStatus?: number
+
+  constructor(code: AiErrorCode, options: { retryable?: boolean; providerStatus?: number } = {}) {
     super(publicMessages[code])
     this.name = "AiRouterError"
     this.code = code
     this.retryable = options.retryable ?? false
+    if (options.providerStatus !== undefined) this.providerStatus = options.providerStatus
   }
 }
 

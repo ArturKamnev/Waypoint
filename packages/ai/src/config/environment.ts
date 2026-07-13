@@ -1,6 +1,37 @@
 import { z } from "zod"
 
-import { AI_TASK_TYPES, type AiRouterConfig } from "../router/types"
+import {
+  AI_TASK_TYPES,
+  type AiPricingConfig,
+  type AiRouterConfig,
+  type AiRoutingRules,
+} from "../router/types"
+
+export const OPENROUTER_FREE_MODEL = "openrouter/free"
+
+const openRouterFreePricing: AiPricingConfig = {
+  pricingVersion: "openrouter-free-2026-07",
+  models: {
+    [`openrouter:${OPENROUTER_FREE_MODEL}`]: {
+      inputUsdPerMillionTokens: 0,
+      outputUsdPerMillionTokens: 0,
+    },
+  },
+}
+
+function createOpenRouterFreeRoutingRules(): AiRoutingRules {
+  return Object.fromEntries(
+    AI_TASK_TYPES.map((taskType) => [
+      taskType,
+      {
+        primary: { provider: "openrouter", model: OPENROUTER_FREE_MODEL },
+        // The OpenRouter Free Models Router selects an available free model per request.
+        // Retrying it as the fallback gives the operation another independently routed model.
+        fallback: { provider: "openrouter", model: OPENROUTER_FREE_MODEL },
+      },
+    ]),
+  ) as AiRoutingRules
+}
 
 const routeCandidateSchema = z.object({
   provider: z.string().min(1),
@@ -54,6 +85,7 @@ function jsonEnvironmentValue<TSchema extends z.ZodType>(schema: TSchema) {
 }
 
 const aiEnvironmentSchema = z.object({
+  AI_PROVIDER_MODE: z.enum(["standard", "openrouter_free"]).default("standard"),
   AI_ENABLED: z
     .enum(["true", "false"])
     .default("true")
@@ -67,14 +99,31 @@ const aiEnvironmentSchema = z.object({
   AI_MAX_GLOBAL_DAILY_BUDGET_USD: z.coerce.number().positive().default(25),
   AI_MAX_ESTIMATED_REQUEST_COST_USD: z.coerce.number().positive().default(0.25),
   AI_TIMEOUT_MS: z.coerce.number().int().positive().max(120_000).default(30_000),
-  AI_ROUTING_RULES: jsonEnvironmentValue(routingRulesSchema),
-  AI_MODEL_PRICING: jsonEnvironmentValue(pricingSchema),
+  AI_ROUTING_RULES: jsonEnvironmentValue(routingRulesSchema).optional(),
+  AI_MODEL_PRICING: jsonEnvironmentValue(pricingSchema).optional(),
   OPENAI_API_KEY: z.string().min(1).optional(),
   OPENROUTER_API_KEY: z.string().min(1).optional(),
   OPENROUTER_ENABLED: z
     .enum(["true", "false"])
     .default("false")
     .transform((value) => value === "true"),
+}).superRefine((environment, context) => {
+  if (environment.AI_PROVIDER_MODE !== "standard") return
+
+  if (!environment.AI_ROUTING_RULES) {
+    context.addIssue({
+      code: "custom",
+      path: ["AI_ROUTING_RULES"],
+      message: "AI_ROUTING_RULES is required in standard provider mode.",
+    })
+  }
+  if (!environment.AI_MODEL_PRICING) {
+    context.addIssue({
+      code: "custom",
+      path: ["AI_MODEL_PRICING"],
+      message: "AI_MODEL_PRICING is required in standard provider mode.",
+    })
+  }
 })
 
 export type AiEnvironment = z.infer<typeof aiEnvironmentSchema>
@@ -88,9 +137,13 @@ export function safeParseAiEnvironment(input: unknown) {
 }
 
 export function createAiRouterConfig(environment: AiEnvironment): AiRouterConfig {
+  const isOpenRouterFreeMode = environment.AI_PROVIDER_MODE === "openrouter_free"
+
   return {
-    routingRules: environment.AI_ROUTING_RULES,
-    pricing: environment.AI_MODEL_PRICING,
+    routingRules: isOpenRouterFreeMode
+      ? createOpenRouterFreeRoutingRules()
+      : environment.AI_ROUTING_RULES!,
+    pricing: isOpenRouterFreeMode ? openRouterFreePricing : environment.AI_MODEL_PRICING!,
     limits: {
       enabled: environment.AI_ENABLED && !environment.AI_KILL_SWITCH,
       maxUserRequestsPerDay: environment.AI_MAX_USER_REQUESTS_PER_DAY,

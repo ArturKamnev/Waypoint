@@ -19,10 +19,11 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY
 APP_URL
 SUPABASE_SERVICE_ROLE_KEY
 OPENAI_API_KEY
-OPENROUTER_API_KEY                 # optional
+OPENROUTER_API_KEY
 ALPHA_MODE
 ALPHA_ALLOWED_EMAILS
 AI_ENABLED
+AI_PROVIDER_MODE                   # `openrouter_free` for the Alpha free mode
 OPENROUTER_ENABLED
 AI_KILL_SWITCH
 AI_MAX_USER_REQUESTS_PER_DAY
@@ -34,7 +35,9 @@ AI_ROUTING_RULES
 AI_MODEL_PRICING
 ```
 
-`APP_URL` is `https://learn2future-alpha.vercel.app`. OpenRouter stays disabled unless both `OPENROUTER_ENABLED=true` and its key are present.
+`APP_URL` is `https://learn2future-alpha.vercel.app`. Alpha uses `AI_PROVIDER_MODE=openrouter_free`: every task is sent to OpenRouter's `openrouter/free` router, with a second independently-routed free fallback. This mode activates OpenRouter whenever its key is present and does not use the OpenAI provider. Set `AI_ENABLED=true`, `AI_KILL_SWITCH=false`, and add `SUPABASE_SERVICE_ROLE_KEY`; the last variable is required to write every successful and failed AI operation to `ai_requests`.
+
+After changing any Vercel server environment value, create a new production deployment. Existing deployments retain the environment values they were built with.
 
 ## Deploy and rollback
 
