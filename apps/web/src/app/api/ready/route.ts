@@ -7,8 +7,20 @@ export function GET() {
   const environment = safeParseServerEnvironment(process.env)
 
   if (!environment.success) {
+    const invalidVariables = [
+      ...new Set(
+        environment.error.issues
+          .map((issue) => issue.path[0])
+          .filter((path): path is string => typeof path === "string"),
+      ),
+    ]
+
     return NextResponse.json(
-      { status: "not-ready", checks: { configuration: "failed" } },
+      {
+        status: "not-ready",
+        checks: { configuration: "failed" },
+        invalidVariables,
+      },
       { status: 503 },
     )
   }
