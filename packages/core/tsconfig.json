@@ -1,0 +1,7 @@
+{
+  "extends": "@learn2future/config/typescript/library.json",
+  "compilerOptions": {
+    "rootDir": "src"
+  },
+  "include": ["src"]
+}

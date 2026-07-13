@@ -1,0 +1,18 @@
+{
+  "name": "@learn2future/billing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src --max-warnings=0"
+  },
+  "devDependencies": {
+    "@learn2future/config": "workspace:*",
+    "eslint": "9.39.1",
+    "typescript": "5.9.3"
+  }
+}

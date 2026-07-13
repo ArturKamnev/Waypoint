@@ -1,0 +1,9 @@
+.next
+.turbo
+node_modules
+apps/web/next-env.d.ts
+coverage
+playwright-report
+test-results
+supabase/.temp
+pnpm-lock.yaml

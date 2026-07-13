@@ -1,0 +1,105 @@
+import { z } from "zod"
+
+import { AI_TASK_TYPES, type AiRouterConfig } from "../router/types"
+
+const routeCandidateSchema = z.object({
+  provider: z.string().min(1),
+  model: z.string().min(1),
+})
+
+const routingRuleSchema = z.object({
+  primary: routeCandidateSchema,
+  fallback: routeCandidateSchema.optional(),
+})
+
+const routingRulesSchema = z
+  .object({
+    goal_validation: routingRuleSchema,
+    interview_generation: routingRuleSchema,
+    interview_summary: routingRuleSchema,
+    roadmap_generation: routingRuleSchema,
+    roadmap_review: routingRuleSchema,
+    lesson_generation: routingRuleSchema,
+    practice_generation: routingRuleSchema,
+    answer_evaluation: routingRuleSchema,
+    evaluation_review: routingRuleSchema,
+    hint_generation: routingRuleSchema,
+  })
+  .strict()
+
+const pricingSchema = z.object({
+  pricingVersion: z.string().min(1),
+  models: z.record(
+    z.string().min(1),
+    z.object({
+      inputUsdPerMillionTokens: z.number().nonnegative(),
+      outputUsdPerMillionTokens: z.number().nonnegative(),
+    }),
+  ),
+})
+
+function jsonEnvironmentValue<TSchema extends z.ZodType>(schema: TSchema) {
+  return z
+    .string()
+    .min(1)
+    .transform((value, context) => {
+      try {
+        return JSON.parse(value) as unknown
+      } catch {
+        context.addIssue({ code: "custom", message: "Expected valid JSON." })
+        return z.NEVER
+      }
+    })
+    .pipe(schema)
+}
+
+const aiEnvironmentSchema = z.object({
+  AI_ENABLED: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((value) => value === "true"),
+  AI_KILL_SWITCH: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
+  AI_MAX_USER_REQUESTS_PER_DAY: z.coerce.number().int().positive().default(20),
+  AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().default(1_500),
+  AI_MAX_GLOBAL_DAILY_BUDGET_USD: z.coerce.number().positive().default(25),
+  AI_MAX_ESTIMATED_REQUEST_COST_USD: z.coerce.number().positive().default(0.25),
+  AI_TIMEOUT_MS: z.coerce.number().int().positive().max(120_000).default(30_000),
+  AI_ROUTING_RULES: jsonEnvironmentValue(routingRulesSchema),
+  AI_MODEL_PRICING: jsonEnvironmentValue(pricingSchema),
+  OPENAI_API_KEY: z.string().min(1).optional(),
+  OPENROUTER_API_KEY: z.string().min(1).optional(),
+  OPENROUTER_ENABLED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
+})
+
+export type AiEnvironment = z.infer<typeof aiEnvironmentSchema>
+
+export function parseAiEnvironment(input: unknown): AiEnvironment {
+  return aiEnvironmentSchema.parse(input)
+}
+
+export function safeParseAiEnvironment(input: unknown) {
+  return aiEnvironmentSchema.safeParse(input)
+}
+
+export function createAiRouterConfig(environment: AiEnvironment): AiRouterConfig {
+  return {
+    routingRules: environment.AI_ROUTING_RULES,
+    pricing: environment.AI_MODEL_PRICING,
+    limits: {
+      enabled: environment.AI_ENABLED && !environment.AI_KILL_SWITCH,
+      maxUserRequestsPerDay: environment.AI_MAX_USER_REQUESTS_PER_DAY,
+      maxOutputTokens: environment.AI_MAX_OUTPUT_TOKENS,
+      maxGlobalDailyBudgetUsd: environment.AI_MAX_GLOBAL_DAILY_BUDGET_USD,
+      maxEstimatedRequestCostUsd: environment.AI_MAX_ESTIMATED_REQUEST_COST_USD,
+      timeoutMs: environment.AI_TIMEOUT_MS,
+    },
+  }
+}
+
+export { AI_TASK_TYPES }

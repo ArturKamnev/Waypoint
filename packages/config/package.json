@@ -1,0 +1,25 @@
+{
+  "name": "@learn2future/config",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./eslint/base": "./eslint/base.mjs",
+    "./eslint/next": "./eslint/next.mjs",
+    "./prettier": "./prettier/index.mjs",
+    "./typescript/base.json": "./typescript/base.json",
+    "./typescript/library.json": "./typescript/library.json",
+    "./typescript/nextjs.json": "./typescript/nextjs.json"
+  },
+  "dependencies": {
+    "@eslint/js": "9.39.1",
+    "eslint-config-next": "16.2.10",
+    "eslint-import-resolver-typescript": "4.4.5",
+    "eslint-plugin-import": "2.32.0",
+    "typescript-eslint": "8.63.0"
+  },
+  "peerDependencies": {
+    "eslint": "^9.39.1",
+    "typescript": ">=5.9.0 <6"
+  }
+}

@@ -1,0 +1,479 @@
+"use server"
+
+import { revalidatePath } from "next/cache"
+
+import {
+  acceptRoadmap,
+  archiveRoadmapFromServer,
+  createEditableRoadmapEdge,
+  createEditableRoadmapNode,
+  createRoadmap,
+  deleteEditableRoadmapEdge,
+  deleteEditableRoadmapNode,
+  getLatestRoadmapForProject,
+  getLearningProject,
+  getProjectInterview,
+  getRoadmapById,
+  listRoadmapEdges,
+  listRoadmapNodes,
+  replaceRoadmapGraphFromServer,
+  updateEditableRoadmap,
+  updateEditableRoadmapNode,
+  updateLearningProjectState,
+  updateRoadmapFromServer,
+  type Json,
+} from "@learn2future/database"
+import { createSupabaseAiUsageStore } from "@learn2future/database/ai-usage"
+import {
+  createServerSupabaseClient,
+  createServiceSupabaseClient,
+} from "@learn2future/database/server"
+import {
+  validateRoadmapGraph,
+  type RoadmapEdgeType,
+  type RoadmapNodeType,
+} from "@learn2future/core"
+import { AiRouterError, createAiRouterFromEnvironment } from "@learn2future/ai/server"
+
+import { learningProfileOutputSchema } from "../interviews/interview.schemas"
+import { projectIdSchema } from "../projects/project.schema"
+import {
+  buildRoadmapGenerationInput,
+  buildRoadmapReviewInput,
+  ROADMAP_PROMPT_VERSION,
+} from "./roadmap.prompts"
+import {
+  editableRoadmapEdgeSchema,
+  editableRoadmapNodeSchema,
+  roadmapDetailsSchema,
+  roadmapGenerationOutputSchema,
+  roadmapIdSchema,
+} from "./roadmap.schemas"
+import type { RoadmapActionResult } from "./roadmap.types"
+
+const paidReviewEnabled = () => process.env.ROADMAP_REVIEW_ENABLED === "true"
+
+async function getOwnedProject(projectId: string) {
+  const parsedProjectId = projectIdSchema.safeParse(projectId)
+  if (!parsedProjectId.success) return null
+  const supabase = await createServerSupabaseClient()
+  const {
+    data: { user },
+  } = await supabase.auth.getUser()
+  if (!user) return null
+  const { data: project } = await getLearningProject(supabase, user.id, parsedProjectId.data)
+  if (!project) return null
+  return { project, supabase, user }
+}
+
+async function getEditableOwnedRoadmap(projectId: string, roadmapId: string) {
+  const context = await getOwnedProject(projectId)
+  const parsedRoadmapId = roadmapIdSchema.safeParse(roadmapId)
+  if (!context || !parsedRoadmapId.success) return null
+  const { data: roadmap } = await getRoadmapById(
+    context.supabase,
+    context.user.id,
+    parsedRoadmapId.data,
+  )
+  if (
+    !roadmap ||
+    roadmap.project_id !== context.project.id ||
+    !["draft", "review"].includes(roadmap.status)
+  )
+    return null
+  return { ...context, roadmap }
+}
+
+function revalidateRoadmapPaths(projectId: string) {
+  revalidatePath(`/projects/${projectId}`)
+  revalidatePath(`/projects/${projectId}/roadmap`)
+  revalidatePath("/dashboard")
+}
+
+function error(message: string): RoadmapActionResult {
+  return { status: "error", message }
+}
+
+export async function generateRoadmapAction(
+  projectId: string,
+  confirmedRegeneration = false,
+): Promise<RoadmapActionResult> {
+  const context = await getOwnedProject(projectId)
+  if (!context) return error("Проект не найден или недоступен.")
+  const { project, supabase, user } = context
+  const { data: interview } = await getProjectInterview(supabase, user.id, project.id)
+  const profile = learningProfileOutputSchema.safeParse(interview?.learning_profile)
+  if (!interview || interview.status !== "completed" || !profile.success) {
+    return error("Сначала завершите AI-интервью, чтобы сформировать learning profile.")
+  }
+
+  const { data: latest } = await getLatestRoadmapForProject(supabase, user.id, project.id)
+  if (latest) {
+    const { data: existingNodes } = await listRoadmapNodes(supabase, latest.id)
+    const hasNodes = (existingNodes?.length ?? 0) > 0
+    if (hasNodes && !confirmedRegeneration) {
+      return {
+        status: "confirmation_required",
+        message: "Новая генерация создаст отдельную версию roadmap. Продолжить?",
+      }
+    }
+    if (!hasNodes && latest.generation_metadata && isGenerating(latest.generation_metadata)) {
+      return { status: "success", message: "Генерация уже выполняется." }
+    }
+  }
+
+  const trustedClient = createServiceSupabaseClient()
+  try {
+    if (latest && (confirmedRegeneration || !isGenerating(latest.generation_metadata))) {
+      const { error: archiveError } = await archiveRoadmapFromServer(trustedClient, latest.id)
+      if (archiveError) throw new Error("Could not archive the prior roadmap version")
+    }
+
+    const version = (latest?.version ?? 0) + 1
+    const { data: roadmap, error: reservationError } = await createRoadmap(trustedClient, {
+      projectId: project.id,
+      userId: user.id,
+      version,
+      title: "Генерация roadmap",
+      description: "AI-ментор готовит структуру обучения.",
+      estimatedWeeks: 1,
+      generationMetadata: {
+        state: "generating",
+        promptVersion: ROADMAP_PROMPT_VERSION,
+      } satisfies Json,
+    })
+    if (reservationError || !roadmap) {
+      const { data: concurrentRoadmap } = await getLatestRoadmapForProject(
+        supabase,
+        user.id,
+        project.id,
+      )
+      if (concurrentRoadmap)
+        return { status: "success", message: "Roadmap уже зарезервирован для генерации." }
+      throw new Error("Could not reserve roadmap generation")
+    }
+
+    const router = createAiRouterFromEnvironment(createSupabaseAiUsageStore(trustedClient))
+    const generated = await router.execute({
+      userId: user.id,
+      projectId: project.id,
+      taskType: "roadmap_generation",
+      input: buildRoadmapGenerationInput(project, interview, profile.data),
+      outputSchema: roadmapGenerationOutputSchema,
+      requestId: crypto.randomUUID(),
+    })
+    const reviewed = paidReviewEnabled()
+      ? await router.execute({
+          userId: user.id,
+          projectId: project.id,
+          taskType: "roadmap_review",
+          input: buildRoadmapReviewInput(project, profile.data, generated.data),
+          outputSchema: roadmapGenerationOutputSchema,
+          requestId: crypto.randomUUID(),
+        })
+      : null
+    const finalRoadmap = reviewed?.data ?? generated.data
+    const temporaryIdToIndex = new Map(
+      finalRoadmap.nodes.map((node, index) => [node.temporaryId, index]),
+    )
+    const { error: graphError } = await replaceRoadmapGraphFromServer(
+      trustedClient,
+      roadmap.id,
+      finalRoadmap.nodes.map((node, index) => ({
+        roadmapId: roadmap.id,
+        title: node.title,
+        description: node.description,
+        learningOutcome: node.learningOutcome,
+        difficulty: node.difficulty,
+        estimatedMinutes: node.estimatedMinutes,
+        type: node.type,
+        orderIndex: node.orderIndex,
+        positionX: (index % 4) * 280,
+        positionY: Math.floor(index / 4) * 190,
+      })),
+      finalRoadmap.edges.map((edge) => ({
+        sourceIndex: temporaryIdToIndex.get(edge.sourceTemporaryId) ?? -1,
+        targetIndex: temporaryIdToIndex.get(edge.targetTemporaryId) ?? -1,
+        type: edge.type,
+      })),
+    )
+    if (graphError) throw graphError
+    const { error: updateError } = await updateRoadmapFromServer(trustedClient, roadmap.id, {
+      title: finalRoadmap.title,
+      description: finalRoadmap.description,
+      estimated_weeks: finalRoadmap.estimatedWeeks,
+      generation_metadata: {
+        state: "ready",
+        promptVersion: ROADMAP_PROMPT_VERSION,
+        generatedRequestId: generated.requestId,
+        reviewRequestId: reviewed?.requestId ?? null,
+        reviewApplied: reviewed !== null,
+      } satisfies Json,
+    })
+    if (updateError) throw updateError
+    const { error: projectStateError } = await updateLearningProjectState(
+      supabase,
+      user.id,
+      project.id,
+      { status: "roadmap_review", archived_at: null, deleted_at: null },
+    )
+    if (projectStateError) throw projectStateError
+    revalidateRoadmapPaths(project.id)
+    return {
+      status: "success",
+      message: reviewed ? "Roadmap с AI-review готов." : "Roadmap готов к проверке.",
+    }
+  } catch (cause) {
+    const { data: reserved } = await getLatestRoadmapForProject(supabase, user.id, project.id)
+    if (reserved && reserved.generation_metadata && isGenerating(reserved.generation_metadata)) {
+      await updateRoadmapFromServer(trustedClient, reserved.id, {
+        generation_metadata: {
+          state: "error",
+          promptVersion: ROADMAP_PROMPT_VERSION,
+        } satisfies Json,
+      })
+    }
+    return error(getRoadmapErrorMessage(cause))
+  }
+}
+
+export async function updateRoadmapDetailsAction(
+  projectId: string,
+  roadmapId: string,
+  input: unknown,
+): Promise<RoadmapActionResult> {
+  const parsed = roadmapDetailsSchema.safeParse(input)
+  const context = await getEditableOwnedRoadmap(projectId, roadmapId)
+  if (!parsed.success || !context) return error("Roadmap недоступен для редактирования.")
+  const { data, error: updateError } = await updateEditableRoadmap(
+    context.supabase,
+    context.user.id,
+    context.project.id,
+    context.roadmap.id,
+    { title: parsed.data.title, description: parsed.data.description },
+  )
+  if (updateError || !data) return error("Не удалось сохранить описание roadmap.")
+  revalidateRoadmapPaths(projectId)
+  return { status: "success", message: "Описание roadmap сохранено." }
+}
+
+export async function addRoadmapNodeAction(
+  projectId: string,
+  roadmapId: string,
+  input: unknown,
+): Promise<RoadmapActionResult> {
+  const parsed = editableRoadmapNodeSchema.safeParse(input)
+  const context = await getEditableOwnedRoadmap(projectId, roadmapId)
+  if (!parsed.success || !context) return error("Проверьте данные нового узла.")
+  const { data: nodes } = await listRoadmapNodes(context.supabase, context.roadmap.id)
+  if ((nodes?.length ?? 0) >= 20) return error("В roadmap может быть не больше 20 узлов.")
+  const duplicate = nodes?.some(
+    (node) => node.title.trim().toLocaleLowerCase() === parsed.data.title.toLocaleLowerCase(),
+  )
+  if (duplicate) return error("Узел с таким названием уже есть.")
+  const { data, error: insertError } = await createEditableRoadmapNode(context.supabase, {
+    roadmapId: context.roadmap.id,
+    ...parsed.data,
+    status: "locked",
+  })
+  if (insertError || !data) return error("Не удалось добавить узел.")
+  revalidateRoadmapPaths(projectId)
+  return { status: "success", message: "Узел добавлен." }
+}
+
+export async function updateRoadmapNodeAction(
+  projectId: string,
+  roadmapId: string,
+  nodeId: string,
+  input: unknown,
+): Promise<RoadmapActionResult> {
+  const parsed = editableRoadmapNodeSchema.safeParse(input)
+  const context = await getEditableOwnedRoadmap(projectId, roadmapId)
+  if (!parsed.success || !context || !roadmapIdSchema.safeParse(nodeId).success)
+    return error("Проверьте данные узла.")
+  const { data: nodes } = await listRoadmapNodes(context.supabase, context.roadmap.id)
+  const duplicate = nodes?.some(
+    (node) =>
+      node.id !== nodeId &&
+      node.title.trim().toLocaleLowerCase() === parsed.data.title.toLocaleLowerCase(),
+  )
+  if (duplicate) return error("Узел с таким названием уже есть.")
+  const currentNode = nodes?.find((node) => node.id === nodeId)
+  const nodeAtRequestedOrder = nodes?.find(
+    (node) => node.id !== nodeId && node.order_index === parsed.data.orderIndex,
+  )
+  if (currentNode && nodeAtRequestedOrder) {
+    const { error: moveError } = await updateEditableRoadmapNode(
+      context.supabase,
+      context.roadmap.id,
+      nodeAtRequestedOrder.id,
+      {
+        title: nodeAtRequestedOrder.title,
+        description: nodeAtRequestedOrder.description,
+        learning_outcome: nodeAtRequestedOrder.learning_outcome,
+        difficulty: nodeAtRequestedOrder.difficulty,
+        estimated_minutes: nodeAtRequestedOrder.estimated_minutes,
+        type: nodeAtRequestedOrder.type,
+        order_index: currentNode.order_index,
+        position_x: nodeAtRequestedOrder.position_x,
+        position_y: nodeAtRequestedOrder.position_y,
+      },
+    )
+    if (moveError) return error("Не удалось безопасно изменить порядок узлов.")
+  }
+  const { data, error: updateError } = await updateEditableRoadmapNode(
+    context.supabase,
+    context.roadmap.id,
+    nodeId,
+    {
+      title: parsed.data.title,
+      description: parsed.data.description,
+      learning_outcome: parsed.data.learningOutcome,
+      difficulty: parsed.data.difficulty,
+      estimated_minutes: parsed.data.estimatedMinutes,
+      type: parsed.data.type,
+      order_index: parsed.data.orderIndex,
+      position_x: parsed.data.positionX,
+      position_y: parsed.data.positionY,
+    },
+  )
+  if (updateError || !data) return error("Не удалось обновить узел.")
+  revalidateRoadmapPaths(projectId)
+  return { status: "success", message: "Узел обновлён." }
+}
+
+export async function deleteRoadmapNodeAction(
+  projectId: string,
+  roadmapId: string,
+  nodeId: string,
+): Promise<RoadmapActionResult> {
+  const context = await getEditableOwnedRoadmap(projectId, roadmapId)
+  if (!context || !roadmapIdSchema.safeParse(nodeId).success)
+    return error("Узел недоступен для удаления.")
+  const { data, error: deleteError } = await deleteEditableRoadmapNode(
+    context.supabase,
+    context.roadmap.id,
+    nodeId,
+  )
+  if (deleteError || !data) return error("Не удалось удалить узел.")
+  revalidateRoadmapPaths(projectId)
+  return { status: "success", message: "Узел и его связи удалены." }
+}
+
+export async function addRoadmapDependencyAction(
+  projectId: string,
+  roadmapId: string,
+  input: unknown,
+): Promise<RoadmapActionResult> {
+  const parsed = editableRoadmapEdgeSchema.safeParse(input)
+  const context = await getEditableOwnedRoadmap(projectId, roadmapId)
+  if (!parsed.success || !context) return error("Проверьте зависимость между узлами.")
+  const [nodeResult, edgeResult] = await Promise.all([
+    listRoadmapNodes(context.supabase, context.roadmap.id),
+    listRoadmapEdges(context.supabase, context.roadmap.id),
+  ])
+  const nodes = nodeResult.data ?? []
+  const edges = edgeResult.data ?? []
+  const validation = validateRoadmapGraph(
+    {
+      nodes: nodes.map((node) => ({
+        id: node.id,
+        title: node.title,
+        type: node.type as RoadmapNodeType,
+        orderIndex: node.order_index,
+      })),
+      edges: [
+        ...edges.map((edge) => ({
+          sourceId: edge.source_node_id,
+          targetId: edge.target_node_id,
+          type: edge.type as RoadmapEdgeType,
+        })),
+        {
+          sourceId: parsed.data.sourceNodeId,
+          targetId: parsed.data.targetNodeId,
+          type: parsed.data.type,
+        },
+      ],
+    },
+    { minNodes: 1 },
+  )
+  if (!validation.valid) return error(validation.issues[0] ?? "Некорректная зависимость.")
+  const { error: insertError } = await createEditableRoadmapEdge(context.supabase, {
+    roadmapId: context.roadmap.id,
+    ...parsed.data,
+  })
+  if (insertError) return error("Не удалось сохранить зависимость.")
+  revalidateRoadmapPaths(projectId)
+  return { status: "success", message: "Зависимость добавлена." }
+}
+
+export async function deleteRoadmapDependencyAction(
+  projectId: string,
+  roadmapId: string,
+  edgeId: string,
+): Promise<RoadmapActionResult> {
+  const context = await getEditableOwnedRoadmap(projectId, roadmapId)
+  if (!context || !roadmapIdSchema.safeParse(edgeId).success)
+    return error("Связь недоступна для удаления.")
+  const { data, error: deleteError } = await deleteEditableRoadmapEdge(
+    context.supabase,
+    context.roadmap.id,
+    edgeId,
+  )
+  if (deleteError || !data) return error("Не удалось удалить связь.")
+  revalidateRoadmapPaths(projectId)
+  return { status: "success", message: "Зависимость удалена." }
+}
+
+export async function acceptRoadmapAction(
+  projectId: string,
+  roadmapId: string,
+): Promise<RoadmapActionResult> {
+  const context = await getEditableOwnedRoadmap(projectId, roadmapId)
+  if (!context) return error("Roadmap недоступен для подтверждения.")
+  const [nodeResult, edgeResult] = await Promise.all([
+    listRoadmapNodes(context.supabase, context.roadmap.id),
+    listRoadmapEdges(context.supabase, context.roadmap.id),
+  ])
+  const validation = validateRoadmapGraph({
+    nodes: (nodeResult.data ?? []).map((node) => ({
+      id: node.id,
+      title: node.title,
+      type: node.type as RoadmapNodeType,
+      orderIndex: node.order_index,
+    })),
+    edges: (edgeResult.data ?? []).map((edge) => ({
+      sourceId: edge.source_node_id,
+      targetId: edge.target_node_id,
+      type: edge.type as RoadmapEdgeType,
+    })),
+  })
+  if (!validation.valid) return error(validation.issues[0] ?? "Roadmap не прошёл проверку.")
+  const { error: acceptError } = await acceptRoadmap(
+    createServiceSupabaseClient(),
+    context.roadmap.id,
+  )
+  if (acceptError) return error("Не удалось подтвердить roadmap.")
+  revalidateRoadmapPaths(projectId)
+  return { status: "success", message: "Roadmap подтверждён. Первый доступный узел разблокирован." }
+}
+
+function isGenerating(metadata: Json) {
+  return (
+    typeof metadata === "object" &&
+    metadata !== null &&
+    !Array.isArray(metadata) &&
+    metadata.state === "generating"
+  )
+}
+
+function getRoadmapErrorMessage(cause: unknown) {
+  if (cause instanceof AiRouterError) {
+    if (cause.code === "AI_USER_DAILY_REQUEST_LIMIT")
+      return "Лимит AI-запросов на сегодня исчерпан."
+    if (cause.code === "AI_DISABLED") return "AI-ментор временно недоступен."
+    if (cause.code === "AI_INVALID_OUTPUT" || cause.code === "AI_INVALID_JSON")
+      return "AI вернул некорректную структуру roadmap. Повторите генерацию позже."
+  }
+  return "Не удалось создать roadmap. Попробуйте ещё раз."
+}

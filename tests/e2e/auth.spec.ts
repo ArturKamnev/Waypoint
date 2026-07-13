@@ -1,0 +1,180 @@
+import { expect, test, type APIRequestContext } from "@playwright/test"
+import { z } from "zod"
+
+const mailListSchema = z.object({
+  messages: z.array(
+    z.object({
+      ID: z.string(),
+      Subject: z.string(),
+      To: z.array(z.object({ Address: z.string() })),
+    }),
+  ),
+})
+
+function collectStrings(value: unknown): string[] {
+  if (typeof value === "string") return [value]
+  if (Array.isArray(value)) return value.flatMap(collectStrings)
+  if (typeof value === "object" && value !== null) {
+    return Object.values(value).flatMap(collectStrings)
+  }
+  return []
+}
+
+async function findAuthEmail(
+  request: APIRequestContext,
+  email: string,
+  excludedMessageId?: string,
+) {
+  const listResponse = await request.get("http://127.0.0.1:54324/api/v1/messages")
+  if (!listResponse.ok()) return null
+
+  const list = mailListSchema.safeParse(await listResponse.json())
+  if (!list.success) return null
+
+  const summary = list.data.messages.find(
+    (message) =>
+      message.ID !== excludedMessageId &&
+      message.To.some((recipient) => recipient.Address.toLowerCase() === email.toLowerCase()),
+  )
+  if (!summary) return null
+
+  const messageResponse = await request.get(
+    `http://127.0.0.1:54324/api/v1/message/${encodeURIComponent(summary.ID)}`,
+  )
+  if (!messageResponse.ok()) return null
+
+  const content: unknown = await messageResponse.json()
+  const authUrl = collectStrings(content)
+    .flatMap((text) => text.match(/https?:\/\/[^\s"'<>]+/g) ?? [])
+    .map((url) => url.replaceAll("&amp;", "&"))
+    .find((url) => url.includes("/auth/v1/verify"))
+
+  return authUrl ? { id: summary.ID, url: authUrl } : null
+}
+
+test("critical password auth, profile, logout, and recovery flow", async ({
+  page,
+  request,
+}, testInfo) => {
+  test.skip(process.env.AUTH_E2E !== "1" || testInfo.project.name !== "desktop-chromium")
+  test.setTimeout(90_000)
+
+  const email = `auth-${Date.now()}@example.com`
+  const password = "Secure12345"
+  const newPassword = "Updated12345"
+
+  await page.goto("/dashboard")
+  await expect(page).toHaveURL(/\/auth\/sign-in\?next=%2Fdashboard/)
+
+  await page.goto("/auth/sign-up")
+  await page.getByLabel("Имя").fill("Тестовый пользователь")
+  await page.getByLabel("Email").fill(email)
+  await page.getByLabel("Пароль", { exact: true }).fill(password)
+  await page.getByLabel("Повторите пароль").fill(password)
+  await page.getByRole("button", { name: "Показать пароль" }).first().click()
+  await expect(page.getByLabel("Пароль", { exact: true })).toHaveAttribute("type", "text")
+  await page.getByRole("button", { name: "Скрыть пароль" }).click()
+  await page.getByRole("button", { name: "Создать аккаунт" }).click()
+  await expect(page).toHaveURL(/\/auth\/confirm\?status=pending/)
+
+  let confirmation: Awaited<ReturnType<typeof findAuthEmail>> = null
+  await expect
+    .poll(async () => {
+      confirmation = await findAuthEmail(request, email)
+      return confirmation?.url
+    })
+    .toBeTruthy()
+
+  if (!confirmation) throw new Error("Confirmation email was not received")
+  await page.goto(confirmation.url)
+  await expect(page).toHaveURL(/\/dashboard$/)
+  await expect(page.getByRole("heading", { name: "Аккаунт готов" })).toBeVisible()
+
+  await page.goto("/settings/profile")
+  await expect(page.getByLabel("Имя")).toHaveValue("Тестовый пользователь")
+  await page.getByLabel("Имя").fill("Обновлённый пользователь")
+  await page.getByLabel("Язык интерфейса").click()
+  await page.getByRole("option", { name: "English" }).click()
+  await page.getByLabel("Часовой пояс").click()
+  await page.getByRole("option", { name: "Asia/Almaty" }).click()
+  await page.getByRole("button", { name: "Сохранить изменения" }).click()
+  await expect(page.getByText("Профиль сохранён.")).toBeVisible()
+  await page.getByRole("button", { name: "Выйти из аккаунта" }).click()
+  await expect(page).toHaveURL(/\/auth\/sign-in$/)
+
+  await page.getByLabel("Email").fill(email)
+  await page.getByLabel("Пароль", { exact: true }).fill("Wrong12345")
+  await page.getByRole("button", { name: "Войти" }).click()
+  await expect(page.getByText("Неверный email или пароль.")).toBeVisible()
+  await page.getByLabel("Пароль", { exact: true }).fill(password)
+  await page.getByRole("button", { name: "Войти" }).click()
+  await expect(page).toHaveURL(/\/dashboard$/)
+
+  await page.goto("/projects/new")
+  await page.getByLabel("Название").fill("Python backend: первый проект")
+  await page.getByLabel("Учебная цель").fill("Коротко")
+  await page.getByRole("button", { name: "Создать проект" }).click()
+  await expect(page.getByText("Опишите цель минимум в 10 символах.")).toBeVisible()
+  await page
+    .getByLabel("Учебная цель")
+    .fill("Освоить Python для создания backend-сервисов с понятной практикой.")
+  await page.getByLabel("Направление").click()
+  await page.getByRole("option", { name: "Python Backend" }).click()
+  await page.getByLabel("Текущий уровень").click()
+  await page.getByRole("option", { name: "Знаю основы" }).click()
+  await page.getByLabel("Часов в неделю").fill("6")
+  await page.getByRole("button", { name: "Создать проект" }).click()
+  await expect(page).toHaveURL(/\/projects\/[\da-f-]+$/)
+  await expect(page.getByRole("heading", { name: "Python backend: первый проект" })).toBeVisible()
+
+  await page.getByRole("button", { name: "Редактировать" }).click()
+  await page.getByLabel("Название").fill("Python backend: обновлённый проект")
+  await page.getByRole("button", { name: "Сохранить изменения" }).click()
+  await expect(page.getByText("Изменения сохранены.")).toBeVisible()
+  await expect(
+    page.getByRole("heading", { name: "Python backend: обновлённый проект" }),
+  ).toBeVisible()
+
+  await page.getByRole("button", { name: "Действия с проектом" }).click()
+  await page.getByRole("menuitem", { name: "Поставить на паузу" }).click()
+  await expect(page.getByText("Проект поставлен на паузу.")).toBeVisible()
+  await page.getByRole("button", { name: "Действия с проектом" }).click()
+  await page.getByRole("menuitem", { name: "Архивировать" }).click()
+  await expect(page.getByText("Проект перемещён в архив.")).toBeVisible()
+  await page.getByRole("button", { name: "Действия с проектом" }).click()
+  await page.getByRole("menuitem", { name: "Восстановить" }).click()
+  await expect(page.getByText("Проект восстановлен как черновик.")).toBeVisible()
+  await page.getByRole("button", { name: "Действия с проектом" }).click()
+  await page.getByRole("menuitem", { name: "Удалить" }).click()
+  await page.getByRole("button", { name: "Удалить" }).last().click()
+  await expect(page.getByText("Проект удалён.")).toBeVisible()
+  await page.goto("/projects")
+  await expect(page.getByText("Учебных проектов пока нет")).toBeVisible()
+
+  await page.goto("/settings/profile")
+  await page.getByRole("button", { name: "Выйти из аккаунта" }).click()
+  await expect(page).toHaveURL(/\/auth\/sign-in$/)
+  await page.goto("/auth/forgot-password")
+  await page.getByLabel("Email").fill(email)
+  await page.getByRole("button", { name: "Отправить ссылку" }).click()
+  await expect(page.getByText(/Если аккаунт существует/)).toBeVisible()
+
+  let recovery: Awaited<ReturnType<typeof findAuthEmail>> = null
+  await expect
+    .poll(async () => {
+      recovery = await findAuthEmail(request, email, confirmation.id)
+      return recovery?.url
+    })
+    .toBeTruthy()
+
+  if (!recovery) throw new Error("Recovery email was not received")
+  await page.goto(recovery.url)
+  await expect(page).toHaveURL(/\/auth\/update-password$/)
+  await page.getByLabel("Новый пароль", { exact: true }).fill(newPassword)
+  await page.getByLabel("Повторите новый пароль").fill(newPassword)
+  await page.getByRole("button", { name: "Сохранить пароль" }).click()
+  await expect(page).toHaveURL(/\/dashboard$/)
+
+  await page.goto("/settings/profile")
+  await expect(page.getByLabel("Имя")).toHaveValue("Обновлённый пользователь")
+})

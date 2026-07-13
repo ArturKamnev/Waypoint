@@ -1,0 +1,277 @@
+import { readFileSync } from "node:fs"
+
+import { describe, expect, it } from "vitest"
+import { z } from "zod"
+
+import {
+  AiRouter,
+  AiRouterError,
+  MockAiProvider,
+  calculateEstimatedCostUsd,
+  type AiRequestLog,
+  type AiRouterConfig,
+  type AiUsageStore,
+  type AiUsageSummary,
+} from "@learn2future/ai/server"
+
+const outputSchema = z.object({ answer: z.string().min(1) })
+
+class MemoryUsageStore implements AiUsageStore {
+  readonly records: AiRequestLog[] = []
+
+  async hasRequest(requestId: string) {
+    return this.records.some((record) => record.requestId === requestId)
+  }
+
+  async getUserDailyUsage(userId: string, dayStart: Date): Promise<AiUsageSummary> {
+    return this.summarize(
+      this.records.filter((record) => record.userId === userId),
+      dayStart,
+    )
+  }
+
+  async getGlobalDailyUsage(dayStart: Date): Promise<AiUsageSummary> {
+    return this.summarize(this.records, dayStart)
+  }
+
+  async record(request: AiRequestLog) {
+    if (await this.hasRequest(request.requestId)) throw new Error("duplicate request")
+    this.records.push(request)
+  }
+
+  private summarize(records: readonly AiRequestLog[], dayStart: Date): AiUsageSummary {
+    const daily = records.filter((record) => record.createdAt >= dayStart)
+    return {
+      requestCount: daily.length,
+      estimatedCostUsd: daily.reduce((total, record) => total + record.estimatedCostUsd, 0),
+    }
+  }
+}
+
+function createConfig(overrides: Partial<AiRouterConfig["limits"]> = {}): AiRouterConfig {
+  const primary = { provider: "openrouter", model: "primary-model" }
+  return {
+    routingRules: {
+      goal_validation: { primary },
+      interview_generation: { primary },
+      interview_summary: { primary },
+      roadmap_generation: { primary },
+      roadmap_review: { primary },
+      lesson_generation: { primary },
+      practice_generation: { primary },
+      answer_evaluation: { primary },
+      evaluation_review: { primary },
+      hint_generation: { primary },
+    },
+    pricing: {
+      pricingVersion: "test-v1",
+      models: {
+        "openrouter:primary-model": {
+          inputUsdPerMillionTokens: 1,
+          outputUsdPerMillionTokens: 2,
+        },
+        "openai:fallback-model": {
+          inputUsdPerMillionTokens: 3,
+          outputUsdPerMillionTokens: 4,
+        },
+      },
+    },
+    limits: {
+      enabled: true,
+      maxUserRequestsPerDay: 10,
+      maxOutputTokens: 500,
+      maxGlobalDailyBudgetUsd: 10,
+      maxEstimatedRequestCostUsd: 0.5,
+      timeoutMs: 100,
+      ...overrides,
+    },
+  }
+}
+
+function createRequest(requestId: string) {
+  return {
+    userId: "user-1",
+    taskType: "goal_validation" as const,
+    requestId,
+    input: { messages: [{ role: "user" as const, content: "Validate a learning goal." }] },
+    outputSchema,
+  }
+}
+
+function successProvider(name: string, modelAnswer = "Valid goal") {
+  return new MockAiProvider(name, async () => ({
+    content: JSON.stringify({ answer: modelAnswer }),
+    usage: { inputTokens: 100, outputTokens: 50 },
+  }))
+}
+
+describe("AI Router", () => {
+  it("selects the configured model for a task", async () => {
+    const store = new MemoryUsageStore()
+    const provider = successProvider("openrouter")
+    const router = new AiRouter(createConfig(), { providers: [provider], usageStore: store })
+
+    const result = await router.execute(createRequest("selection-1"))
+
+    expect(provider.calls).toHaveLength(1)
+    expect(provider.calls[0]?.model).toBe("primary-model")
+    expect(result.model).toBe("primary-model")
+  })
+
+  it("returns a validated structured response", async () => {
+    const router = new AiRouter(createConfig(), {
+      providers: [successProvider("openrouter")],
+      usageStore: new MemoryUsageStore(),
+    })
+
+    await expect(router.execute(createRequest("structured-1"))).resolves.toMatchObject({
+      data: { answer: "Valid goal" },
+      provider: "openrouter",
+      inputTokens: 100,
+      outputTokens: 50,
+    })
+  })
+
+  it("rejects an AI response that does not satisfy the Zod schema", async () => {
+    const router = new AiRouter(createConfig(), {
+      providers: [new MockAiProvider("openrouter", async () => ({ content: '{"answer":""}' }))],
+      usageStore: new MemoryUsageStore(),
+    })
+
+    await expect(router.execute(createRequest("invalid-output-1"))).rejects.toMatchObject({
+      code: "AI_INVALID_OUTPUT",
+    } satisfies Partial<AiRouterError>)
+  })
+
+  it("times out a provider that does not resolve", async () => {
+    const router = new AiRouter(createConfig({ timeoutMs: 5 }), {
+      providers: [
+        new MockAiProvider("openrouter", async () => new Promise<never>(() => undefined)),
+      ],
+      usageStore: new MemoryUsageStore(),
+    })
+
+    await expect(router.execute(createRequest("timeout-1"))).rejects.toMatchObject({
+      code: "AI_TIMEOUT",
+    })
+  })
+
+  it("retries once and then falls back to the configured reserve model", async () => {
+    const config = createConfig()
+    config.routingRules.goal_validation = {
+      primary: { provider: "openrouter", model: "primary-model" },
+      fallback: { provider: "openai", model: "fallback-model" },
+    }
+    const unavailable = new MockAiProvider("openrouter", async () => {
+      throw new AiRouterError("AI_PROVIDER_UNAVAILABLE", { retryable: true })
+    })
+    const fallback = successProvider("openai", "Fallback result")
+    const router = new AiRouter(config, {
+      providers: [unavailable, fallback],
+      usageStore: new MemoryUsageStore(),
+    })
+
+    const result = await router.execute(createRequest("fallback-1"))
+
+    expect(unavailable.calls).toHaveLength(2)
+    expect(fallback.calls).toHaveLength(1)
+    expect(result).toMatchObject({ provider: "openai", model: "fallback-model" })
+  })
+
+  it("blocks a user who has reached the daily request limit", async () => {
+    const store = new MemoryUsageStore()
+    await store.record({
+      requestId: "earlier-request",
+      userId: "user-1",
+      taskType: "goal_validation",
+      provider: "openrouter",
+      model: "primary-model",
+      status: "success",
+      inputTokens: 1,
+      outputTokens: 1,
+      estimatedCostUsd: 0,
+      latencyMs: 1,
+      pricingVersion: "test-v1",
+      createdAt: new Date(),
+    })
+    const router = new AiRouter(createConfig({ maxUserRequestsPerDay: 1 }), {
+      providers: [successProvider("openrouter")],
+      usageStore: store,
+    })
+
+    await expect(router.execute(createRequest("limit-1"))).rejects.toMatchObject({
+      code: "AI_USER_DAILY_REQUEST_LIMIT",
+    })
+  })
+
+  it("honors the global emergency kill switch", async () => {
+    const router = new AiRouter(createConfig({ enabled: false }), {
+      providers: [successProvider("openrouter")],
+      usageStore: new MemoryUsageStore(),
+    })
+
+    await expect(router.execute(createRequest("kill-switch-1"))).rejects.toMatchObject({
+      code: "AI_DISABLED",
+    })
+  })
+
+  it("rejects a repeated request ID without calling a provider again", async () => {
+    const provider = successProvider("openrouter")
+    const router = new AiRouter(createConfig(), {
+      providers: [provider],
+      usageStore: new MemoryUsageStore(),
+    })
+    const request = createRequest("duplicate-1")
+
+    await router.execute(request)
+
+    await expect(router.execute(request)).rejects.toMatchObject({ code: "AI_DUPLICATE_REQUEST_ID" })
+    expect(provider.calls).toHaveLength(1)
+  })
+
+  it("calculates model cost from separate input and output prices", () => {
+    expect(
+      calculateEstimatedCostUsd(1_000_000, 500_000, {
+        inputUsdPerMillionTokens: 2,
+        outputUsdPerMillionTokens: 4,
+      }),
+    ).toBe(4)
+  })
+
+  it("records usage without retaining prompts or model responses", async () => {
+    const store = new MemoryUsageStore()
+    const router = new AiRouter(createConfig(), {
+      providers: [successProvider("openrouter")],
+      usageStore: store,
+    })
+
+    await router.execute(createRequest("usage-1"))
+
+    expect(store.records).toHaveLength(1)
+    expect(store.records[0]).toMatchObject({
+      requestId: "usage-1",
+      status: "success",
+      inputTokens: 100,
+      outputTokens: 50,
+      estimatedCostUsd: 0.0002,
+    })
+    expect(store.records[0]).not.toHaveProperty("input")
+    expect(store.records[0]).not.toHaveProperty("content")
+  })
+
+  it("keeps secret configuration behind a server-only entry point", () => {
+    const serverEntry = readFileSync(
+      new URL("../../packages/ai/src/server.ts", import.meta.url),
+      "utf8",
+    )
+    const publicEntry = readFileSync(
+      new URL("../../packages/ai/src/index.ts", import.meta.url),
+      "utf8",
+    )
+
+    expect(serverEntry).toContain('import "server-only"')
+    expect(serverEntry).toContain("OPENAI_API_KEY")
+    expect(serverEntry).not.toContain("NEXT_PUBLIC_")
+    expect(publicEntry).not.toContain("createAiRouterFromEnvironment")
+  })
+})

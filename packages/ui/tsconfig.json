@@ -1,0 +1,11 @@
+{
+  "extends": "@learn2future/config/typescript/library.json",
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": {
+      "@learn2future/ui/*": ["./src/*"]
+    },
+    "rootDir": "src"
+  },
+  "include": ["src"]
+}

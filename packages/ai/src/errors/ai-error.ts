@@ -1,0 +1,54 @@
+export const AI_ERROR_CODES = [
+  "AI_DISABLED",
+  "AI_DUPLICATE_REQUEST_ID",
+  "AI_USER_DAILY_REQUEST_LIMIT",
+  "AI_GLOBAL_DAILY_BUDGET_EXCEEDED",
+  "AI_RESPONSE_TOKEN_LIMIT",
+  "AI_TIMEOUT",
+  "AI_PROVIDER_UNAVAILABLE",
+  "AI_PROVIDER_RATE_LIMIT",
+  "AI_PROVIDER_ERROR",
+  "AI_PROVIDER_INVALID_RESPONSE",
+  "AI_INVALID_JSON",
+  "AI_INVALID_OUTPUT",
+  "AI_USAGE_LOG_FAILED",
+] as const
+
+export type AiErrorCode = (typeof AI_ERROR_CODES)[number]
+
+const publicMessages: Record<AiErrorCode, string> = {
+  AI_DISABLED: "AI is temporarily unavailable.",
+  AI_DUPLICATE_REQUEST_ID: "This AI request was already processed.",
+  AI_USER_DAILY_REQUEST_LIMIT: "Your daily AI request limit has been reached.",
+  AI_GLOBAL_DAILY_BUDGET_EXCEEDED: "AI is temporarily unavailable.",
+  AI_RESPONSE_TOKEN_LIMIT: "The AI response exceeded the allowed size.",
+  AI_TIMEOUT: "The AI request timed out.",
+  AI_PROVIDER_UNAVAILABLE: "AI is temporarily unavailable.",
+  AI_PROVIDER_RATE_LIMIT: "AI is temporarily busy. Please try again later.",
+  AI_PROVIDER_ERROR: "AI is temporarily unavailable.",
+  AI_PROVIDER_INVALID_RESPONSE: "AI returned an invalid response.",
+  AI_INVALID_JSON: "AI returned an invalid response.",
+  AI_INVALID_OUTPUT: "AI returned an invalid response.",
+  AI_USAGE_LOG_FAILED: "AI is temporarily unavailable.",
+}
+
+export class AiRouterError extends Error {
+  readonly code: AiErrorCode
+  readonly retryable: boolean
+
+  constructor(code: AiErrorCode, options: { retryable?: boolean } = {}) {
+    super(publicMessages[code])
+    this.name = "AiRouterError"
+    this.code = code
+    this.retryable = options.retryable ?? false
+  }
+}
+
+export function normalizeAiError(error: unknown): AiRouterError {
+  if (error instanceof AiRouterError) return error
+  if (error instanceof DOMException && error.name === "AbortError") {
+    return new AiRouterError("AI_TIMEOUT", { retryable: true })
+  }
+
+  return new AiRouterError("AI_PROVIDER_ERROR", { retryable: true })
+}

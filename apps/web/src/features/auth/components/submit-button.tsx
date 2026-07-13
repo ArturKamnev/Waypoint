@@ -1,0 +1,14 @@
+import { LoaderCircle } from "lucide-react"
+
+import { Button } from "@learn2future/ui/components/ui/button"
+
+export function SubmitButton({ pending, children }: { pending: boolean; children: string }) {
+  return (
+    <Button type="submit" className="w-full" disabled={pending}>
+      {pending ? (
+        <LoaderCircle className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
+      ) : null}
+      {pending ? "Подождите…" : children}
+    </Button>
+  )
+}

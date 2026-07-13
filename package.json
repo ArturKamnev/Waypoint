@@ -1,0 +1,44 @@
+{
+  "name": "learn2future",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@11.11.0",
+  "engines": {
+    "node": "22.x",
+    "pnpm": ">=11.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev --filter=@learn2future/web",
+    "build": "turbo run build",
+    "start": "pnpm --filter @learn2future/web start",
+    "typecheck": "turbo run typecheck",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "test:e2e": "pnpm --filter @learn2future/web test:e2e",
+    "test:auth": "node scripts/run-auth-e2e.mjs",
+    "test:rls": "supabase test db",
+    "supabase:start": "supabase start",
+    "supabase:stop": "supabase stop",
+    "supabase:reset": "supabase db reset",
+    "validate": "pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm test:e2e",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.61.1",
+    "husky": "9.1.7",
+    "lint-staged": "17.0.8",
+    "prettier": "3.9.5",
+    "supabase": "2.109.1",
+    "turbo": "2.10.4",
+    "typescript": "5.9.3"
+  },
+  "lint-staged": {
+    "*.{js,mjs,cjs,ts,tsx}": [
+      "prettier --write",
+      "eslint --fix --max-warnings=0"
+    ],
+    "*.{json,jsonc,md,mdx,yaml,yml,css}": "prettier --write"
+  }
+}
