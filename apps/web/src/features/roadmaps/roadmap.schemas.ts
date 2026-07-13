@@ -79,6 +79,11 @@ export const editableRoadmapNodeSchema = z.object({
   positionY: z.number().finite().min(-10000).max(10000),
 })
 
+export const roadmapNodePositionSchema = z.object({
+  positionX: z.number().finite().min(-10000).max(10000),
+  positionY: z.number().finite().min(-10000).max(10000),
+})
+
 export const editableRoadmapEdgeSchema = z.object({
   sourceNodeId: roadmapIdSchema,
   targetNodeId: roadmapIdSchema,
@@ -97,11 +102,57 @@ export const roadmapJsonSchema: Record<string, unknown> = {
     description: { type: "string", minLength: 10, maxLength: 2000 },
     estimatedWeeks: { type: "integer", minimum: 1, maximum: 104 },
     nodes: {
-      type: "array", minItems: 8, maxItems: 15,
-      items: { type: "object", additionalProperties: false, required: ["temporaryId", "title", "description", "learningOutcome", "difficulty", "estimatedMinutes", "type", "orderIndex"], properties: {
-        temporaryId: { type: "string", pattern: "^[a-zA-Z0-9_-]+$", minLength: 1, maxLength: 80 }, title: { type: "string", minLength: 2, maxLength: 160 }, description: { type: "string", minLength: 10, maxLength: 600 }, learningOutcome: { type: "string", minLength: 5, maxLength: 240 }, difficulty: { type: "string", enum: ROADMAP_DIFFICULTIES }, estimatedMinutes: { type: "integer", minimum: 15, maximum: 2400 }, type: { type: "string", enum: ROADMAP_NODE_TYPES }, orderIndex: { type: "integer", minimum: 0, maximum: 99 }
-      } },
+      type: "array",
+      minItems: 8,
+      maxItems: 15,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: [
+          "temporaryId",
+          "title",
+          "description",
+          "learningOutcome",
+          "difficulty",
+          "estimatedMinutes",
+          "type",
+          "orderIndex",
+        ],
+        properties: {
+          temporaryId: { type: "string", pattern: "^[a-zA-Z0-9_-]+$", minLength: 1, maxLength: 80 },
+          title: { type: "string", minLength: 2, maxLength: 160 },
+          description: { type: "string", minLength: 10, maxLength: 600 },
+          learningOutcome: { type: "string", minLength: 5, maxLength: 240 },
+          difficulty: { type: "string", enum: ROADMAP_DIFFICULTIES },
+          estimatedMinutes: { type: "integer", minimum: 15, maximum: 2400 },
+          type: { type: "string", enum: ROADMAP_NODE_TYPES },
+          orderIndex: { type: "integer", minimum: 0, maximum: 99 },
+        },
+      },
     },
-    edges: { type: "array", maxItems: 80, items: { type: "object", additionalProperties: false, required: ["sourceTemporaryId", "targetTemporaryId", "type"], properties: { sourceTemporaryId: { type: "string", pattern: "^[a-zA-Z0-9_-]+$", minLength: 1, maxLength: 80 }, targetTemporaryId: { type: "string", pattern: "^[a-zA-Z0-9_-]+$", minLength: 1, maxLength: 80 }, type: { type: "string", enum: ROADMAP_EDGE_TYPES } } } },
+    edges: {
+      type: "array",
+      maxItems: 80,
+      items: {
+        type: "object",
+        additionalProperties: false,
+        required: ["sourceTemporaryId", "targetTemporaryId", "type"],
+        properties: {
+          sourceTemporaryId: {
+            type: "string",
+            pattern: "^[a-zA-Z0-9_-]+$",
+            minLength: 1,
+            maxLength: 80,
+          },
+          targetTemporaryId: {
+            type: "string",
+            pattern: "^[a-zA-Z0-9_-]+$",
+            minLength: 1,
+            maxLength: 80,
+          },
+          type: { type: "string", enum: ROADMAP_EDGE_TYPES },
+        },
+      },
+    },
   },
 }

@@ -791,8 +791,8 @@ export type Database = {
     }
     Functions: {
       accept_roadmap: {
-        Args: { target_roadmap_id: string }
-        Returns: undefined
+        Args: { p_roadmap_id: string }
+        Returns: string
       }
       apply_evaluation_unlock: {
         Args: { target_evaluation_id: string }

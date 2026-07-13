@@ -19,6 +19,7 @@ import {
   replaceRoadmapGraphFromServer,
   updateEditableRoadmap,
   updateEditableRoadmapNode,
+  updateEditableRoadmapNodePosition,
   updateLearningProjectState,
   updateRoadmapFromServer,
   type Json,
@@ -51,6 +52,7 @@ import {
   roadmapDetailsSchema,
   roadmapGenerationOutputSchema,
   roadmapIdSchema,
+  roadmapNodePositionSchema,
 } from "./roadmap.schemas"
 import type { RoadmapActionResult } from "./roadmap.types"
 
@@ -355,6 +357,28 @@ export async function updateRoadmapNodeAction(
   return { status: "success", message: "Узел обновлён." }
 }
 
+/** Canvas positions are a small independent write after, never during, a drag. */
+export async function updateRoadmapNodePositionAction(
+  projectId: string,
+  roadmapId: string,
+  nodeId: string,
+  input: unknown,
+): Promise<RoadmapActionResult> {
+  const parsed = roadmapNodePositionSchema.safeParse(input)
+  const context = await getEditableOwnedRoadmap(projectId, roadmapId)
+  if (!parsed.success || !context || !roadmapIdSchema.safeParse(nodeId).success)
+    return error("Не удалось сохранить позицию узла.")
+
+  const { data, error: updateError } = await updateEditableRoadmapNodePosition(
+    context.supabase,
+    context.roadmap.id,
+    nodeId,
+    { position_x: parsed.data.positionX, position_y: parsed.data.positionY },
+  )
+  if (updateError || !data) return error("Не удалось сохранить позицию узла.")
+  return { status: "success" }
+}
+
 export async function deleteRoadmapNodeAction(
   projectId: string,
   roadmapId: string,
@@ -442,11 +466,33 @@ export async function acceptRoadmapAction(
   projectId: string,
   roadmapId: string,
 ): Promise<RoadmapActionResult> {
-  const context = await getEditableOwnedRoadmap(projectId, roadmapId)
-  if (!context) return error("Roadmap недоступен для подтверждения.")
+  const context = await getOwnedProject(projectId)
+  if (!context) return error("ROADMAP_NOT_FOUND")
+  const parsedRoadmapId = roadmapIdSchema.safeParse(roadmapId)
+  if (!parsedRoadmapId.success) return error("ROADMAP_NOT_FOUND")
+  const { data: roadmap } = await getRoadmapById(
+    context.supabase,
+    context.user.id,
+    parsedRoadmapId.data,
+  )
+  if (!roadmap) return error("ROADMAP_NOT_FOUND")
+  if (roadmap.project_id !== context.project.id) return error("ROADMAP_NOT_OWNED")
+  if (roadmap.status === "accepted")
+    return { status: "success", message: "Roadmap already confirmed." }
+  if (!["draft", "review"].includes(roadmap.status)) return error("ROADMAP_NOT_EDITABLE")
+
+  const { data: latest } = await getLatestRoadmapForProject(
+    context.supabase,
+    context.user.id,
+    context.project.id,
+  )
+  if (!latest || latest.id !== roadmap.id) {
+    revalidateRoadmapPaths(projectId)
+    return error("ROADMAP_VERSION_STALE")
+  }
   const [nodeResult, edgeResult] = await Promise.all([
-    listRoadmapNodes(context.supabase, context.roadmap.id),
-    listRoadmapEdges(context.supabase, context.roadmap.id),
+    listRoadmapNodes(context.supabase, roadmap.id),
+    listRoadmapEdges(context.supabase, roadmap.id),
   ])
   const validation = validateRoadmapGraph({
     nodes: (nodeResult.data ?? []).map((node) => ({
@@ -462,13 +508,29 @@ export async function acceptRoadmapAction(
     })),
   })
   if (!validation.valid) return error(validation.issues[0] ?? "Roadmap не прошёл проверку.")
-  const { error: acceptError } = await acceptRoadmap(
-    createServiceSupabaseClient(),
-    context.roadmap.id,
-  )
-  if (acceptError) return error("Не удалось подтвердить roadmap.")
+  const { data: outcome, error: acceptError } = await acceptRoadmap(context.supabase, roadmap.id)
+  if (acceptError) return error(normalizeAcceptRoadmapError(acceptError.message))
   revalidateRoadmapPaths(projectId)
-  return { status: "success", message: "Roadmap подтверждён. Первый доступный узел разблокирован." }
+  return {
+    status: "success",
+    message:
+      outcome === "already_accepted"
+        ? "Roadmap already confirmed."
+        : "Roadmap подтверждён. Первый доступный узел разблокирован.",
+  }
+}
+
+function normalizeAcceptRoadmapError(message: string) {
+  const known = new Set([
+    "ROADMAP_NOT_AUTHENTICATED",
+    "ROADMAP_NOT_FOUND",
+    "ROADMAP_NOT_OWNED",
+    "ROADMAP_NOT_EDITABLE",
+    "ROADMAP_VERSION_STALE",
+    "ROADMAP_ALREADY_ACCEPTED",
+    "ROADMAP_EMPTY",
+  ])
+  return known.has(message) ? message : "ROADMAP_ACCEPT_FAILED"
 }
 
 function isGenerating(metadata: Json) {
@@ -485,7 +547,13 @@ function getRoadmapErrorMessage(cause: unknown) {
     if (cause.code === "AI_USER_DAILY_REQUEST_LIMIT")
       return "Лимит AI-запросов на сегодня исчерпан."
     if (cause.code === "AI_DISABLED") return "AI-ментор временно недоступен."
-    if (cause.code === "AI_INVALID_OUTPUT" || cause.code === "AI_INVALID_JSON" || cause.code === "AI_INVALID_ROADMAP_STRUCTURE" || cause.code === "AI_INVALID_ROADMAP_GRAPH" || cause.code === "AI_OUTPUT_TRUNCATED")
+    if (
+      cause.code === "AI_INVALID_OUTPUT" ||
+      cause.code === "AI_INVALID_JSON" ||
+      cause.code === "AI_INVALID_ROADMAP_STRUCTURE" ||
+      cause.code === "AI_INVALID_ROADMAP_GRAPH" ||
+      cause.code === "AI_OUTPUT_TRUNCATED"
+    )
       return "AI вернул некорректную структуру roadmap. Повторите генерацию позже."
   }
   return "Не удалось создать roadmap. Попробуйте ещё раз."

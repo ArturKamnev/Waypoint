@@ -1,9 +1,22 @@
 "use client"
 
-import { useEffect, useMemo, useState, useTransition } from "react"
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { useForm } from "react-hook-form"
 import { useRouter } from "next/navigation"
-import { Background, Controls, MiniMap, ReactFlow, type Edge, type Node } from "@xyflow/react"
+import {
+  Background,
+  Controls,
+  MiniMap,
+  ReactFlow,
+  useNodesInitialized,
+  useNodesState,
+  useReactFlow,
+  type Edge,
+  type Node,
+  type OnNodeDrag,
+  type NodeProps,
+  type NodeTypes,
+} from "@xyflow/react"
 import { CheckCircle2, GripVertical, Plus, RefreshCw, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -69,6 +82,7 @@ import {
   generateRoadmapAction,
   updateRoadmapDetailsAction,
   updateRoadmapNodeAction,
+  updateRoadmapNodePositionAction,
 } from "../actions"
 import type { RoadmapNodeView, RoadmapView } from "../roadmap.types"
 
@@ -94,6 +108,47 @@ const defaultNode: NodeFormValues = {
   orderIndex: 0,
   positionX: 0,
   positionY: 0,
+}
+
+type RoadmapFlowNodeData = Pick<
+  RoadmapNodeView,
+  "title" | "learningOutcome" | "orderIndex" | "status" | "type"
+>
+type RoadmapFlowNodeModel = Node<RoadmapFlowNodeData, "roadmap">
+
+const requiredEdgeStyle = { strokeWidth: 2 }
+const recommendedEdgeStyle = { strokeWidth: 1 }
+
+function toFlowNodes(nodes: RoadmapNodeView[], editable: boolean): RoadmapFlowNodeModel[] {
+  return nodes.map((node) => ({
+    id: node.id,
+    type: "roadmap",
+    position: { x: node.positionX, y: node.positionY },
+    data: {
+      title: node.title,
+      learningOutcome: node.learningOutcome,
+      orderIndex: node.orderIndex,
+      status: node.status,
+      type: node.type,
+    },
+    draggable: editable,
+  }))
+}
+
+const roadmapNodeTypes: NodeTypes = { roadmap: memo(RoadmapFlowNode) }
+
+function InitialFitView({ roadmapId }: { roadmapId: string }) {
+  const initialized = useNodesInitialized()
+  const { fitView } = useReactFlow()
+  const fittedRoadmapId = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (!initialized || fittedRoadmapId.current === roadmapId) return
+    fittedRoadmapId.current = roadmapId
+    void fitView({ padding: 0.2, duration: 0 })
+  }, [fitView, initialized, roadmapId])
+
+  return null
 }
 
 export function RoadmapWorkspace({
@@ -130,15 +185,25 @@ export function RoadmapWorkspace({
   }, [selectedNode, nodeForm])
 
   const editable = roadmap?.status === "draft" || roadmap?.status === "review"
-  const flowNodes = useMemo<Node[]>(
-    () =>
-      (roadmap?.nodes ?? []).map((node) => ({
-        id: node.id,
-        position: { x: node.positionX, y: node.positionY },
-        data: { label: <RoadmapFlowNode node={node} /> },
-        draggable: editable,
-      })),
+  const initialFlowNodes = useMemo(
+    () => toFlowNodes(roadmap?.nodes ?? [], editable),
     [roadmap?.nodes, editable],
+  )
+  const [flowNodes, setFlowNodes, onNodesChange] =
+    useNodesState<RoadmapFlowNodeModel>(initialFlowNodes)
+  const positionSaveTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+  const suppressNodeClick = useRef(false)
+
+  useEffect(() => {
+    setFlowNodes(initialFlowNodes)
+  }, [initialFlowNodes, setFlowNodes])
+
+  useEffect(
+    () => () => {
+      for (const timer of positionSaveTimers.current.values()) clearTimeout(timer)
+      positionSaveTimers.current.clear()
+    },
+    [],
   )
   const flowEdges = useMemo<Edge[]>(
     () =>
@@ -146,14 +211,49 @@ export function RoadmapWorkspace({
         id: edge.id,
         source: edge.sourceNodeId,
         target: edge.targetNodeId,
-        animated: edge.type === "recommended",
+        animated: false,
         label: edge.type === "required" ? "обязательно" : "рекомендовано",
-        style: { strokeWidth: edge.type === "required" ? 2 : 1 },
+        style: edge.type === "required" ? requiredEdgeStyle : recommendedEdgeStyle,
       })),
     [roadmap?.edges],
   )
 
+  const onNodeClick = useCallback((_: React.MouseEvent, node: Node) => {
+    if (!suppressNodeClick.current) setSelectedNodeId(node.id)
+  }, [])
+
+  const onNodeDragStart = useCallback(() => {
+    suppressNodeClick.current = true
+  }, [])
+
+  const onNodeDragStop = useCallback<OnNodeDrag<RoadmapFlowNodeModel>>(
+    (_, node) => {
+      if (!roadmap || !editable) return
+      const previousTimer = positionSaveTimers.current.get(node.id)
+      if (previousTimer) clearTimeout(previousTimer)
+      const timer = setTimeout(() => {
+        void updateRoadmapNodePositionAction(projectId, roadmap.id, node.id, {
+          positionX: node.position.x,
+          positionY: node.position.y,
+        }).then((result) => {
+          if (result.status === "error") toast.error(result.message)
+        })
+        positionSaveTimers.current.delete(node.id)
+      }, 250)
+      positionSaveTimers.current.set(node.id, timer)
+      setTimeout(() => {
+        suppressNodeClick.current = false
+      }, 0)
+    },
+    [editable, projectId, roadmap],
+  )
+
   function refreshAfter(result: { status: string; message?: string }) {
+    if (result.status !== "success") {
+      toast.error(roadmapActionErrorMessage(result.message))
+      if (result.message === "ROADMAP_VERSION_STALE") router.refresh()
+      return
+    }
     if (result.status === "success") {
       if (result.message) toast.success(result.message)
       router.refresh()
@@ -173,8 +273,15 @@ export function RoadmapWorkspace({
 
   function saveNode(values: NodeFormValues) {
     if (!roadmap || !selectedNode) return
+    const currentPosition = flowNodes.find((node) => node.id === selectedNode.id)?.position
     startTransition(async () =>
-      refreshAfter(await updateRoadmapNodeAction(projectId, roadmap.id, selectedNode.id, values)),
+      refreshAfter(
+        await updateRoadmapNodeAction(projectId, roadmap.id, selectedNode.id, {
+          ...values,
+          positionX: currentPosition?.x ?? values.positionX,
+          positionY: currentPosition?.y ?? values.positionY,
+        }),
+      ),
     )
   }
 
@@ -332,26 +439,18 @@ export function RoadmapWorkspace({
             <ReactFlow
               nodes={flowNodes}
               edges={flowEdges}
-              fitView
+              nodeTypes={roadmapNodeTypes}
+              onlyRenderVisibleElements
               minZoom={0.25}
               maxZoom={1.5}
-              onNodeClick={(_, node) => setSelectedNodeId(node.id)}
-              onNodeDragStop={(_, node) => {
-                const source = roadmap?.nodes.find((item) => item.id === node.id)
-                if (!roadmap || !source || !editable) return
-                startTransition(async () =>
-                  refreshAfter(
-                    await updateRoadmapNodeAction(projectId, roadmap.id, source.id, {
-                      ...toFormValues(source),
-                      positionX: node.position.x,
-                      positionY: node.position.y,
-                    }),
-                  ),
-                )
-              }}
+              onNodesChange={onNodesChange}
+              onNodeClick={onNodeClick}
+              onNodeDragStart={onNodeDragStart}
+              onNodeDragStop={onNodeDragStop}
             >
+              <InitialFitView roadmapId={roadmap.id} />
               <Background gap={22} size={1} />
-              <MiniMap pannable zoomable />
+              <MiniMap pannable={false} zoomable={false} />
               <Controls showInteractive={false} />
             </ReactFlow>
           </CardContent>
@@ -491,21 +590,35 @@ export function RoadmapWorkspace({
   )
 }
 
-function RoadmapFlowNode({ node }: { node: RoadmapNodeView }) {
+function roadmapActionErrorMessage(code?: string) {
+  const messages: Record<string, string> = {
+    ROADMAP_NOT_AUTHENTICATED: "Войдите в аккаунт, чтобы подтвердить roadmap.",
+    ROADMAP_NOT_FOUND: "Roadmap не найден.",
+    ROADMAP_NOT_OWNED: "Этот roadmap недоступен.",
+    ROADMAP_NOT_EDITABLE: "Этот roadmap больше нельзя подтвердить.",
+    ROADMAP_VERSION_STALE: "Появилась более новая версия roadmap. Страница будет обновлена.",
+    ROADMAP_ALREADY_ACCEPTED: "Roadmap уже подтверждён.",
+    ROADMAP_EMPTY: "Roadmap должен содержать корректные узлы и зависимости.",
+    ROADMAP_ACCEPT_FAILED: "Не удалось подтвердить roadmap. Попробуйте ещё раз.",
+  }
+  return messages[code ?? ""] ?? code ?? "Не удалось выполнить действие."
+}
+
+function RoadmapFlowNode({ data }: NodeProps<RoadmapFlowNodeModel>) {
   return (
-    <div className="min-w-48 rounded-lg border bg-card p-3 text-card-foreground shadow-sm">
+    <div className="min-w-48 rounded-lg border bg-card p-3 text-card-foreground">
       <div className="flex items-start justify-between gap-2">
         <strong className="text-sm">
-          {node.orderIndex + 1}. {node.title}
+          {data.orderIndex + 1}. {data.title}
         </strong>
         <Badge
-          variant={node.status === "available" ? "default" : "secondary"}
+          variant={data.status === "available" ? "default" : "secondary"}
           className="text-[10px]"
         >
-          {node.status === "available" ? "доступен" : node.type}
+          {data.status === "available" ? "доступен" : data.type}
         </Badge>
       </div>
-      <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{node.learningOutcome}</p>
+      <p className="mt-2 line-clamp-2 text-xs text-muted-foreground">{data.learningOutcome}</p>
     </div>
   )
 }

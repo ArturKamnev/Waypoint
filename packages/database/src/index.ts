@@ -41,6 +41,7 @@ export {
   replaceRoadmapGraphFromServer,
   updateEditableRoadmap,
   updateEditableRoadmapNode,
+  updateEditableRoadmapNodePosition,
   updateRoadmapFromServer,
   type CreateRoadmapEdgeInput,
   type CreateRoadmapInput,

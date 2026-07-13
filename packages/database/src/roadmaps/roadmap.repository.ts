@@ -243,6 +243,22 @@ export async function updateEditableRoadmapNode(
     .maybeSingle<RoadmapNode>()
 }
 
+/** Persists a completed canvas drag without rewriting the other editable node fields. */
+export async function updateEditableRoadmapNodePosition(
+  client: SupabaseClient<Database>,
+  roadmapId: string,
+  nodeId: string,
+  position: { position_x: number; position_y: number },
+) {
+  return client
+    .from("roadmap_nodes")
+    .update(position)
+    .eq("id", nodeId)
+    .eq("roadmap_id", roadmapId)
+    .select("id, position_x, position_y")
+    .maybeSingle<Pick<RoadmapNode, "id" | "position_x" | "position_y">>()
+}
+
 export async function deleteEditableRoadmapNode(
   client: SupabaseClient<Database>,
   roadmapId: string,
@@ -288,5 +304,5 @@ export async function deleteEditableRoadmapEdge(
 }
 
 export async function acceptRoadmap(client: SupabaseClient<Database>, roadmapId: string) {
-  return client.rpc("accept_roadmap", { target_roadmap_id: roadmapId })
+  return client.rpc("accept_roadmap", { p_roadmap_id: roadmapId })
 }
