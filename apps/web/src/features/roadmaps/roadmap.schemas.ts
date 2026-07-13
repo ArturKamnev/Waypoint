@@ -17,8 +17,8 @@ export const roadmapNodeOutputSchema = z
   .object({
     temporaryId: temporaryIdSchema,
     title: z.string().trim().min(2).max(160),
-    description: z.string().trim().min(10).max(600),
-    learningOutcome: z.string().trim().min(5).max(240),
+    description: z.string().trim().min(10).max(360),
+    learningOutcome: z.string().trim().min(5).max(180),
     difficulty: z.enum(ROADMAP_DIFFICULTIES),
     estimatedMinutes: z.number().int().min(15).max(2400),
     type: z.enum(ROADMAP_NODE_TYPES),
@@ -37,28 +37,28 @@ export const roadmapEdgeOutputSchema = z
 export const roadmapGenerationOutputSchema = z
   .object({
     title: z.string().trim().min(2).max(160),
-    description: z.string().trim().min(10).max(2000),
+    description: z.string().trim().min(10).max(600),
     estimatedWeeks: z.number().int().min(1).max(104),
-    nodes: z.array(roadmapNodeOutputSchema).min(8).max(15),
+    nodes: z.array(roadmapNodeOutputSchema).min(8).max(12),
     edges: z.array(roadmapEdgeOutputSchema).max(80),
   })
   .strict()
-  .superRefine((roadmap, context) => {
-    const validation = validateRoadmapGraph({
-      nodes: roadmap.nodes.map((node) => ({
-        id: node.temporaryId,
-        title: node.title,
-        type: node.type,
-        orderIndex: node.orderIndex,
-      })),
-      edges: roadmap.edges.map((edge) => ({
-        sourceId: edge.sourceTemporaryId,
-        targetId: edge.targetTemporaryId,
-        type: edge.type,
-      })),
-    })
-    for (const issue of validation.issues) context.addIssue({ code: "custom", message: issue })
-  })
+
+export function validateGeneratedRoadmap(roadmap: RoadmapGenerationOutput): readonly string[] {
+  return validateRoadmapGraph({
+    nodes: roadmap.nodes.map((node) => ({
+      id: node.temporaryId,
+      title: node.title,
+      type: node.type,
+      orderIndex: node.orderIndex,
+    })),
+    edges: roadmap.edges.map((edge) => ({
+      sourceId: edge.sourceTemporaryId,
+      targetId: edge.targetTemporaryId,
+      type: edge.type,
+    })),
+  }).issues
+}
 
 export const roadmapIdSchema = z.uuid("Некорректный идентификатор учебного плана.")
 
@@ -99,12 +99,12 @@ export const roadmapJsonSchema: Record<string, unknown> = {
   required: ["title", "description", "estimatedWeeks", "nodes", "edges"],
   properties: {
     title: { type: "string", minLength: 2, maxLength: 160 },
-    description: { type: "string", minLength: 10, maxLength: 2000 },
+    description: { type: "string", minLength: 10, maxLength: 600 },
     estimatedWeeks: { type: "integer", minimum: 1, maximum: 104 },
     nodes: {
       type: "array",
       minItems: 8,
-      maxItems: 15,
+      maxItems: 12,
       items: {
         type: "object",
         additionalProperties: false,
@@ -121,8 +121,8 @@ export const roadmapJsonSchema: Record<string, unknown> = {
         properties: {
           temporaryId: { type: "string", pattern: "^[a-zA-Z0-9_-]+$", minLength: 1, maxLength: 80 },
           title: { type: "string", minLength: 2, maxLength: 160 },
-          description: { type: "string", minLength: 10, maxLength: 600 },
-          learningOutcome: { type: "string", minLength: 5, maxLength: 240 },
+          description: { type: "string", minLength: 10, maxLength: 360 },
+          learningOutcome: { type: "string", minLength: 5, maxLength: 180 },
           difficulty: { type: "string", enum: ROADMAP_DIFFICULTIES },
           estimatedMinutes: { type: "integer", minimum: 15, maximum: 2400 },
           type: { type: "string", enum: ROADMAP_NODE_TYPES },

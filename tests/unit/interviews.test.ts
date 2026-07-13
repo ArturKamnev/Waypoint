@@ -207,7 +207,7 @@ describe("project interview contracts", () => {
     await expect(
       invalidRouter.execute({ ...request, requestId: "invalid-interview-output" }),
     ).rejects.toMatchObject({
-      code: "AI_INVALID_OUTPUT",
+      code: "AI_SCHEMA_VALIDATION_FAILED",
     })
     await expect(
       unavailableRouter.execute({ ...request, requestId: "unavailable-interview-provider" }),

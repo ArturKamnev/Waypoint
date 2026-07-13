@@ -4,8 +4,8 @@ import type { AiTaskInput } from "@learn2future/ai/server"
 import type { LearningProfileOutput } from "../interviews/interview.schemas"
 import { roadmapJsonSchema, type RoadmapGenerationOutput } from "./roadmap.schemas"
 
-export const ROADMAP_PROMPT_VERSION = "roadmap-v2-structured"
-export const ROADMAP_SCHEMA_VERSION = "learning-roadmap-v2"
+export const ROADMAP_PROMPT_VERSION = "roadmap-v3-compact-structured"
+export const ROADMAP_SCHEMA_VERSION = "learning-roadmap-v3"
 
 export function buildRoadmapGenerationInput(
   project: LearningProject,
@@ -16,7 +16,7 @@ export function buildRoadmapGenerationInput(
       {
         role: "system",
         content:
-          "Ты AI-наставник Learn2Future. Верни только JSON. Язык ответа: русский. Создай редактируемый учебный план, а не уроки и не курс: 8–15 тем. Каждое описание — 1–3 простых русских предложения, результат обучения — одно измеримое действие, последняя тема — практическая или итоговый проект. Обязательные зависимости не образуют циклов. Английские названия технологий допустимы, но профессиональные термины объясняй простыми словами.",
+          "Ты AI-наставник Learn2Future. Верни только JSON. Язык ответа: русский. Создай редактируемый учебный план, а не уроки и не курс: 8–12 тем. Каждое описание — 1–3 простых русских предложения, результат обучения — одно измеримое действие, последняя тема — практическая или итоговый проект. Обязательные зависимости не образуют циклов. Английские названия технологий допустимы, но профессиональные термины объясняй простыми словами.",
       },
       {
         role: "user",
@@ -120,7 +120,7 @@ export function buildRoadmapReviewInput(
       {
         role: "system",
         content:
-          "Ты проверяешь учебный план. Верни только исправленный JSON на русском языке в заданной форме. Не добавляй уроки и упражнения. Проверь зависимости, доступное время в неделю, уникальность названий и отсутствие циклов. Сохрани 8–15 тем.",
+          "Ты проверяешь учебный план. Верни только исправленный JSON на русском языке в заданной форме. Не добавляй уроки и упражнения. Проверь зависимости, доступное время в неделю, уникальность названий и отсутствие циклов. Сохрани 8–12 тем.",
       },
       {
         role: "user",

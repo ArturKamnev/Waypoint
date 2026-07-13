@@ -31,6 +31,9 @@ interface ProviderAttempt {
   httpStatus?: number | undefined
   contentType?: "string" | "array" | "null" | "object" | undefined
   contentLength?: number | undefined
+  responseFormatUsed?: "json_object" | "json_schema" | undefined
+  strictMode?: boolean | undefined
+  requireParameters?: boolean | undefined
 }
 
 export class AiRouter {
@@ -89,14 +92,13 @@ export class AiRouter {
             })
             const provider = this.providers.get(candidate.provider)
             if (
-              input.taskType === "roadmap_generation" &&
               activeInput.structuredOutput &&
               provider?.isStructuredOutputModelAvailable &&
               !(await provider.isStructuredOutputModelAvailable(candidate.model, new AbortController().signal))
             ) {
               this.log("info", {
                 event: "warning", requestId: input.requestId, taskType: input.taskType,
-                provider: candidate.provider, model: candidate.model, errorCode: "AI_STRUCTURED_MODEL_UNAVAILABLE",
+                provider: candidate.provider, model: candidate.model, errorCode: "AI_PROVIDER_UNSUPPORTED_SCHEMA",
               })
               break
             }
@@ -109,8 +111,10 @@ export class AiRouter {
               ...(attempt.finishReason === undefined ? {} : { finishReason: attempt.finishReason }),
               ...(attempt.contentType === undefined ? {} : { contentType: attempt.contentType }),
               ...(attempt.contentLength === undefined ? {} : { contentLength: attempt.contentLength }),
-              responseFormatUsed: input.input.structuredOutput ? "json_schema" : "json_object",
-              ...(input.input.structuredOutput ? { schemaName: input.input.structuredOutput.name } : {}),
+              responseFormatUsed: attempt.responseFormatUsed ?? (activeInput.structuredOutput ? "json_schema" : "json_object"),
+              ...(activeInput.structuredOutput ? { schemaName: activeInput.structuredOutput.name } : {}),
+              strictMode: attempt.strictMode ?? Boolean(activeInput.structuredOutput?.strict),
+              requireParameters: attempt.requireParameters ?? Boolean(activeInput.requireParameters),
             })
             let parsedJson: unknown
             try {
@@ -148,16 +152,23 @@ export class AiRouter {
                   ...(validated.success ? {} : { zodIssuePaths: validated.error.issues.map((issue) => issue.path.join(".")).slice(0, 20) }),
                 })
                 if (validated.success) Object.assign(attempt, repair)
-              } catch {
-                throw new AiRouterError("AI_INVALID_ROADMAP_STRUCTURE")
+              } catch (error) {
+                throw normalizeAiError(error)
               }
             }
             if (!validated.success) {
-              const isGraphFailure =
-                input.taskType === "roadmap_generation" &&
-                validated.error.issues.length > 0 &&
-                validated.error.issues.every((issue) => issue.code === "custom")
-              throw new AiRouterError(isGraphFailure ? "AI_INVALID_ROADMAP_GRAPH" : input.taskType === "roadmap_generation" ? "AI_INVALID_ROADMAP_STRUCTURE" : "AI_INVALID_OUTPUT")
+              throw new AiRouterError("AI_SCHEMA_VALIDATION_FAILED")
+            }
+            if (input.domainValidator) {
+              const issues = input.domainValidator.validate(validated.data)
+              this.log("info", {
+                event: "validation", requestId: input.requestId, taskType: input.taskType,
+                provider: attempt.provider, model: attempt.candidate.model,
+                jsonParseSucceeded: true, zodValidationSucceeded: true,
+                domainValidationSucceeded: issues.length === 0,
+                ...(issues.length ? { zodIssuePaths: [...issues].slice(0, 20) } : {}),
+              })
+              if (issues.length) throw new AiRouterError("AI_ROADMAP_GRAPH_INVALID")
             }
 
             const latencyMs = Math.max(0, this.now().getTime() - startedAt.getTime())
@@ -301,6 +312,9 @@ export class AiRouter {
       ...(response.httpStatus === undefined ? {} : { httpStatus: response.httpStatus }),
       contentType: response.contentType,
       contentLength: response.contentLength,
+      responseFormatUsed: response.responseFormatUsed,
+      strictMode: response.strictMode,
+      requireParameters: response.requireParameters,
     }
   }
 
@@ -373,7 +387,12 @@ export class AiRouter {
 
   private log(level: "info" | "error", entry: AiOperationLogEntry) {
     try {
-      this.dependencies.logger?.[level](entry)
+      this.dependencies.logger?.[level]({
+        ...entry,
+        ...(process.env.VERCEL_GIT_COMMIT_SHA
+          ? { deploymentCommitSha: process.env.VERCEL_GIT_COMMIT_SHA }
+          : {}),
+      })
     } catch {
       // Observability must never affect a learner request.
     }

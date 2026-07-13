@@ -114,7 +114,7 @@ describe("Universal Practice Engine contracts", () => {
         outputSchema: practiceTaskOutputSchema,
         requestId: "practice-invalid",
       }),
-    ).rejects.toMatchObject({ code: "AI_INVALID_OUTPUT" })
+    ).rejects.toMatchObject({ code: "AI_SCHEMA_VALIDATION_FAILED" })
   })
   it("does not need an AI call when an existing task is reused", () => {
     const provider = new MockAiProvider("mock", async () => ({ content: JSON.stringify(task) }))

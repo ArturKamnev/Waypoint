@@ -59,9 +59,25 @@ describe("OpenRouter structured-output adapter", () => {
 
   it("rejects empty content and a truncated completion distinctly", async () => {
     const empty = providerWithBody({ choices: [{ finish_reason: "stop", message: { content: null } }] }).provider
-    await expect(empty.complete(request())).rejects.toMatchObject({ code: "AI_PROVIDER_INVALID_RESPONSE" } satisfies Partial<AiRouterError>)
+    await expect(empty.complete(request())).rejects.toMatchObject({ code: "AI_EMPTY_RESPONSE" } satisfies Partial<AiRouterError>)
 
     const truncated = providerWithBody({ choices: [{ finish_reason: "length", message: { content: "{\"answer\":\"" } }] }).provider
     await expect(truncated.complete(request())).rejects.toMatchObject({ code: "AI_OUTPUT_TRUNCATED" } satisfies Partial<AiRouterError>)
+  })
+
+  it("checks a fixed model through the documented singular model endpoint", async () => {
+    let requestedUrl = ""
+    const provider = new OpenRouterProvider("not-a-real-key", async (url) => {
+      requestedUrl = String(url)
+      return new Response(JSON.stringify({
+        data: {
+          id: "tencent/hy3:free",
+          pricing: { prompt: "0", completion: "0" },
+          supported_parameters: ["structured_outputs"],
+        },
+      }), { status: 200, headers: { "Content-Type": "application/json" } })
+    })
+    await expect(provider.isStructuredOutputModelAvailable("tencent/hy3:free", new AbortController().signal)).resolves.toBe(true)
+    expect(requestedUrl).toBe("https://openrouter.ai/api/v1/model/tencent/hy3%3Afree")
   })
 })

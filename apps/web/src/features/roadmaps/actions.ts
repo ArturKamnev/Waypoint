@@ -54,6 +54,7 @@ import {
   roadmapGenerationOutputSchema,
   roadmapIdSchema,
   roadmapNodePositionSchema,
+  validateGeneratedRoadmap,
 } from "./roadmap.schemas"
 import type { RoadmapActionResult } from "./roadmap.types"
 
@@ -129,6 +130,7 @@ export async function generateRoadmapAction(
   }
 
   const trustedClient = createServiceSupabaseClient()
+  const requestId = crypto.randomUUID()
   try {
     if (latest && (confirmedRegeneration || !isGenerating(latest.generation_metadata))) {
       const { error: archiveError } = await archiveRoadmapFromServer(trustedClient, latest.id)
@@ -169,7 +171,8 @@ export async function generateRoadmapAction(
       compactRetryInput: buildCompactRoadmapGenerationInput(project, interview, profile.data),
       repair: { buildInput: buildRoadmapRepairInput },
       outputSchema: roadmapGenerationOutputSchema,
-      requestId: crypto.randomUUID(),
+      requestId,
+      domainValidator: { validate: validateGeneratedRoadmap },
       promptVersion: ROADMAP_PROMPT_VERSION,
       schemaVersion: ROADMAP_SCHEMA_VERSION,
     })
@@ -186,7 +189,9 @@ export async function generateRoadmapAction(
         })
       : null
     const finalRoadmap = reviewed?.data ?? generated.data
-    if (!hasRussianLearnerContent(finalRoadmap)) throw new AiRouterError("AI_INVALID_OUTPUT")
+    if (!hasRussianLearnerContent(finalRoadmap)) {
+      throw new AiRouterError("AI_SCHEMA_VALIDATION_FAILED")
+    }
     const temporaryIdToIndex = new Map(
       finalRoadmap.nodes.map((node, index) => [node.temporaryId, index]),
     )
@@ -211,7 +216,7 @@ export async function generateRoadmapAction(
         type: edge.type,
       })),
     )
-    if (graphError) throw graphError
+    if (graphError) throw new AiRouterError("AI_PERSISTENCE_FAILED")
     const { error: updateError } = await updateRoadmapFromServer(trustedClient, roadmap.id, {
       title: finalRoadmap.title,
       description: finalRoadmap.description,
@@ -229,14 +234,14 @@ export async function generateRoadmapAction(
         edgeCount: finalRoadmap.edges.length,
       } satisfies Json,
     })
-    if (updateError) throw updateError
+    if (updateError) throw new AiRouterError("AI_PERSISTENCE_FAILED")
     const { error: projectStateError } = await updateLearningProjectState(
       supabase,
       user.id,
       project.id,
       { status: "roadmap_review", archived_at: null, deleted_at: null },
     )
-    if (projectStateError) throw projectStateError
+    if (projectStateError) throw new AiRouterError("AI_PERSISTENCE_FAILED")
     revalidateRoadmapPaths(project.id)
     return {
       status: "success",
@@ -254,7 +259,7 @@ export async function generateRoadmapAction(
         } satisfies Json,
       })
     }
-    return error(getRoadmapErrorMessage(cause))
+    return error(getRoadmapErrorMessage(cause, requestId))
   }
 }
 
@@ -548,19 +553,19 @@ function isGenerating(metadata: Json) {
   )
 }
 
-function getRoadmapErrorMessage(cause: unknown) {
+function getRoadmapErrorMessage(cause: unknown, requestId: string) {
   if (cause instanceof AiRouterError) {
     if (cause.code === "AI_USER_DAILY_REQUEST_LIMIT")
       return "Лимит AI-запросов на сегодня исчерпан."
     if (cause.code === "AI_DISABLED") return "AI-ментор временно недоступен."
     if (
-      cause.code === "AI_INVALID_OUTPUT" ||
+      cause.code === "AI_EMPTY_RESPONSE" ||
       cause.code === "AI_INVALID_JSON" ||
-      cause.code === "AI_INVALID_ROADMAP_STRUCTURE" ||
-      cause.code === "AI_INVALID_ROADMAP_GRAPH" ||
+      cause.code === "AI_SCHEMA_VALIDATION_FAILED" ||
+      cause.code === "AI_ROADMAP_GRAPH_INVALID" ||
       cause.code === "AI_OUTPUT_TRUNCATED"
     )
-      return "Наставник вернул некорректную структуру учебного плана. Повторите генерацию позже."
+      return `Не удалось подготовить учебный план. Код обращения: ${requestId.slice(0, 8)}.`
   }
-  return "Не удалось создать учебный план. Попробуйте ещё раз."
+  return `Не удалось создать учебный план. Код обращения: ${requestId.slice(0, 8)}.`
 }

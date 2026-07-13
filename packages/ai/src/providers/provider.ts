@@ -21,6 +21,10 @@ export interface AiProviderResponse {
   httpStatus?: number | undefined
   contentType?: "string" | "array" | "null" | "object" | undefined
   contentLength?: number | undefined
+  /** Safe echo of the final request contract, excluding prompts and credentials. */
+  responseFormatUsed?: "json_object" | "json_schema" | undefined
+  strictMode?: boolean | undefined
+  requireParameters?: boolean | undefined
 }
 
 export interface AiProvider {

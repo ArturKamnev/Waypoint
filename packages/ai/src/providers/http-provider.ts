@@ -117,7 +117,7 @@ export async function requestChatCompletion(
           ? "array"
           : "null"
   if (choice.message.parsed === undefined && !content?.trim()) {
-    throw new AiRouterError("AI_PROVIDER_INVALID_RESPONSE")
+    throw new AiRouterError("AI_EMPTY_RESPONSE")
   }
 
   const usage = parsed.data.usage
@@ -130,6 +130,9 @@ export async function requestChatCompletion(
       httpStatus: response.status,
       contentType,
       contentLength: content?.length ?? 0,
+      responseFormatUsed: request.input.structuredOutput ? "json_schema" : "json_object",
+      strictMode: Boolean(request.input.structuredOutput?.strict),
+      requireParameters: Boolean(request.input.requireParameters),
     }
   }
 
@@ -142,5 +145,8 @@ export async function requestChatCompletion(
     httpStatus: response.status,
     contentType,
     contentLength: content?.length ?? 0,
+    responseFormatUsed: request.input.structuredOutput ? "json_schema" : "json_object",
+    strictMode: Boolean(request.input.structuredOutput?.strict),
+    requireParameters: Boolean(request.input.requireParameters),
   }
 }

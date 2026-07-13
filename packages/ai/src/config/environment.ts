@@ -5,6 +5,7 @@ import {
   type AiPricingConfig,
   type AiRouterConfig,
   type AiRoutingRules,
+  type AiTaskType,
 } from "../router/types"
 
 export const OPENROUTER_FREE_MODEL = "openrouter/free"
@@ -25,16 +26,27 @@ const openRouterFreePricing: AiPricingConfig = {
 }
 
 function createOpenRouterFreeRoutingRules(roadmapPrimaryModel: string, freeRouterModel: string): AiRoutingRules {
+  const structuredTaskTypes = new Set<AiTaskType>([
+    "roadmap_generation",
+    "lesson_generation",
+    "practice_generation",
+    "answer_evaluation",
+  ])
   return Object.fromEntries(
     AI_TASK_TYPES.map((taskType) => [
       taskType,
-      {
-        primary: { provider: "openrouter", model: freeRouterModel },
-        // The OpenRouter Free Models Router selects an available free model per request.
-        // Retrying it as the fallback gives the operation another independently routed model.
-        fallback: { provider: "openrouter", model: freeRouterModel },
-      },
-    ]).map(([taskType, rule]) => taskType === "roadmap_generation" ? [taskType, { primary: { provider: "openrouter", model: roadmapPrimaryModel }, fallback: { provider: "openrouter", model: freeRouterModel } }] : [taskType, rule]),
+      structuredTaskTypes.has(taskType)
+        ? {
+            primary: { provider: "openrouter", model: roadmapPrimaryModel },
+            fallback: { provider: "openrouter", model: freeRouterModel },
+          }
+        : {
+            primary: { provider: "openrouter", model: freeRouterModel },
+            // The OpenRouter Free Models Router selects an available free model per request.
+            // Retrying it as the fallback gives the operation another independently routed model.
+            fallback: { provider: "openrouter", model: freeRouterModel },
+          },
+    ]),
   ) as AiRoutingRules
 }
 

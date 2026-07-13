@@ -39,6 +39,11 @@ export interface AiStructuredOutputRepair {
   buildInput(invalidOutput: unknown, issuePaths: readonly string[]): AiTaskInput
 }
 
+/** Domain rules run only after the provider JSON has passed the Zod transport contract. */
+export interface AiDomainValidator<TSchema extends z.ZodType> {
+  validate(data: z.output<TSchema>): readonly string[]
+}
+
 export interface AiRouteCandidate {
   provider: AiProviderName
   model: string
@@ -89,6 +94,7 @@ export interface AiRouterExecuteInput<TSchema extends z.ZodType> {
   compactRetryInput?: AiTaskInput
   /** One bounded repair for JSON that parses but fails the output contract. */
   repair?: AiStructuredOutputRepair
+  domainValidator?: AiDomainValidator<TSchema>
 }
 
 export interface AiRouterResult<TSchema extends z.ZodType> {

@@ -120,7 +120,7 @@ describe("AI Router", () => {
     expect(result.model).toBe("primary-model")
   })
 
-  it("uses a checked free structured primary only for roadmap generation", () => {
+  it("uses a checked fixed free structured primary for critical structured tasks", () => {
     const config = createAiRouterConfig(
       parseAiEnvironment({ AI_PROVIDER_MODE: "openrouter_free", AI_KILL_SWITCH: "false" }),
     )
@@ -129,7 +129,9 @@ describe("AI Router", () => {
       const rule = config.routingRules[taskType as keyof typeof config.routingRules]
       expect(rule.primary).toEqual({
         provider: "openrouter",
-        model: taskType === "roadmap_generation" ? "tencent/hy3:free" : "openrouter/free",
+        model: ["roadmap_generation", "lesson_generation", "practice_generation", "answer_evaluation"].includes(taskType)
+          ? "tencent/hy3:free"
+          : "openrouter/free",
       })
       expect(rule.fallback).toEqual({ provider: "openrouter", model: "openrouter/free" })
     }
@@ -160,7 +162,7 @@ describe("AI Router", () => {
     })
 
     await expect(router.execute(createRequest("invalid-output-1"))).rejects.toMatchObject({
-      code: "AI_INVALID_OUTPUT",
+      code: "AI_SCHEMA_VALIDATION_FAILED",
     } satisfies Partial<AiRouterError>)
   })
 

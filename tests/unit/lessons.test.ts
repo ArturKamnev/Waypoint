@@ -114,7 +114,7 @@ describe("Lesson Engine contracts", () => {
       outputSchema: lessonOutputSchema,
     }
     await expect(invalid.execute({ ...input, requestId: "lesson-invalid" })).rejects.toMatchObject({
-      code: "AI_INVALID_OUTPUT",
+      code: "AI_SCHEMA_VALIDATION_FAILED",
     })
     await expect(broken.execute({ ...input, requestId: "lesson-provider" })).rejects.toMatchObject({
       code: "AI_PROVIDER_UNAVAILABLE",

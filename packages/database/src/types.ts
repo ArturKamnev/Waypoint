@@ -810,6 +810,10 @@ export type Database = {
         Args: { target_evaluation_id: string }
         Returns: boolean
       }
+      replace_roadmap_graph: {
+        Args: { p_edges: Json; p_nodes: Json; p_roadmap_id: string }
+        Returns: boolean
+      }
     }
     Enums: {
       [_ in never]: never

@@ -18,9 +18,13 @@ export interface AiOperationLogEntry {
   contentLength?: number
   responseFormatUsed?: "json_object" | "json_schema"
   schemaName?: string
+  strictMode?: boolean
+  requireParameters?: boolean
+  deploymentCommitSha?: string
   jsonParseSucceeded?: boolean
   zodValidationSucceeded?: boolean
   zodIssuePaths?: string[]
+  domainValidationSucceeded?: boolean
   repairAttempted?: boolean
 }
 

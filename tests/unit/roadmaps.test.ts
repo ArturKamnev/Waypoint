@@ -9,7 +9,10 @@ import {
 } from "@learn2future/ai/server"
 import { getInitiallyAvailableNodeIds, validateRoadmapGraph } from "@learn2future/core"
 
-import { roadmapGenerationOutputSchema } from "../../apps/web/src/features/roadmaps/roadmap.schemas"
+import {
+  roadmapGenerationOutputSchema,
+  validateGeneratedRoadmap,
+} from "../../apps/web/src/features/roadmaps/roadmap.schemas"
 
 const nodes = Array.from({ length: 8 }, (_, index) => ({
   temporaryId: `topic-${index + 1}`,
@@ -90,7 +93,7 @@ describe("Roadmap Engine contracts", () => {
         outputSchema: roadmapGenerationOutputSchema,
         requestId: "roadmap-invalid-1",
       }),
-    ).rejects.toMatchObject({ code: "AI_INVALID_ROADMAP_STRUCTURE" })
+    ).rejects.toMatchObject({ code: "AI_SCHEMA_VALIDATION_FAILED" })
   })
 
   it("accepts JSON wrapped in one markdown fence", async () => {
@@ -131,7 +134,7 @@ describe("Roadmap Engine contracts", () => {
       input: { messages: [{ role: "user", content: "safe prompt" }] },
       outputSchema: roadmapGenerationOutputSchema, requestId: "roadmap-bad-repair-1",
       repair: { buildInput: () => ({ messages: [{ role: "user", content: "repair only" }] }) },
-    })).rejects.toMatchObject({ code: "AI_INVALID_ROADMAP_STRUCTURE" })
+    })).rejects.toMatchObject({ code: "AI_SCHEMA_VALIDATION_FAILED" })
     expect(provider.calls).toHaveLength(2)
   })
 
@@ -156,19 +159,23 @@ describe("Roadmap Engine contracts", () => {
     expect(result.model).toBe("openrouter/free")
   })
 
-  it("rejects duplicate nodes and invalid edge references", () => {
+  it("defers graph checks until after the strict transport schema", () => {
+    const duplicateNodes = {
+      ...validRoadmap,
+      nodes: [...nodes.slice(0, 7), { ...nodes[0], temporaryId: "topic-8", orderIndex: 7 }],
+    }
     expect(
-      roadmapGenerationOutputSchema.safeParse({
-        ...validRoadmap,
-        nodes: [...nodes.slice(0, 7), { ...nodes[0], temporaryId: "topic-8", orderIndex: 7 }],
-      }).success,
-    ).toBe(false)
+      roadmapGenerationOutputSchema.safeParse(duplicateNodes).success,
+    ).toBe(true)
+    expect(validateGeneratedRoadmap(duplicateNodes)).not.toHaveLength(0)
+    const missingNode = {
+      ...validRoadmap,
+      edges: [{ sourceTemporaryId: "topic-1", targetTemporaryId: "missing", type: "required" as const }],
+    }
     expect(
-      roadmapGenerationOutputSchema.safeParse({
-        ...validRoadmap,
-        edges: [{ sourceTemporaryId: "topic-1", targetTemporaryId: "missing", type: "required" }],
-      }).success,
-    ).toBe(false)
+      roadmapGenerationOutputSchema.safeParse(missingNode).success,
+    ).toBe(true)
+    expect(validateGeneratedRoadmap(missingNode)).not.toHaveLength(0)
   })
 
   it("rejects cyclic required dependencies while allowing a graph edit to be checked", () => {

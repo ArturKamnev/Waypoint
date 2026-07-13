@@ -24,7 +24,7 @@ export class OpenRouterProvider implements AiProvider {
 
     try {
       const response = await this.fetchImplementation(
-        `https://openrouter.ai/api/v1/models/${model.split("/").map(encodeURIComponent).join("/")}`,
+        `https://openrouter.ai/api/v1/model/${model.split("/").map(encodeURIComponent).join("/")}`,
         { signal },
       )
       if (!response.ok) return false

@@ -147,51 +147,26 @@ export async function replaceRoadmapGraphFromServer(
   nodes: readonly CreateRoadmapNodeInput[],
   edgesByNodeIndex: readonly { sourceIndex: number; targetIndex: number; type: string }[],
 ) {
-  const { error: edgeDeleteError } = await client
-    .from("roadmap_edges")
-    .delete()
-    .eq("roadmap_id", roadmapId)
-  if (edgeDeleteError) return { error: edgeDeleteError }
-  const { error: nodeDeleteError } = await client
-    .from("roadmap_nodes")
-    .delete()
-    .eq("roadmap_id", roadmapId)
-  if (nodeDeleteError) return { error: nodeDeleteError }
-  const { data: insertedNodes, error: nodeInsertError } = await client
-    .from("roadmap_nodes")
-    .insert(
-      nodes.map((node) => ({
-        roadmap_id: node.roadmapId,
-        title: node.title,
-        description: node.description,
-        learning_outcome: node.learningOutcome,
-        difficulty: node.difficulty,
-        estimated_minutes: node.estimatedMinutes,
-        type: node.type,
-        order_index: node.orderIndex,
-        position_x: node.positionX,
-        position_y: node.positionY,
-        status: node.status ?? "locked",
-      })),
-    )
-    .select(nodeColumns)
-    .returns<RoadmapNode[]>()
-  if (nodeInsertError || !insertedNodes)
-    return { error: nodeInsertError ?? new Error("Nodes were not created") }
-  const edges = edgesByNodeIndex.map((edge) => {
-    const sourceNode = insertedNodes[edge.sourceIndex]
-    const targetNode = insertedNodes[edge.targetIndex]
-    if (!sourceNode || !targetNode) throw new Error("Edge references an unknown node index")
-    return {
-      roadmap_id: roadmapId,
-      source_node_id: sourceNode.id,
-      target_node_id: targetNode.id,
+  return client.rpc("replace_roadmap_graph", {
+    p_roadmap_id: roadmapId,
+    p_nodes: nodes.map((node) => ({
+      title: node.title,
+      description: node.description,
+      learningOutcome: node.learningOutcome,
+      difficulty: node.difficulty,
+      estimatedMinutes: node.estimatedMinutes,
+      type: node.type,
+      orderIndex: node.orderIndex,
+      positionX: node.positionX,
+      positionY: node.positionY,
+      ...(node.status ? { status: node.status } : {}),
+    })),
+    p_edges: edgesByNodeIndex.map((edge) => ({
+      sourceIndex: edge.sourceIndex,
+      targetIndex: edge.targetIndex,
       type: edge.type,
-    }
+    })),
   })
-  if (edges.length === 0) return { data: insertedNodes, error: null }
-  const { error: edgeInsertError } = await client.from("roadmap_edges").insert(edges)
-  return { data: insertedNodes, error: edgeInsertError }
 }
 
 export async function createEditableRoadmapNode(
