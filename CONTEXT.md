@@ -136,23 +136,23 @@ On `auth.users` creation, `handle_new_user_profile` creates the profile from `di
 
 ## 9. Environment Variables
 
-| Variable                                                                | Required                      | Visibility       | Purpose                                                                |
-| ----------------------------------------------------------------------- | ----------------------------- | ---------------- | ---------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SUPABASE_URL`                                              | Yes for Supabase/auth; public | Browser + server | Supabase project URL.                                                  |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY`                                         | Yes for Supabase/auth; public | Browser + server | Supabase anonymous key for RLS-scoped clients.                         |
-| `APP_URL`                                                               | Yes for server auth/readiness | Server-only      | Canonical origin for allow-listed auth callback URLs.                  |
-| `SUPABASE_SERVICE_ROLE_KEY`                                             | Required for trusted AI usage | Server-only      | Creates the service-role client used by the AI usage adapter.          |
-| `OPENAI_API_KEY`                                                        | Optional until configured     | Server-only      | OpenAI adapter credential for the AI Router.                           |
-| `OPENROUTER_API_KEY`                                                    | Optional until configured     | Server-only      | OpenRouter adapter credential for the AI Router.                       |
-| `AI_KILL_SWITCH`                                                        | Yes when AI is configured     | Server-only      | `true` disables all AI calls immediately.                              |
-| `AI_MAX_USER_REQUESTS_PER_DAY`, `AI_MAX_OUTPUT_TOKENS`, `AI_TIMEOUT_MS` | Yes when AI is configured     | Server-only      | Per-user request cap, output cap, and provider timeout.                |
-| `AI_MAX_GLOBAL_DAILY_BUDGET_USD`, `AI_MAX_ESTIMATED_REQUEST_COST_USD`   | Yes when AI is configured     | Server-only      | Global daily budget guard and pre-call worst-case reservation.         |
-| `AI_ROUTING_RULES`                                                      | Yes when AI is configured     | Server-only      | JSON mapping each AI task type to primary/fallback provider and model. |
-| `AI_MODEL_PRICING`                                                      | Yes when AI is configured     | Server-only      | JSON model-price map plus `pricingVersion`; keys are `provider:model`. |
-| `ALPHA_MODE`, `ALPHA_ALLOWED_EMAILS`                                    | Yes for closed Alpha           | Server-only      | Enables server-side allowlist access; sign-in and recovery remain public. |
-| `AI_ENABLED`, `OPENROUTER_ENABLED`                                     | Yes for Alpha configuration    | Server-only      | Enables AI globally and enables optional OpenRouter only when its key exists. |
-| `RAILWAY_ENVIRONMENT_NAME`                                              | Optional; Railway-injected    | Server-only      | Deployment environment metadata; not read by application code.         |
-| `RAILWAY_GIT_COMMIT_SHA`                                                | Optional; Railway-injected    | Server-only      | Deployment commit metadata; not read by application code.              |
+| Variable                                                                | Required                      | Visibility       | Purpose                                                                       |
+| ----------------------------------------------------------------------- | ----------------------------- | ---------------- | ----------------------------------------------------------------------------- |
+| `NEXT_PUBLIC_SUPABASE_URL`                                              | Yes for Supabase/auth; public | Browser + server | Supabase project URL.                                                         |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY`                                         | Yes for Supabase/auth; public | Browser + server | Supabase anonymous key for RLS-scoped clients.                                |
+| `APP_URL`                                                               | Yes for server auth/readiness | Server-only      | Canonical origin for allow-listed auth callback URLs.                         |
+| `SUPABASE_SERVICE_ROLE_KEY`                                             | Required for trusted AI usage | Server-only      | Creates the service-role client used by the AI usage adapter.                 |
+| `OPENAI_API_KEY`                                                        | Optional until configured     | Server-only      | OpenAI adapter credential for the AI Router.                                  |
+| `OPENROUTER_API_KEY`                                                    | Optional until configured     | Server-only      | OpenRouter adapter credential for the AI Router.                              |
+| `AI_KILL_SWITCH`                                                        | Yes when AI is configured     | Server-only      | `true` disables all AI calls immediately.                                     |
+| `AI_MAX_USER_REQUESTS_PER_DAY`, `AI_MAX_OUTPUT_TOKENS`, `AI_TIMEOUT_MS` | Yes when AI is configured     | Server-only      | Per-user request cap, output cap, and provider timeout.                       |
+| `AI_MAX_GLOBAL_DAILY_BUDGET_USD`, `AI_MAX_ESTIMATED_REQUEST_COST_USD`   | Yes when AI is configured     | Server-only      | Global daily budget guard and pre-call worst-case reservation.                |
+| `AI_ROUTING_RULES`                                                      | Yes when AI is configured     | Server-only      | JSON mapping each AI task type to primary/fallback provider and model.        |
+| `AI_MODEL_PRICING`                                                      | Yes when AI is configured     | Server-only      | JSON model-price map plus `pricingVersion`; keys are `provider:model`.        |
+| `ALPHA_MODE`, `ALPHA_ALLOWED_EMAILS`                                    | Yes for closed Alpha          | Server-only      | Enables server-side allowlist access; sign-in and recovery remain public.     |
+| `AI_ENABLED`, `OPENROUTER_ENABLED`                                      | Yes for Alpha configuration   | Server-only      | Enables AI globally and enables optional OpenRouter only when its key exists. |
+| `RAILWAY_ENVIRONMENT_NAME`                                              | Optional; Railway-injected    | Server-only      | Deployment environment metadata; not read by application code.                |
+| `RAILWAY_GIT_COMMIT_SHA`                                                | Optional; Railway-injected    | Server-only      | Deployment commit metadata; not read by application code.                     |
 
 Never commit values from `.env.local`, service-role keys, or any secret.
 
