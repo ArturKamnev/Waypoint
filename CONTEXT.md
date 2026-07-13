@@ -8,7 +8,7 @@ Current MVP foundation focuses on password authentication, private learner profi
 
 ## 2. Current Project State
 
-- Architecture/foundation stage is complete: pnpm monorepo, package boundaries, strict tooling, CI, Railway configuration, health checks, and documentation exist.
+- Architecture/foundation stage is complete: pnpm monorepo, package boundaries, strict tooling, CI, health checks, and documentation exist.
 - Auth stage is complete: password signup/sign-in, email confirmation, password recovery, cookie sessions, protected routes, logout, and private profile editing work.
 - Password Auth and private profiles are complete, including owner-only profile RLS and database tests.
 - Learning-project management is complete: protected app shell, dashboard, project creation/view/edit, pause, archive/restore, search/filter, and soft delete.
@@ -18,6 +18,7 @@ Current MVP foundation focuses on password authentication, private learner profi
 - Roadmap Engine is complete: completed learning profiles generate a validated, editable, versioned topic graph; it is confirmed before project activation and first-topic unlocking.
 - Lesson Engine is complete: an available accepted-roadmap node reserves, generates, validates, and persists one lesson on first opening; later opens reuse it.
 - Universal Practice Engine and Adaptive Evaluation Engine are complete: a ready lesson lazily receives one validated, versioned task and rubric; submitted answers are evaluated server-side with rubric enforcement, optional objective evidence, confidence-driven secondary review, persisted feedback, and transactional roadmap unlocking.
+- Alpha infrastructure is deployed: the full Next.js application runs on Vercel at `https://learn2future-alpha.vercel.app`; its `Learn2Future Alpha` Supabase project is in `eu-central-1` and has migrations through `202607130005`. Production readiness and health endpoints return 200. Alpha allowlist and AI safety controls are configured only through server-side environment variables; OpenRouter remains optional.
 
 ## 3. Technology Stack
 
@@ -30,7 +31,7 @@ Current MVP foundation focuses on password authentication, private learner profi
 | Authentication    | Supabase Auth, `@supabase/ssr`, password + PKCE/cookie sessions                                         |
 | Validation        | Zod; React Hook Form on forms                                                                           |
 | Testing           | Vitest, Playwright, Supabase pgTAP/RLS tests                                                            |
-| CI/CD and hosting | GitHub Actions; Railway/Railpack standalone Next.js deployment                                          |
+| CI/CD and hosting | GitHub Actions; Vercel production deployment for the complete Next.js application                       |
 | Monitoring        | Railway liveness probe `/api/health`; configuration readiness `/api/ready` (no external monitoring SDK) |
 
 ## 4. Repository Map
@@ -148,6 +149,8 @@ On `auth.users` creation, `handle_new_user_profile` creates the profile from `di
 | `AI_MAX_GLOBAL_DAILY_BUDGET_USD`, `AI_MAX_ESTIMATED_REQUEST_COST_USD`   | Yes when AI is configured     | Server-only      | Global daily budget guard and pre-call worst-case reservation.         |
 | `AI_ROUTING_RULES`                                                      | Yes when AI is configured     | Server-only      | JSON mapping each AI task type to primary/fallback provider and model. |
 | `AI_MODEL_PRICING`                                                      | Yes when AI is configured     | Server-only      | JSON model-price map plus `pricingVersion`; keys are `provider:model`. |
+| `ALPHA_MODE`, `ALPHA_ALLOWED_EMAILS`                                    | Yes for closed Alpha           | Server-only      | Enables server-side allowlist access; sign-in and recovery remain public. |
+| `AI_ENABLED`, `OPENROUTER_ENABLED`                                     | Yes for Alpha configuration    | Server-only      | Enables AI globally and enables optional OpenRouter only when its key exists. |
 | `RAILWAY_ENVIRONMENT_NAME`                                              | Optional; Railway-injected    | Server-only      | Deployment environment metadata; not read by application code.         |
 | `RAILWAY_GIT_COMMIT_SHA`                                                | Optional; Railway-injected    | Server-only      | Deployment commit metadata; not read by application code.              |
 
@@ -187,12 +190,14 @@ Run `pnpm exec playwright install chromium` once before Playwright if Chromium i
 - `tests/unit/lessons.test.ts` covers mock lesson generation, malformed output, provider failure, content reuse without a provider call, and restricted regeneration reasons. Full RLS/authenticated lesson flow requires local Supabase/Docker.
 - `tests/unit/practice.test.ts` covers mock task generation, invalid AI/rubric contracts, reuse without a provider call, and bounded text/code submission contracts. `supabase/tests/database/practice_rls.test.sql` covers task/submission ownership visibility and denies client-side rubric or submission writes when local Supabase is running.
 - `tests/unit/evaluation-engine.test.ts` covers AI-only normalization, objective multiple-choice/classification/partial matches, required and score pass guards, secondary-review triggers, evaluator conflict reconciliation, and typed unavailable-tool fallback. Evaluation calls use the existing mock-provider approach in automated tests.
+- Alpha production smoke verified Vercel health/readiness, public/auth shells, protected-route redirect, no browser-console errors, and responsive layouts at 390, 768, and 1440 px. Local typecheck, lint, 51 unit tests, Playwright smoke tests, and production build pass. A bounded live AI flow and full authenticated journey remain pending explicit approval before a real provider call.
 
 ## 12. Known Issues and Technical Debt
 
 - `onboarding_status` is intentionally server-controlled, but no onboarding workflow updates it yet.
 - Roadmap regeneration retains the prior version as archived; a future revision UI could expose archived version history directly.
-- The repository has no Git commits yet: all project files are currently untracked on `master`.
+- Source is versioned in the private `ArturKamnev/Learn2Future` repository on `codex/alpha-infrastructure`; its Vercel deployment uses the verified workspace build configuration.
+- Production advisor INFO for `ai_requests`, `evaluation_runs`, and `practice_task_evaluation_configs` is intentional: browser roles have no grants or policies on these service-only tables. Fresh-schema unused-index INFO and non-blocking duplicate roadmap-read policy performance warnings remain for later observation.
 
 ## 13. Next Development Task
 
