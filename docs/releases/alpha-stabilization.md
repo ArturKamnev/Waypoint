@@ -31,6 +31,9 @@
 - `pnpm test:e2e` — 6 успешно, 3 auth-теста пропущены без локального Supabase.
 - Production schema проверена: новые четыре колонки `ai_requests` существуют; security advisor не показал новых проблем от миграции.
 
-## Live smoke test и блокеры
+## Production deployment и live smoke test
 
-Полный production smoke test и production deployment не выполнены: локальный Vercel CLI отверг недействительный токен, а подключённый Vercel API не возвращает проект для доступной команды. Реальный AI-запрос намеренно не запускался до исправления доступа к Vercel и обновления production-кода. Для завершения нужны действительный Vercel token/проектная привязка, deployment, затем один ограниченный alpha-сценарий.
+- Production deployment `dpl_67SUH7PApzjWfvzWosD4zML8TGC8` для commit `42ec1c6` успешно завершён.
+- `GET /api/health` и `GET /api/ready` на `learn2future-alpha.vercel.app` вернули `200`.
+- Vercel Runtime Errors за 30 минут не показал ошибок; error/fatal logs нового deployment отсутствуют.
+- Полный authenticated Alpha smoke test с реальным AI-запросом ещё не выполнялся, чтобы не создавать лишние реальные запросы до явного запуска одного тестового сценария.
