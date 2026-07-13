@@ -15,6 +15,10 @@ export type Database = {
           error_code: string | null
           estimated_cost_usd: number
           finish_reason: string | null
+          http_status: number | null
+          schema_version: string | null
+          prompt_version: string | null
+          completed_at: string
           id: string
           input_tokens: number
           latency_ms: number
@@ -36,6 +40,10 @@ export type Database = {
           error_code?: string | null
           estimated_cost_usd?: number
           finish_reason?: string | null
+          http_status?: number | null
+          schema_version?: string | null
+          prompt_version?: string | null
+          completed_at?: string
           id?: string
           input_tokens?: number
           latency_ms?: number
@@ -57,6 +65,10 @@ export type Database = {
           error_code?: string | null
           estimated_cost_usd?: number
           finish_reason?: string | null
+          http_status?: number | null
+          schema_version?: string | null
+          prompt_version?: string | null
+          completed_at?: string
           id?: string
           input_tokens?: number
           latency_ms?: number

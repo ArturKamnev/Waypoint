@@ -28,6 +28,7 @@ import {
 import { AiRouterError, createAiRouterFromEnvironment } from "@learn2future/ai/server"
 
 import { learningProfileOutputSchema } from "../interviews/interview.schemas"
+import { hasRussianLearnerContent } from "../ai/russian-content"
 import { lessonOutputSchema } from "../lessons/lesson.schemas"
 import { projectIdSchema } from "../projects/project.schema"
 import { evaluatePracticeSubmissionAction } from "../evaluations/actions"
@@ -210,7 +211,10 @@ async function generatePracticeTask(
       }),
       outputSchema: practiceTaskOutputSchema,
       requestId,
+      promptVersion: PRACTICE_PROMPT_VERSION,
+      schemaVersion: "practice-task-v1",
     })
+    if (!hasRussianLearnerContent(generated.data)) throw new AiRouterError("AI_INVALID_OUTPUT")
     const { data: saved, error: saveError } = await updatePracticeTaskFromServer(
       trusted,
       reservation.id,

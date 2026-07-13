@@ -1,4 +1,5 @@
-import type { AiTaskInput } from "@learn2future/ai/server"
+import { createStrictJsonSchema, type AiTaskInput } from "@learn2future/ai/server"
+import { evaluatorAssessmentSchema } from "./evaluation.schemas"
 
 type PromptInput = {
   projectGoal: string
@@ -18,8 +19,8 @@ export function buildEvaluationInput(input: PromptInput, review = false): AiTask
       {
         role: "system",
         content: review
-          ? "Independently review the submitted work against the rubric. Return JSON only. Do not reveal hidden answers or reasoning."
-          : "Evaluate the submitted work against the rubric. Return JSON only. Cite short concrete evidence from the submission; do not reveal chain-of-thought or hidden answers.",
+          ? "Независимо проверьте работу по критериям. Верните только JSON на русском языке. Не раскрывайте скрытые ответы или внутренние рассуждения."
+          : "Проверьте работу по критериям. Верните только JSON на русском языке. Приводите короткие конкретные подтверждения из ответа; не раскрывайте внутренние рассуждения или скрытые ответы.",
       },
       {
         role: "user",
@@ -42,5 +43,12 @@ export function buildEvaluationInput(input: PromptInput, review = false): AiTask
         }),
       },
     ],
+    structuredOutput: {
+      name: review ? "evaluation_review" : "answer_evaluation",
+      strict: true,
+      schema: createStrictJsonSchema(evaluatorAssessmentSchema),
+    },
+    requireParameters: true,
+    responseHealing: true,
   }
 }

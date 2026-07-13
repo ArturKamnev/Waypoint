@@ -18,6 +18,7 @@ export interface AiProviderResponse {
   usage?: AiProviderUsage
   actualModel?: string | undefined
   finishReason?: string | null | undefined
+  httpStatus?: number | undefined
   contentType?: "string" | "array" | "null" | "object" | undefined
   contentLength?: number | undefined
 }

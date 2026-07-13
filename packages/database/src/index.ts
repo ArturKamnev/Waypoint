@@ -7,7 +7,13 @@ export {
   type PublicEnvironment,
   type ServerEnvironment,
 } from "./env"
-export { getProfile, updateProfile, type UpdateProfileInput } from "./profiles"
+export {
+  getProfile,
+  resolveCurrentUserProfile,
+  updateProfile,
+  type CurrentUserProfile,
+  type UpdateProfileInput,
+} from "./profiles"
 export {
   createLearningProject,
   getLearningProject,

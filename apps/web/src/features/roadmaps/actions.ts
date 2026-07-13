@@ -37,6 +37,7 @@ import {
 import { AiRouterError, createAiRouterFromEnvironment } from "@learn2future/ai/server"
 
 import { learningProfileOutputSchema } from "../interviews/interview.schemas"
+import { hasRussianLearnerContent } from "../ai/russian-content"
 import { projectIdSchema } from "../projects/project.schema"
 import {
   buildRoadmapGenerationInput,
@@ -109,7 +110,7 @@ export async function generateRoadmapAction(
   const { data: interview } = await getProjectInterview(supabase, user.id, project.id)
   const profile = learningProfileOutputSchema.safeParse(interview?.learning_profile)
   if (!interview || interview.status !== "completed" || !profile.success) {
-    return error("Сначала завершите AI-интервью, чтобы сформировать learning profile.")
+    return error("Сначала завершите интервью с наставником, чтобы сформировать учебный профиль.")
   }
 
   const { data: latest } = await getLatestRoadmapForProject(supabase, user.id, project.id)
@@ -119,7 +120,7 @@ export async function generateRoadmapAction(
     if (hasNodes && !confirmedRegeneration) {
       return {
         status: "confirmation_required",
-        message: "Новая генерация создаст отдельную версию roadmap. Продолжить?",
+        message: "Новая генерация создаст отдельную версию учебного плана. Продолжить?",
       }
     }
     if (!hasNodes && latest.generation_metadata && isGenerating(latest.generation_metadata)) {
@@ -139,7 +140,7 @@ export async function generateRoadmapAction(
       projectId: project.id,
       userId: user.id,
       version,
-      title: "Генерация roadmap",
+      title: "Подготовка учебного плана",
       description: "AI-ментор готовит структуру обучения.",
       estimatedWeeks: 1,
       generationMetadata: {
@@ -155,7 +156,7 @@ export async function generateRoadmapAction(
         project.id,
       )
       if (concurrentRoadmap)
-        return { status: "success", message: "Roadmap уже зарезервирован для генерации." }
+        return { status: "success", message: "Учебный план уже готовится." }
       throw new Error("Could not reserve roadmap generation")
     }
 
@@ -169,6 +170,8 @@ export async function generateRoadmapAction(
       repair: { buildInput: buildRoadmapRepairInput },
       outputSchema: roadmapGenerationOutputSchema,
       requestId: crypto.randomUUID(),
+      promptVersion: ROADMAP_PROMPT_VERSION,
+      schemaVersion: ROADMAP_SCHEMA_VERSION,
     })
     const reviewed = paidReviewEnabled()
       ? await router.execute({
@@ -178,9 +181,12 @@ export async function generateRoadmapAction(
           input: buildRoadmapReviewInput(project, profile.data, generated.data),
           outputSchema: roadmapGenerationOutputSchema,
           requestId: crypto.randomUUID(),
+          promptVersion: ROADMAP_PROMPT_VERSION,
+          schemaVersion: ROADMAP_SCHEMA_VERSION,
         })
       : null
     const finalRoadmap = reviewed?.data ?? generated.data
+    if (!hasRussianLearnerContent(finalRoadmap)) throw new AiRouterError("AI_INVALID_OUTPUT")
     const temporaryIdToIndex = new Map(
       finalRoadmap.nodes.map((node, index) => [node.temporaryId, index]),
     )
@@ -234,7 +240,7 @@ export async function generateRoadmapAction(
     revalidateRoadmapPaths(project.id)
     return {
       status: "success",
-      message: reviewed ? "Roadmap с AI-review готов." : "Roadmap готов к проверке.",
+      message: reviewed ? "Учебный план проверен и готов." : "Учебный план готов к проверке.",
     }
   } catch (cause) {
     const { data: reserved } = await getLatestRoadmapForProject(supabase, user.id, project.id)
@@ -478,7 +484,7 @@ export async function acceptRoadmapAction(
   if (!roadmap) return error("ROADMAP_NOT_FOUND")
   if (roadmap.project_id !== context.project.id) return error("ROADMAP_NOT_OWNED")
   if (roadmap.status === "accepted")
-    return { status: "success", message: "Roadmap already confirmed." }
+    return { status: "success", message: "Учебный план уже подтверждён." }
   if (!["draft", "review"].includes(roadmap.status)) return error("ROADMAP_NOT_EDITABLE")
 
   const { data: latest } = await getLatestRoadmapForProject(
@@ -507,7 +513,7 @@ export async function acceptRoadmapAction(
       type: edge.type as RoadmapEdgeType,
     })),
   })
-  if (!validation.valid) return error(validation.issues[0] ?? "Roadmap не прошёл проверку.")
+  if (!validation.valid) return error(validation.issues[0] ?? "Учебный план не прошёл проверку.")
   const { data: outcome, error: acceptError } = await acceptRoadmap(context.supabase, roadmap.id)
   if (acceptError) return error(normalizeAcceptRoadmapError(acceptError.message))
   revalidateRoadmapPaths(projectId)
@@ -515,8 +521,8 @@ export async function acceptRoadmapAction(
     status: "success",
     message:
       outcome === "already_accepted"
-        ? "Roadmap already confirmed."
-        : "Roadmap подтверждён. Первый доступный узел разблокирован.",
+        ? "Учебный план уже подтверждён."
+        : "Учебный план подтверждён. Первая доступная тема открыта.",
   }
 }
 
@@ -554,7 +560,7 @@ function getRoadmapErrorMessage(cause: unknown) {
       cause.code === "AI_INVALID_ROADMAP_GRAPH" ||
       cause.code === "AI_OUTPUT_TRUNCATED"
     )
-      return "AI вернул некорректную структуру roadmap. Повторите генерацию позже."
+      return "Наставник вернул некорректную структуру учебного плана. Повторите генерацию позже."
   }
-  return "Не удалось создать roadmap. Попробуйте ещё раз."
+  return "Не удалось создать учебный план. Попробуйте ещё раз."
 }

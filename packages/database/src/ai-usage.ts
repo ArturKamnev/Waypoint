@@ -53,6 +53,9 @@ export function createSupabaseAiUsageStore(client: SupabaseClient<Database>): Ai
         requested_model: request.requestedModel,
         actual_model: request.actualModel ?? null,
         finish_reason: request.finishReason ?? null,
+        http_status: request.httpStatus ?? null,
+        schema_version: request.schemaVersion ?? null,
+        prompt_version: request.promptVersion ?? null,
         repair_attempted: request.repairAttempted,
         status: request.status,
         input_tokens: request.inputTokens,
@@ -62,6 +65,7 @@ export function createSupabaseAiUsageStore(client: SupabaseClient<Database>): Ai
         error_code: request.errorCode ?? null,
         pricing_version: request.pricingVersion,
         created_at: request.createdAt.toISOString(),
+        completed_at: request.completedAt.toISOString(),
       })
       if (error) throw error
     },

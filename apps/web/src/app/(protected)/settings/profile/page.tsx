@@ -1,7 +1,5 @@
 import type { Metadata } from "next"
 
-import { getProfile } from "@learn2future/database"
-import { createServerSupabaseClient } from "@learn2future/database/server"
 import { Alert, AlertDescription } from "@learn2future/ui/components/ui/alert"
 import {
   Card,
@@ -11,7 +9,7 @@ import {
   CardTitle,
 } from "@learn2future/ui/components/ui/card"
 
-import { requireUser } from "@/features/auth/server"
+import { getCurrentUserProfile, requireUser } from "@/features/auth/server"
 import { ProfileForm } from "@/features/profile/components/profile-form"
 import { timezoneOptions } from "@/features/profile/schema"
 
@@ -19,10 +17,9 @@ export const metadata: Metadata = { title: "Профиль" }
 
 export default async function ProfileSettingsPage() {
   const user = await requireUser("/settings/profile")
-  const supabase = await createServerSupabaseClient()
-  const { data: profile, error } = await getProfile(supabase, user.id)
+  const profile = await getCurrentUserProfile()
 
-  if (error || !profile) {
+  if (!profile) {
     return (
       <Alert variant="destructive">
         <AlertDescription>
@@ -46,10 +43,10 @@ export default async function ProfileSettingsPage() {
       </CardHeader>
       <CardContent>
         <ProfileForm
-          email={user.email ?? "Email недоступен"}
+          email={user.email ?? "Эл. почта недоступна"}
           initialValues={{
-            displayName: profile.display_name ?? "Пользователь",
-            language: profile.language === "en" ? "en" : "ru",
+            displayName: profile.displayName,
+            language: profile.language,
             timezone,
           }}
         />

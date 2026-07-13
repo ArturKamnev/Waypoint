@@ -16,7 +16,7 @@ export function buildRoadmapGenerationInput(
       {
         role: "system",
         content:
-          "Create a concise editable learning roadmap, not lessons or a course. Create 8-15 topics. Each description is 1-3 sentences, each learning outcome is one measurable action, and the final node is practical or project work. Required dependencies are acyclic.",
+          "Ты AI-наставник Learn2Future. Верни только JSON. Язык ответа: русский. Создай редактируемый учебный план, а не уроки и не курс: 8–15 тем. Каждое описание — 1–3 простых русских предложения, результат обучения — одно измеримое действие, последняя тема — практическая или итоговый проект. Обязательные зависимости не образуют циклов. Английские названия технологий допустимы, но профессиональные термины объясняй простыми словами.",
       },
       {
         role: "user",
@@ -79,7 +79,7 @@ export function buildCompactRoadmapGenerationInput(
       {
         role: "system",
         content:
-          "Create a compact editable learning roadmap, never lessons. Use exactly 8 topics, very short titles, one short sentence per description, one measurable outcome, and finish with practical or project work. Required dependencies are acyclic.",
+          "Верни только JSON на русском языке. Создай компактный учебный план, не уроки: ровно 8 тем, короткие понятные названия, по одному короткому описанию и измеримому результату, в конце — практика или итоговый проект. Обязательные зависимости не образуют циклов.",
       },
       input.messages[1]!,
     ],
@@ -96,7 +96,7 @@ export function buildRoadmapRepairInput(
       {
         role: "system",
         content:
-          "Repair only the JSON structure to satisfy the supplied JSON Schema. Preserve the roadmap meaning. Return the corrected object only; do not add commentary.",
+          "Исправь только структуру JSON по переданной схеме. Сохрани смысл учебного плана и русский язык. Верни только исправленный объект без пояснений.",
       },
       {
         role: "user",
@@ -120,7 +120,7 @@ export function buildRoadmapReviewInput(
       {
         role: "system",
         content:
-          "You are a senior learning-plan reviewer. Return only corrected JSON in the supplied shape. Keep this a roadmap only: no lessons or exercises. Check that prerequisites are present, estimates fit available weekly time, node titles are distinct, and required dependencies are acyclic. Preserve 8-20 nodes.",
+          "Ты проверяешь учебный план. Верни только исправленный JSON на русском языке в заданной форме. Не добавляй уроки и упражнения. Проверь зависимости, доступное время в неделю, уникальность названий и отсутствие циклов. Сохрани 8–15 тем.",
       },
       {
         role: "user",

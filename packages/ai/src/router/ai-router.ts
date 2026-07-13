@@ -28,6 +28,7 @@ interface ProviderAttempt {
   outputTokens: number
   actualModel?: string | undefined
   finishReason?: string | null | undefined
+  httpStatus?: number | undefined
   contentType?: "string" | "array" | "null" | "object" | undefined
   contentLength?: number | undefined
 }
@@ -210,11 +211,11 @@ export class AiRouter {
 
       throw lastError ?? new AiRouterError("AI_PROVIDER_ERROR")
     } catch (error) {
-      let normalized = normalizeAiError(error)
+      const normalized = normalizeAiError(error)
       try {
         await this.recordFailure(input, startedAt, attemptForLog, normalized, repairAttempted)
-      } catch (recordError) {
-        normalized = normalizeAiError(recordError)
+      } catch {
+        // Usage logging is observability and must not replace the original learner error.
       }
       this.log("error", {
         event: "failed",
@@ -297,6 +298,7 @@ export class AiRouter {
       ...(response.structuredOutput === undefined ? {} : { structuredOutput: response.structuredOutput }),
       ...(response.actualModel === undefined ? {} : { actualModel: response.actualModel }),
       ...(response.finishReason === undefined ? {} : { finishReason: response.finishReason }),
+      ...(response.httpStatus === undefined ? {} : { httpStatus: response.httpStatus }),
       contentType: response.contentType,
       contentLength: response.contentLength,
     }
@@ -331,11 +333,15 @@ export class AiRouter {
       requestedModel: attempt.candidate.model,
       ...(attempt.actualModel === undefined ? {} : { actualModel: attempt.actualModel }),
       ...(attempt.finishReason === undefined ? {} : { finishReason: attempt.finishReason }),
+      ...(attempt.httpStatus === undefined ? {} : { httpStatus: attempt.httpStatus }),
+      ...(input.schemaVersion ? { schemaVersion: input.schemaVersion } : {}),
+      ...(input.promptVersion ? { promptVersion: input.promptVersion } : {}),
       repairAttempted,
       inputTokens: attempt.inputTokens,
       outputTokens: attempt.outputTokens,
       pricingVersion: this.config.pricing.pricingVersion,
       createdAt: startedAt,
+      completedAt: this.now(),
     }
   }
 

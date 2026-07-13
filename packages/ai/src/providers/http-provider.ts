@@ -127,6 +127,7 @@ export async function requestChatCompletion(
       ...(choice.message.parsed === undefined ? {} : { structuredOutput: choice.message.parsed }),
       actualModel: parsed.data.model,
       finishReason: choice.finish_reason,
+      httpStatus: response.status,
       contentType,
       contentLength: content?.length ?? 0,
     }
@@ -138,6 +139,7 @@ export async function requestChatCompletion(
     usage: { inputTokens: usage.prompt_tokens, outputTokens: usage.completion_tokens },
     actualModel: parsed.data.model,
     finishReason: choice.finish_reason,
+    httpStatus: response.status,
     contentType,
     contentLength: content?.length ?? 0,
   }

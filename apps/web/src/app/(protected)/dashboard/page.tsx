@@ -2,11 +2,11 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { Plus } from "lucide-react"
 
-import { getProfile, listActiveLearningProjects } from "@learn2future/database"
+import { listActiveLearningProjects } from "@learn2future/database"
 import { createServerSupabaseClient } from "@learn2future/database/server"
 import { Button } from "@learn2future/ui/components/ui/button"
 
-import { requireUser } from "@/features/auth/server"
+import { getCurrentUserProfile, requireUser } from "@/features/auth/server"
 import { EmptyProjects } from "@/features/projects/components/empty-projects"
 import { ProjectCard } from "@/features/projects/components/project-card"
 
@@ -15,11 +15,11 @@ export const metadata: Metadata = { title: "Главная" }
 export default async function DashboardPage() {
   const user = await requireUser("/dashboard")
   const supabase = await createServerSupabaseClient()
-  const [{ data: profile }, { data: projects, error }] = await Promise.all([
-    getProfile(supabase, user.id),
+  const [profile, { data: projects, error }] = await Promise.all([
+    getCurrentUserProfile(),
     listActiveLearningProjects(supabase, user.id),
   ])
-  const name = profile?.display_name ?? user.email?.split("@")[0] ?? "Пользователь"
+  const name = profile?.displayName ?? "Пользователь"
 
   return (
     <div className="space-y-8">

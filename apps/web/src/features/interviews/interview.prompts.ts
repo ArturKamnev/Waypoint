@@ -1,7 +1,13 @@
 import type { LearningProject } from "@learn2future/database"
-import type { AiTaskInput } from "@learn2future/ai/server"
+import { createStrictJsonSchema, type AiTaskInput } from "@learn2future/ai/server"
 
-import type { GoalValidationOutput, InterviewAnswers, InterviewQuestion } from "./interview.schemas"
+import {
+  goalValidationOutputSchema,
+  learningProfileOutputSchema,
+  type GoalValidationOutput,
+  type InterviewAnswers,
+  type InterviewQuestion,
+} from "./interview.schemas"
 
 export function buildGoalValidationInput(project: LearningProject): AiTaskInput {
   return {
@@ -9,7 +15,7 @@ export function buildGoalValidationInput(project: LearningProject): AiTaskInput 
       {
         role: "system",
         content:
-          "Ты AI-наставник Learn2Future. Верни только JSON. Проверь учебную цель: она должна быть конкретной, реалистичной и ориентированной на обучение. Если цель некорректна, объясни это простыми словами, предложи нормализованный вариант и верни пустой массив questions. Если корректна, верни 3–5 коротких персональных вопросов. Типы вопросов: text, number, single_choice, multiple_choice, select. Для типов с выбором обязательно передай 2–8 options; для text и number options должен быть null. Не создавай roadmap, уроки или задания.",
+          "Ты AI-наставник Learn2Future. Верни только JSON на русском языке. Проверь учебную цель: она должна быть конкретной, реалистичной и ориентированной на обучение. Если цель некорректна, объясни это простыми словами, предложи нормализованный вариант и верни пустой массив questions. Если корректна, верни 3–5 коротких персональных вопросов. Типы вопросов: text, number, single_choice, multiple_choice, select. Для типов с выбором обязательно передай 2–8 options; для text и number options должен быть null. Не создавай учебный план, уроки или задания.",
       },
       {
         role: "user",
@@ -32,6 +38,13 @@ export function buildGoalValidationInput(project: LearningProject): AiTaskInput 
         }),
       },
     ],
+    structuredOutput: {
+      name: "goal_validation",
+      strict: true,
+      schema: createStrictJsonSchema(goalValidationOutputSchema),
+    },
+    requireParameters: true,
+    responseHealing: true,
   }
 }
 
@@ -46,7 +59,7 @@ export function buildInterviewSummaryInput(
       {
         role: "system",
         content:
-          "Ты AI-наставник Learn2Future. Верни только JSON. На основе проверенной цели и ответов сформируй структурированный learning profile для будущего roadmap. Не создавай roadmap, уроки, практику или дополнительные вопросы. Используй только допустимые direction: undecided, python, python_backend, web_development; currentLevel: beginner, foundations, small_projects; preferredFormat: text, video, interactive, mixed.",
+          "Ты AI-наставник Learn2Future. Верни только JSON на русском языке. На основе проверенной цели и ответов сформируй учебный профиль для будущего учебного плана. Не создавай учебный план, уроки, практику или дополнительные вопросы. Используй только допустимые direction: undecided, python, python_backend, web_development; currentLevel: beginner, foundations, small_projects; preferredFormat: text, video, interactive, mixed.",
       },
       {
         role: "user",
@@ -70,5 +83,12 @@ export function buildInterviewSummaryInput(
         }),
       },
     ],
+    structuredOutput: {
+      name: "learning_profile",
+      strict: true,
+      schema: createStrictJsonSchema(learningProfileOutputSchema),
+    },
+    requireParameters: true,
+    responseHealing: true,
   }
 }

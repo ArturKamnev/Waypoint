@@ -43,6 +43,7 @@ export { AiRouterError, type AiErrorCode } from "./errors/ai-error"
 export { OpenAiProvider } from "./providers/openai-provider"
 export { OpenRouterProvider } from "./providers/openrouter-provider"
 export { createConsoleAiOperationLogger, type AiOperationLogger } from "./logging/ai-operation-logger"
+export { createStrictJsonSchema } from "./structured-output"
 export { MockAiProvider, type MockAiProviderHandler } from "./providers/mock-provider"
 export {
   AI_TASK_TYPES,

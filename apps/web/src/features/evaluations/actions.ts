@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache"
 import { finalizeAssessment, normalizeAssessment, shouldRunSecondary } from "./evaluation.service"
 import { buildEvaluationInput } from "./evaluation.prompts"
+import { EVALUATION_PROMPT_VERSION } from "./evaluation.prompts"
 import { evaluatorAssessmentSchema, objectiveEvaluationConfigSchema } from "./evaluation.schemas"
 import { EvaluationToolRegistry, type EvaluationToolResult } from "./evaluation.tools"
 import {
@@ -25,13 +26,14 @@ import {
   createServerSupabaseClient,
   createServiceSupabaseClient,
 } from "@learn2future/database/server"
-import { createAiRouterFromEnvironment } from "@learn2future/ai/server"
+import { AiRouterError, createAiRouterFromEnvironment } from "@learn2future/ai/server"
 
 import { learningProfileOutputSchema } from "../interviews/interview.schemas"
 import { lessonOutputSchema } from "../lessons/lesson.schemas"
 import { projectIdSchema } from "../projects/project.schema"
 import { practiceNodeIdSchema, practiceTaskIdSchema } from "../practice/practice.schemas"
 import { toPracticeTaskView } from "../practice/practice.types"
+import { hasRussianLearnerContent } from "../ai/russian-content"
 
 export type EvaluationActionResult = {
   status: "evaluated" | "evaluating" | "evaluation_failed" | "error"
@@ -237,6 +239,8 @@ async function runEvaluator(
     taskType: secondary ? "evaluation_review" : "answer_evaluation",
     requestId,
     outputSchema: evaluatorAssessmentSchema,
+    promptVersion: EVALUATION_PROMPT_VERSION,
+    schemaVersion: "evaluation-v1",
     input: buildEvaluationInput(
       {
         projectGoal: context.project.raw_goal,
@@ -258,6 +262,7 @@ async function runEvaluator(
     ),
   })
   const normalized = normalizeAssessment(context.task, result.data)
+  if (!hasRussianLearnerContent(normalized)) throw new AiRouterError("AI_INVALID_OUTPUT")
   const assessment = tools.some((tool) => tool.status === "tool_unavailable")
     ? { ...normalized, confidence: Math.min(normalized.confidence, 0.6) }
     : normalized

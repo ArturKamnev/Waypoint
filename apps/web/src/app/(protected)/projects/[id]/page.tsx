@@ -93,7 +93,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         </CardContent>
       </Card>
       <Button asChild variant="outline">
-        <Link href={`/projects/${project.id}/roadmap`}>Открыть roadmap</Link>
+        <Link href={`/projects/${project.id}/roadmap`}>Открыть учебный план</Link>
       </Button>
     </div>
   )

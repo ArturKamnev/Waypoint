@@ -1,7 +1,7 @@
 import type { LearningProject, RoadmapNode } from "@learn2future/database"
-import type { AiTaskInput } from "@learn2future/ai/server"
+import { createStrictJsonSchema, type AiTaskInput } from "@learn2future/ai/server"
 import type { LearningProfileOutput } from "../interviews/interview.schemas"
-import type { LessonRegenerationReason } from "./lesson.schemas"
+import { lessonOutputSchema, type LessonRegenerationReason } from "./lesson.schemas"
 
 export const LESSON_PROMPT_VERSION = "lesson-v1"
 export function buildLessonGenerationInput(input: {
@@ -17,7 +17,7 @@ export function buildLessonGenerationInput(input: {
       {
         role: "system",
         content:
-          "You are Learn2Future's AI mentor. Return only JSON. Produce one focused, readable lesson for the current roadmap topic; do not create practice tasks, grading, a course, or future lessons. Keep the lesson concise and structured. Code examples are explanatory text only and never executable. Use Russian unless source terminology is clearer in English.",
+          "Ты AI-наставник Learn2Future. Верни только JSON. Язык ответа: русский. Подготовь один понятный и краткий урок по текущей теме учебного плана; не создавай задания, проверку, курс или будущие уроки. Английские названия технологий допустимы, но объясняй их простыми словами для новичка. Примеры кода служат только для объяснения.",
       },
       {
         role: "user",
@@ -74,5 +74,12 @@ export function buildLessonGenerationInput(input: {
         }),
       },
     ],
+    structuredOutput: {
+      name: "lesson",
+      strict: true,
+      schema: createStrictJsonSchema(lessonOutputSchema),
+    },
+    requireParameters: true,
+    responseHealing: true,
   }
 }

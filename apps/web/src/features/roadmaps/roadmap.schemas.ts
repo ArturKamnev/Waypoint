@@ -60,7 +60,7 @@ export const roadmapGenerationOutputSchema = z
     for (const issue of validation.issues) context.addIssue({ code: "custom", message: issue })
   })
 
-export const roadmapIdSchema = z.uuid("Некорректный идентификатор roadmap.")
+export const roadmapIdSchema = z.uuid("Некорректный идентификатор учебного плана.")
 
 export const roadmapDetailsSchema = z.object({
   title: z.string().trim().min(2).max(160),

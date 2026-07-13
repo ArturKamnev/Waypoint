@@ -19,6 +19,7 @@ import {
 import { AiRouterError, createAiRouterFromEnvironment } from "@learn2future/ai/server"
 
 import { projectIdSchema } from "../projects/project.schema"
+import { hasRussianLearnerContent } from "../ai/russian-content"
 import { buildGoalValidationInput, buildInterviewSummaryInput } from "./interview.prompts"
 import {
   goalValidationOutputSchema,
@@ -100,7 +101,10 @@ export async function startProjectInterviewAction(
       input: buildGoalValidationInput(project),
       outputSchema: goalValidationOutputSchema,
       requestId: crypto.randomUUID(),
+      promptVersion: INTERVIEW_PROMPT_VERSION,
+      schemaVersion: "goal-validation-v1",
     })
+    if (!hasRussianLearnerContent(result.data)) throw new AiRouterError("AI_INVALID_OUTPUT")
 
     const update = result.data.isValid
       ? {
@@ -209,7 +213,10 @@ export async function completeProjectInterviewAction(
       ),
       outputSchema: learningProfileOutputSchema,
       requestId: crypto.randomUUID(),
+      promptVersion: INTERVIEW_PROMPT_VERSION,
+      schemaVersion: "learning-profile-v1",
     })
+    if (!hasRussianLearnerContent(result.data)) throw new AiRouterError("AI_INVALID_OUTPUT")
     const { data, error } = await updateProjectInterviewFromServer(trustedClient, saved.id, {
       status: "completed",
       learningProfile: result.data,

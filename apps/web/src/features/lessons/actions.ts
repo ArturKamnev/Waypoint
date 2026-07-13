@@ -24,6 +24,7 @@ import {
 import { AiRouterError, createAiRouterFromEnvironment } from "@learn2future/ai/server"
 
 import { learningProfileOutputSchema } from "../interviews/interview.schemas"
+import { hasRussianLearnerContent } from "../ai/russian-content"
 import { projectIdSchema } from "../projects/project.schema"
 import { buildLessonGenerationInput, LESSON_PROMPT_VERSION } from "./lesson.prompts"
 import {
@@ -213,7 +214,10 @@ async function generateLesson(
       }),
       outputSchema: lessonOutputSchema,
       requestId,
+      promptVersion: LESSON_PROMPT_VERSION,
+      schemaVersion: "lesson-v1",
     })
+    if (!hasRussianLearnerContent(generated.data)) throw new AiRouterError("AI_INVALID_OUTPUT")
     const { data: saved, error: saveError } = await updateLessonFromServer(
       trusted,
       reservation.id,

@@ -83,6 +83,8 @@ export interface AiRouterExecuteInput<TSchema extends z.ZodType> {
   input: AiTaskInput
   outputSchema: TSchema
   requestId: string
+  promptVersion?: string
+  schemaVersion?: string
   /** One bounded retry for a truncated initial structured-output response. */
   compactRetryInput?: AiTaskInput
   /** One bounded repair for JSON that parses but fails the output contract. */
@@ -116,6 +118,9 @@ export interface AiRequestLog {
   requestedModel: string
   actualModel?: string
   finishReason?: string | null
+  httpStatus?: number | null
+  schemaVersion?: string
+  promptVersion?: string
   repairAttempted: boolean
   status: "success" | "error"
   inputTokens: number
@@ -125,6 +130,7 @@ export interface AiRequestLog {
   errorCode?: string
   pricingVersion: string
   createdAt: Date
+  completedAt: Date
 }
 
 export interface AiUsageStore {
