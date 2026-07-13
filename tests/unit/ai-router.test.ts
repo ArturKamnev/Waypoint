@@ -141,6 +141,19 @@ describe("AI Router", () => {
     })
   })
 
+  it("never promotes the free router to a critical structured-task primary", () => {
+    const environment = parseAiEnvironment({
+      AI_PROVIDER_MODE: "openrouter_free",
+      OPENROUTER_ROADMAP_PRIMARY_MODEL: "openrouter/free",
+      OPENROUTER_FREE_ROUTER_MODEL: "openrouter/free",
+    })
+    const config = createAiRouterConfig(environment)
+    expect(config.routingRules.roadmap_generation.primary.model).toBe("tencent/hy3:free")
+    expect(config.routingRules.lesson_generation.primary.model).toBe("tencent/hy3:free")
+    expect(config.routingRules.practice_generation.primary.model).toBe("tencent/hy3:free")
+    expect(config.routingRules.answer_evaluation.primary.model).toBe("tencent/hy3:free")
+  })
+
   it("returns a validated structured response", async () => {
     const router = new AiRouter(createConfig(), {
       providers: [successProvider("openrouter")],

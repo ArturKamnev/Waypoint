@@ -32,12 +32,16 @@ function createOpenRouterFreeRoutingRules(roadmapPrimaryModel: string, freeRoute
     "practice_generation",
     "answer_evaluation",
   ])
+  const structuredPrimaryModel =
+    roadmapPrimaryModel === OPENROUTER_FREE_MODEL || roadmapPrimaryModel === freeRouterModel
+      ? DEFAULT_OPENROUTER_ROADMAP_PRIMARY_MODEL
+      : roadmapPrimaryModel
   return Object.fromEntries(
     AI_TASK_TYPES.map((taskType) => [
       taskType,
       structuredTaskTypes.has(taskType)
         ? {
-            primary: { provider: "openrouter", model: roadmapPrimaryModel },
+            primary: { provider: "openrouter", model: structuredPrimaryModel },
             fallback: { provider: "openrouter", model: freeRouterModel },
           }
         : {
