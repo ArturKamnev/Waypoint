@@ -75,6 +75,7 @@ export {
 } from "./practice"
 export {
   applyEvaluationUnlockFromServer,
+  claimSubmissionEvaluationFromServer,
   createEvaluationFromServer,
   createEvaluationRunFromServer,
   getEvaluationForSubmission,

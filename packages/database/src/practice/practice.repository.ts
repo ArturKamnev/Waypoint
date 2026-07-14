@@ -3,9 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import type { Database, Json, PracticeSubmission, PracticeTask } from "../types"
 
 const taskColumns =
-  "id, project_id, roadmap_id, node_id, lesson_id, user_id, status, task_type, submission_types, evaluation_strategy, title, instructions, content, rubric, tool_requirements, passing_score, prompt_version, ai_request_id, generation_version, generation_started_at, generation_completed_at, failure_code, attempt_count, created_at, updated_at, archived_at" as const
+  "id, project_id, roadmap_id, node_id, lesson_id, user_id, status, task_type, submission_types, evaluation_strategy, title, instructions, content, rubric, tool_requirements, passing_score, prompt_version, ai_request_id, generation_version, generation_started_at, generation_completed_at, failure_code, attempt_count, generation_metadata, created_at, updated_at, archived_at" as const
 const submissionColumns =
-  "id, practice_task_id, project_id, node_id, user_id, attempt_number, submission_type, text_content, code_content, structured_answers, attachments, external_link, self_explanation, status, created_at, updated_at" as const
+  "id, practice_task_id, project_id, node_id, user_id, attempt_number, idempotency_key, submission_type, text_content, code_content, structured_answers, attachments, external_link, self_explanation, status, created_at, updated_at" as const
 
 export async function getLatestPracticeTaskForLesson(
   client: SupabaseClient<Database>,
@@ -95,6 +95,7 @@ export async function updatePracticeTaskFromServer(
       | "generation_completed_at"
       | "failure_code"
       | "attempt_count"
+      | "generation_metadata"
     >
   >,
 ) {
@@ -136,6 +137,7 @@ export async function savePracticeSubmissionFromServer(
     submissionId?: string
     task: PracticeTask
     attemptNumber: number
+    idempotencyKey: string
     status: "draft" | "submitted"
     submissionType: string
     textContent: string | null
@@ -171,6 +173,7 @@ export async function savePracticeSubmissionFromServer(
       node_id: input.task.node_id,
       user_id: input.task.user_id,
       attempt_number: input.attemptNumber,
+      idempotency_key: input.idempotencyKey,
       ...values,
     })
     .select(submissionColumns)

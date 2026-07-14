@@ -175,7 +175,16 @@ export class AiRouter {
               Object.assign(attempt, repair)
             }
             let validated = input.outputSchema.safeParse(parsedJson)
-            this.log("info", { event: "validation", requestId: input.requestId, taskType: input.taskType, provider: attempt.provider, model: attempt.candidate.model, jsonParseSucceeded: true, zodValidationSucceeded: validated.success, ...(validated.success ? {} : { zodIssuePaths: validated.error.issues.map((issue) => issue.path.join(".")).slice(0, 20) }) })
+            this.log("info", {
+              event: "validation", requestId: input.requestId, taskType: input.taskType,
+              provider: attempt.provider, model: attempt.candidate.model,
+              jsonParseSucceeded: true, zodValidationSucceeded: validated.success,
+              ...(validated.success ? {} : {
+                zodIssuePaths: validated.error.issues.map((issue) => issue.path.join(".")).slice(0, 20),
+                zodIssueCodes: validated.error.issues.map((issue) => issue.code).slice(0, 20),
+                ...(input.validationDiagnostics ? input.validationDiagnostics(parsedJson) : {}),
+              }),
+            })
             if (!validated.success && input.repair && !repairAttempted) {
               repairAttempted = true
               const issuePaths = validated.error.issues.map((issue) => issue.path.join(".")).slice(0, 20)
@@ -203,7 +212,11 @@ export class AiRouter {
                   event: "validation", requestId: input.requestId, taskType: input.taskType,
                   provider: repair.provider, model: repair.candidate.model, jsonParseSucceeded: true,
                   zodValidationSucceeded: validated.success, repairAttempted: true,
-                  ...(validated.success ? {} : { zodIssuePaths: validated.error.issues.map((issue) => issue.path.join(".")).slice(0, 20) }),
+                  ...(validated.success ? {} : {
+                    zodIssuePaths: validated.error.issues.map((issue) => issue.path.join(".")).slice(0, 20),
+                    zodIssueCodes: validated.error.issues.map((issue) => issue.code).slice(0, 20),
+                    ...(input.validationDiagnostics ? input.validationDiagnostics(repairedJson) : {}),
+                  }),
                 })
                 if (validated.success) Object.assign(attempt, repair)
               } catch (error) {
@@ -346,7 +359,16 @@ export class AiRouter {
             ) {
               throw normalized
             }
-            if (!normalized.retryable) break
+            if (
+              !normalized.retryable &&
+              ![
+                "AI_SCHEMA_VALIDATION_FAILED",
+                "AI_DOMAIN_VALIDATION_FAILED",
+                "AI_INVALID_JSON",
+                "AI_INVALID_OUTPUT",
+              ].includes(normalized.code)
+            )
+              break
             if (retry === 0) await shortBackoff()
           }
         }

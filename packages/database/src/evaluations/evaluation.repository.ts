@@ -116,6 +116,14 @@ export async function markSubmissionEvaluationStateFromServer(
   return client.from("practice_submissions").update({ status }).eq("id", submissionId)
 }
 
+/** Atomically claims a submitted answer so a double click cannot start two evaluators. */
+export async function claimSubmissionEvaluationFromServer(
+  client: SupabaseClient<Database>,
+  submissionId: string,
+) {
+  return client.rpc("claim_practice_submission_evaluation", { target_submission_id: submissionId })
+}
+
 export async function applyEvaluationUnlockFromServer(
   client: SupabaseClient<Database>,
   evaluationId: string,

@@ -2,12 +2,13 @@
 
 import { revalidatePath } from "next/cache"
 import { finalizeAssessment, normalizeAssessment, shouldRunSecondary } from "./evaluation.service"
-import { buildEvaluationInput } from "./evaluation.prompts"
+import { buildEvaluationInput, buildEvaluationRepairInput } from "./evaluation.prompts"
 import { EVALUATION_PROMPT_VERSION } from "./evaluation.prompts"
 import { evaluatorAssessmentSchema, objectiveEvaluationConfigSchema } from "./evaluation.schemas"
 import { EvaluationToolRegistry, type EvaluationToolResult } from "./evaluation.tools"
 import {
   applyEvaluationUnlockFromServer,
+  claimSubmissionEvaluationFromServer,
   createEvaluationFromServer,
   createEvaluationRunFromServer,
   getAcceptedRoadmapForProject,
@@ -53,11 +54,12 @@ export async function evaluatePracticeSubmissionAction(
     context.submission.id,
   )
   if (existing) return { status: "evaluated", message: "Результат проверки уже готов." }
-  await markSubmissionEvaluationStateFromServer(
+  const { data: claimed, error: claimError } = await claimSubmissionEvaluationFromServer(
     context.trusted,
     context.submission.id,
-    "evaluating",
   )
+  if (claimError) return { status: "error", message: "Не удалось начать проверку ответа." }
+  if (!claimed) return { status: "evaluating", message: "Ответ уже проверяется или проверен." }
   try {
     const toolResults = await runTools(context)
     const objectiveRun = toolResults.find((result) => result.tool === "objective_answer")
@@ -94,11 +96,7 @@ export async function evaluatePracticeSubmissionAction(
       )
       if (unlockError) throw unlockError
     }
-    await markSubmissionEvaluationStateFromServer(
-      context.trusted,
-      context.submission.id,
-      "evaluated",
-    )
+    await markSubmissionEvaluationStateFromServer(context.trusted, context.submission.id, "evaluated")
     revalidate(projectId, nodeId)
     return {
       status: "evaluated",
@@ -116,6 +114,16 @@ export async function evaluatePracticeSubmissionAction(
       message: "Проверка временно недоступна. Ответ сохранён — повторите позже.",
     }
   }
+}
+
+/** Reuses the saved answer after an infrastructure failure; it never creates another submission. */
+export async function retryPracticeEvaluationAction(
+  projectId: string,
+  nodeId: string,
+  taskId: string,
+  submissionId: string,
+): Promise<EvaluationActionResult> {
+  return evaluatePracticeSubmissionAction(projectId, nodeId, taskId, submissionId)
 }
 
 async function evaluationContext(
@@ -149,7 +157,7 @@ async function evaluationContext(
     nodeId,
   })
   const task = taskRow ? toPracticeTaskView(taskRow) : null
-  if (!task || taskRow?.status !== "ready") return null
+  if (!task || !taskRow || !["ready", "fallback_ready"].includes(taskRow.status)) return null
   const { data: submission } = await supabase
     .from("practice_submissions")
     .select(
@@ -239,6 +247,7 @@ async function runEvaluator(
     outputSchema: evaluatorAssessmentSchema,
     promptVersion: EVALUATION_PROMPT_VERSION,
     schemaVersion: "evaluation-v1",
+    repair: { buildInput: buildEvaluationRepairInput },
     input: buildEvaluationInput(
       {
         projectGoal: context.project.raw_goal,

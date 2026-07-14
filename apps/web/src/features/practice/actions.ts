@@ -33,11 +33,12 @@ import { lessonOutputSchema } from "../lessons/lesson.schemas"
 import { projectIdSchema } from "../projects/project.schema"
 import { evaluatePracticeSubmissionAction } from "../evaluations/actions"
 import { PracticeFallbackFactory } from "./practice-fallback.factory"
-import { buildPracticeGenerationInput, PRACTICE_PROMPT_VERSION } from "./practice.prompts"
+import { buildPracticeGenerationInput, buildPracticeRepairInput, PRACTICE_PROMPT_VERSION } from "./practice.prompts"
 import {
   practiceNodeIdSchema,
   practiceSubmissionInputSchema,
   practiceTaskIdSchema,
+  practiceRubricDiagnostics,
   practiceTaskOutputSchema,
   type PracticeSubmissionInput,
 } from "./practice.schemas"
@@ -219,6 +220,8 @@ async function generatePracticeTask(
       requestId,
       promptVersion: PRACTICE_PROMPT_VERSION,
       schemaVersion: "practice-task-v1",
+      repair: { buildInput: buildPracticeRepairInput },
+      validationDiagnostics: practiceRubricDiagnostics,
     })
     const { data: saved, error: saveError } = await updatePracticeTaskFromServer(
       trusted,
@@ -239,8 +242,9 @@ async function generatePracticeTask(
         }),
         rubric: practiceJson(generated.data.rubric),
         tool_requirements: practiceJson(generated.data.toolRequirements),
-        passing_score: generated.data.passingScore,
+        passing_score: generated.data.rubric.passingScore,
         ai_request_id: generated.requestId,
+        generation_metadata: practiceJson({ fallbackUsed: false }),
         generation_completed_at: new Date().toISOString(),
         failure_code: null,
       },
@@ -275,8 +279,9 @@ async function generatePracticeTask(
           }),
           rubric: practiceJson(fallback.rubric),
           tool_requirements: practiceJson(fallback.toolRequirements),
-          passing_score: fallback.passingScore,
+          passing_score: fallback.rubric.passingScore,
           ai_request_id: requestId,
+          generation_metadata: practiceJson({ fallbackUsed: true }),
           generation_completed_at: new Date().toISOString(),
           failure_code: fallbackFailureCode(cause),
         },
@@ -366,17 +371,24 @@ async function saveSubmission(
     practiceTaskId: task.id,
     userId: context.user.id,
   })
+  if (existing && ["submitted", "evaluating"].includes(existing.status) && status === "submitted")
+    return {
+      status: "submitted",
+      submission: toPracticeSubmissionView(existing),
+      message: "Ответ уже отправлен на проверку.",
+    }
   if (existing && ["submitted", "evaluating"].includes(existing.status))
     return { status: "error", message: "Ответ уже отправлен и ожидает следующего этапа проверки." }
+  const attemptNumber =
+    existing?.status === "draft" ? existing.attempt_number : (existing?.attempt_number ?? 0) + 1
+  const idempotencyKey = `${context.user.id}:${task.id}:${attemptNumber}`
   const { data: saved, error } = await savePracticeSubmissionFromServer(
     createServiceSupabaseClient(),
     {
       ...(existing?.status === "draft" ? { submissionId: existing.id } : {}),
       task,
-      attemptNumber:
-        existing?.status === "draft"
-          ? existing.attempt_number
-          : (existing?.attempt_number ?? 0) + 1,
+      attemptNumber,
+      idempotencyKey,
       status,
       submissionType: parsedInput.data.submissionType,
       textContent: parsedInput.data.textContent ?? null,
@@ -389,7 +401,19 @@ async function saveSubmission(
       selfExplanation: parsedInput.data.selfExplanation ?? null,
     },
   )
-  if (error || !saved) return { status: "error", message: "Не удалось сохранить ответ." }
+  if (error || !saved) {
+    const { data: concurrent } = await getLatestPracticeSubmission(context.supabase, {
+      practiceTaskId: task.id,
+      userId: context.user.id,
+    })
+    if (
+      concurrent &&
+      concurrent.attempt_number === attemptNumber &&
+      ["submitted", "evaluating", "evaluated"].includes(concurrent.status)
+    )
+      return finishReadyPractice(context, task)
+    return { status: "error", message: "Не удалось сохранить ответ." }
+  }
   revalidatePracticePaths(context.project.id, context.node.id)
   const submission = toPracticeSubmissionView(saved)
   if (status === "submitted") {
@@ -401,7 +425,7 @@ async function saveSubmission(
     : {
         status: "submitted",
         submission,
-        message: "Ответ отправлен. Проверка появится на следующем этапе.",
+        message: "Ответ сохранён и отправлен на проверку.",
       }
 }
 

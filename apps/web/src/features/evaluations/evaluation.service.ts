@@ -1,10 +1,10 @@
 import { reconcileEvaluations, type EvaluatorAssessment } from "@learn2future/core"
 
-import type { PracticeTaskOutput } from "../practice/practice.schemas"
+import type { PracticeTaskView } from "../practice/practice.types"
 import type { EvaluationToolResult } from "./evaluation.tools"
 
 export function normalizeAssessment(
-  task: Pick<PracticeTaskOutput, "rubric" | "passingScore">,
+  task: Pick<PracticeTaskView, "rubric" | "passingScore">,
   assessment: EvaluatorAssessment,
 ): EvaluatorAssessment {
   const byId = new Map(assessment.criteriaResults.map((result) => [result.criterionId, result]))
@@ -16,8 +16,8 @@ export function normalizeAssessment(
       score,
       maxScore: criterion.weight,
       passed: Boolean(result?.passed) && score > 0,
-      evidence: result?.evidence ?? "No concrete evidence was provided.",
-      feedback: result?.feedback ?? "Address this criterion in the next attempt.",
+      evidence: result?.evidence ?? "В ответе нет достаточного подтверждения по этому критерию.",
+      feedback: result?.feedback ?? "Доработайте этот критерий в следующей попытке.",
     }
   })
   const score = Math.min(
@@ -40,7 +40,7 @@ export function normalizeAssessment(
 }
 
 export function shouldRunSecondary(input: {
-  task: Pick<PracticeTaskOutput, "evaluationStrategy" | "passingScore" | "rubric">
+  task: Pick<PracticeTaskView, "evaluationStrategy" | "passingScore" | "rubric">
   primary: EvaluatorAssessment
   tools: EvaluationToolResult[]
   userRequested: boolean

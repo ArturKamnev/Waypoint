@@ -37,6 +37,7 @@ import {
   savePracticeDraftAction,
   submitPracticeSubmissionAction,
 } from "../actions"
+import { retryPracticeEvaluationAction } from "../../evaluations/actions"
 import { EvaluationResult } from "./evaluation-result"
 import type {
   EvaluationView,
@@ -116,7 +117,7 @@ function PracticeContent({
   const [pending, startTransition] = useTransition()
   const form = useForm()
   const isFinal =
-    ["submitted", "evaluating"].includes(submission?.status ?? "") ||
+    ["submitted", "evaluating", "evaluation_failed"].includes(submission?.status ?? "") ||
     evaluation?.status === "passed"
   const input = useMemo(
     () => ({
@@ -162,6 +163,14 @@ function PracticeContent({
       else onResult(next)
     })
   }
+  function retryEvaluation() {
+    if (!submission) return
+    startTransition(async () => {
+      const result = await retryPracticeEvaluationAction(projectId, nodeId, task.id, submission.id)
+      if (result.status === "error") toast.error(result.message)
+      else onResult(await ensurePracticeTaskAction(projectId, nodeId))
+    })
+  }
   return (
     <section className="space-y-4" aria-labelledby="practice-title">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -175,12 +184,25 @@ function PracticeContent({
           Попытка {submission?.attemptNumber ?? 1}
         </Badge>
       </div>
-      {isFinal && (
-        <Alert>
+      {isFinal && !evaluation && (
+        <Alert aria-live="polite">
           <CheckCircle2 className="size-4" />
-          <AlertTitle>Ответ отправлен</AlertTitle>
+          <AlertTitle>{submission?.status === "evaluating" ? "Проверяем ответ" : "Ответ отправлен"}</AlertTitle>
           <AlertDescription>
-            Проверка и следующий шаг появятся в Evaluation Engine.
+            {submission?.status === "evaluating"
+              ? "Результат появится на этой странице после завершения проверки."
+              : "Ответ сохранён и ожидает проверки."}
+          </AlertDescription>
+        </Alert>
+      )}
+      {submission?.status === "evaluation_failed" && (
+        <Alert variant="destructive">
+          <AlertTitle>Проверку пока не удалось завершить</AlertTitle>
+          <AlertDescription className="mt-2 space-y-3">
+            <p>Ответ сохранён. Это не считается неверной попыткой.</p>
+            <Button variant="outline" disabled={pending} onClick={retryEvaluation}>
+              Повторить проверку
+            </Button>
           </AlertDescription>
         </Alert>
       )}
@@ -312,6 +334,7 @@ function PracticeContent({
                     <div className="flex flex-wrap gap-3">
                       <Button
                         type="button"
+                        aria-label="Отправить на проверку"
                         variant="outline"
                         disabled={pending}
                         onClick={() => save("draft")}
@@ -324,7 +347,7 @@ function PracticeContent({
                         onClick={() => save("submitted")}
                       >
                         <Send className="mr-2 size-4" />
-                        Отправить ответ
+                        Отправить на проверку
                       </Button>
                     </div>
                   </CardContent>

@@ -61,19 +61,21 @@ const objectiveEvaluationConfigSchema = z
 
 export const practiceRubricSchema = z
   .object({
-    criteria: z.array(rubricCriterionSchema).min(2).max(8),
-    passingScore: z.number().int().min(40).max(100),
+    criteria: z.array(rubricCriterionSchema).min(2).max(6),
+    passingScore: z.number().int().min(50).max(100),
   })
   .strict()
   .superRefine((rubric, context) => {
     if (rubric.criteria.reduce((sum, criterion) => sum + criterion.weight, 0) !== 100)
-      context.addIssue({ code: "custom", message: "Rubric weights must total 100." })
+      context.addIssue({ code: "custom", path: ["criteria"], message: "Rubric weights must total 100." })
     const ids = new Set<string>()
     for (const criterion of rubric.criteria) {
       if (ids.has(criterion.id))
-        context.addIssue({ code: "custom", message: "Rubric criterion IDs must be unique." })
+        context.addIssue({ code: "custom", path: ["criteria", "id"], message: "Rubric criterion IDs must be unique." })
       ids.add(criterion.id)
     }
+    if (!rubric.criteria.some((criterion) => criterion.required))
+      context.addIssue({ code: "custom", path: ["criteria"], message: "At least one rubric criterion must be required." })
   })
 
 export const practiceTaskOutputSchema = z
@@ -89,7 +91,6 @@ export const practiceTaskOutputSchema = z
     starterContent: z.string().trim().max(6000).nullable(),
     examples: z.array(text(5, 800)).max(4),
     rubric: practiceRubricSchema,
-    passingScore: z.number().int().min(40).max(100),
     toolRequirements: z.array(text(2, 180)).max(6),
     objectiveConfig: objectiveEvaluationConfigSchema.nullable().optional().default(null),
   })
@@ -97,8 +98,6 @@ export const practiceTaskOutputSchema = z
   .superRefine((task, context) => {
     if (new Set(task.submissionTypes).size !== task.submissionTypes.length)
       context.addIssue({ code: "custom", message: "Submission types must be unique." })
-    if (task.passingScore !== task.rubric.passingScore)
-      context.addIssue({ code: "custom", message: "Task and rubric passing scores must match." })
     if (task.taskType.startsWith("code_") || task.taskType === "debugging") {
       if (!task.submissionTypes.some((type) => type === "code" || type === "text_with_code"))
         context.addIssue({ code: "custom", message: "Code tasks need a code submission type." })
@@ -120,3 +119,29 @@ export const practiceSubmissionInputSchema = z
 
 export type PracticeTaskOutput = z.output<typeof practiceTaskOutputSchema>
 export type PracticeSubmissionInput = z.output<typeof practiceSubmissionInputSchema>
+
+/** Safe structural diagnostics for malformed AI rubrics; never includes learner content. */
+export function practiceRubricDiagnostics(value: unknown) {
+  const task = isRecord(value) ? value : null
+  const rubric = task?.rubric
+  const criteria = isRecord(rubric) && Array.isArray(rubric.criteria) ? rubric.criteria : null
+  const weights = criteria
+    ? criteria.map((criterion) => (isRecord(criterion) && typeof criterion.weight === "number" ? criterion.weight : null))
+    : []
+  return {
+    rubricType: Array.isArray(rubric) ? "array" : rubric === null ? "null" : typeof rubric,
+    criteriaCount: criteria?.length ?? null,
+    criterionKeys: criteria
+      ? criteria.map((criterion) => (isRecord(criterion) ? Object.keys(criterion).sort() : [])).slice(0, 6)
+      : [],
+    weights,
+    weightSum: weights.every((weight) => typeof weight === "number")
+      ? weights.reduce((sum, weight) => sum + (weight ?? 0), 0)
+      : null,
+    passingScore: isRecord(rubric) ? rubric.passingScore ?? null : null,
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}

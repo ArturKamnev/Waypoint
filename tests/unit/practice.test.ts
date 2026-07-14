@@ -11,6 +11,8 @@ import {
   practiceSubmissionInputSchema,
   practiceTaskOutputSchema,
 } from "../../apps/web/src/features/practice/practice.schemas"
+import { PracticeFallbackFactory } from "../../apps/web/src/features/practice/practice-fallback.factory"
+import { buildPracticeRepairInput } from "../../apps/web/src/features/practice/practice.prompts"
 
 const task = {
   title: "Переменные: мини-практика",
@@ -45,7 +47,6 @@ const task = {
     ],
     passingScore: 70,
   },
-  passingScore: 70,
   toolRequirements: [],
 }
 const usage: AiUsageStore = {
@@ -115,6 +116,60 @@ describe("Universal Practice Engine contracts", () => {
         requestId: "practice-invalid",
       }),
     ).rejects.toMatchObject({ code: "AI_SCHEMA_VALIDATION_FAILED" })
+  })
+  it("enforces the one rubric contract for malformed shapes and domain rules", () => {
+    expect(practiceTaskOutputSchema.safeParse({ ...task, rubric: [] }).success).toBe(false)
+    expect(practiceTaskOutputSchema.safeParse({ ...task, rubric: { passingScore: 70 } }).success).toBe(false)
+    expect(
+      practiceTaskOutputSchema.safeParse({
+        ...task,
+        rubric: { criteria: task.rubric.criteria },
+      }).success,
+    ).toBe(false)
+    expect(
+      practiceTaskOutputSchema.safeParse({
+        ...task,
+        rubric: { ...task.rubric, criteria: task.rubric.criteria.map((item) => ({ ...item, weight: 20 })) },
+      }).success,
+    ).toBe(false)
+    expect(
+      practiceTaskOutputSchema.safeParse({
+        ...task,
+        rubric: { ...task.rubric, criteria: [{ ...task.rubric.criteria[0]!, id: "same" }, { ...task.rubric.criteria[1]!, id: "same" }] },
+      }).success,
+    ).toBe(false)
+    expect(
+      practiceTaskOutputSchema.safeParse({
+        ...task,
+        rubric: { ...task.rubric, criteria: task.rubric.criteria.map((item) => ({ ...item, required: false })) },
+      }).success,
+    ).toBe(false)
+  })
+  it("repairs one malformed rubric with strict structured output", async () => {
+    let call = 0
+    const provider = new MockAiProvider("mock", async () => ({
+      content: JSON.stringify(call++ === 0 ? { ...task, rubric: [] } : task),
+    }))
+    const router = new AiRouter(config(), { providers: [provider], usageStore: usage })
+    await expect(
+      router.execute({
+        userId: "user",
+        taskType: "practice_generation",
+        input: { messages: [{ role: "user", content: "lesson" }] },
+        outputSchema: practiceTaskOutputSchema,
+        repair: { buildInput: buildPracticeRepairInput },
+        requestId: "practice-repair",
+      }),
+    ).resolves.toMatchObject({ repairAttempted: true, data: { rubric: task.rubric } })
+    expect(provider.calls).toHaveLength(2)
+  })
+  it("keeps a Zod-valid fallback task when AI repair cannot recover", () => {
+    const fallback = PracticeFallbackFactory.create({
+      title: "Переменные",
+      learning_outcome: "Объяснять назначение переменных.",
+    })
+    expect(practiceTaskOutputSchema.safeParse(fallback).success).toBe(true)
+    expect(fallback.rubric.criteria.reduce((sum, item) => sum + item.weight, 0)).toBe(100)
   })
   it("does not need an AI call when an existing task is reused", () => {
     const provider = new MockAiProvider("mock", async () => ({ content: JSON.stringify(task) }))

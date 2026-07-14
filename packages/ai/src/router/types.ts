@@ -101,6 +101,8 @@ export interface AiRouterExecuteInput<TSchema extends z.ZodType> {
   compactRetryInput?: AiTaskInput
   /** One bounded repair for JSON that parses but fails the output contract. */
   repair?: AiStructuredOutputRepair
+  /** Non-sensitive structural fields for production validation diagnostics. */
+  validationDiagnostics?: (output: unknown) => Record<string, unknown>
   domainValidator?: AiDomainValidator<TSchema>
   /** Learner-facing structured output must pass this check before persistence. */
   languageValidator?: (data: z.output<TSchema>) => boolean

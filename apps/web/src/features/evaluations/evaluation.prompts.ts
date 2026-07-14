@@ -52,3 +52,23 @@ export function buildEvaluationInput(input: PromptInput, review = false): AiTask
     responseHealing: true,
   }
 }
+
+export function buildEvaluationRepairInput(
+  invalidOutput: unknown,
+  issuePaths: readonly string[],
+): AiTaskInput {
+  const schema = createStrictJsonSchema(evaluatorAssessmentSchema)
+  return {
+    messages: [
+      {
+        role: "system",
+        content:
+          "Исправьте только JSON результата проверки по переданной схеме. Не меняйте оценочный смысл, весь feedback должен быть на русском языке. Верните только исправленный JSON.",
+      },
+      { role: "user", content: JSON.stringify({ invalidOutput, issuePaths, schema }) },
+    ],
+    structuredOutput: { name: "answer_evaluation_repair", strict: true, schema },
+    requireParameters: true,
+    responseHealing: true,
+  }
+}

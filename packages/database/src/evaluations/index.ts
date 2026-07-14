@@ -1,5 +1,6 @@
 export {
   applyEvaluationUnlockFromServer,
+  claimSubmissionEvaluationFromServer,
   createEvaluationFromServer,
   createEvaluationRunFromServer,
   getEvaluationForSubmission,

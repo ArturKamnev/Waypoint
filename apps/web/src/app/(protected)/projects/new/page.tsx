@@ -24,7 +24,7 @@ export default async function NewProjectPage() {
         </CardTitle>
         <CardDescription>
           Сохраните цель и исходные параметры. Настройка с AI-наставником будет доступна на
-          следующем этапе.
+          сразу после создания.
         </CardDescription>
       </CardHeader>
       <CardContent>

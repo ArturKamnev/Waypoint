@@ -58,7 +58,6 @@ export class PracticeFallbackFactory {
         ],
         passingScore: 60,
       },
-      passingScore: 60,
       toolRequirements: [],
       objectiveConfig: null,
     })

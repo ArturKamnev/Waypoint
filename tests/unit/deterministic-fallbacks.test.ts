@@ -70,7 +70,7 @@ describe("Deterministic fallback factories", () => {
       { id: "example", weight: 20 },
       { id: "clarity", weight: 10 },
     ])
-    expect(task.passingScore).toBe(60)
+    expect(task.rubric.passingScore).toBe(60)
   })
 
   it("integration: persisted fallback profile is read as an existing completed interview", () => {
@@ -144,7 +144,7 @@ describe("Deterministic fallback factories", () => {
       },
       rubric: fallback.rubric,
       tool_requirements: fallback.toolRequirements,
-      passing_score: fallback.passingScore,
+      passing_score: fallback.rubric.passingScore,
       generation_version: 1,
     } as unknown as PracticeTask
     expect(toPracticeTaskView(stored)).toMatchObject({

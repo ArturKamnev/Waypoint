@@ -74,7 +74,6 @@ export function buildPracticeGenerationInput(input: {
               ],
               passingScore: "number",
             },
-            passingScore: "number",
             toolRequirements: ["string"],
             objectiveConfig:
               "objective config or null; expectedAnswers are stored server-side and never shown to learner",
@@ -87,6 +86,24 @@ export function buildPracticeGenerationInput(input: {
       strict: true,
       schema: createStrictJsonSchema(practiceTaskOutputSchema),
     },
+    requireParameters: true,
+    responseHealing: true,
+  }
+}
+
+/** One bounded repair retains task intent and corrects only its transport contract. */
+export function buildPracticeRepairInput(invalidOutput: unknown, issuePaths: readonly string[]): AiTaskInput {
+  const schema = createStrictJsonSchema(practiceTaskOutputSchema)
+  return {
+    messages: [
+      {
+        role: "system",
+        content:
+          "Исправьте только структуру JSON практического задания по схеме. Не меняйте смысл задания, язык — русский. Верните только исправленный JSON без пояснений.",
+      },
+      { role: "user", content: JSON.stringify({ invalidOutput, issuePaths, schema }) },
+    ],
+    structuredOutput: { name: "practice_task_repair", strict: true, schema },
     requireParameters: true,
     responseHealing: true,
   }

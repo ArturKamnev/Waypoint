@@ -3,6 +3,8 @@ import type { Evaluation, PracticeSubmission, PracticeTask } from "@learn2future
 import { practiceTaskOutputSchema, type PracticeTaskOutput } from "./practice.schemas"
 
 export type PracticeTaskView = PracticeTaskOutput & {
+  /** Derived from rubric; it is not an independent task-level source of truth. */
+  passingScore: number
   id: string
   status: "generating" | "ready" | "fallback_ready" | "failed" | "archived"
   generationVersion: number
@@ -54,6 +56,7 @@ export type PracticeActionResult =
   | { status: "error"; message: string }
 
 export function toPracticeTaskView(task: PracticeTask): PracticeTaskView | null {
+  const rubric = isObject(task.rubric) ? task.rubric : null
   const parsed = practiceTaskOutputSchema.safeParse({
     ...(isObject(task.content) ? task.content : {}),
     taskType: task.task_type,
@@ -61,13 +64,13 @@ export function toPracticeTaskView(task: PracticeTask): PracticeTaskView | null 
     evaluationStrategy: task.evaluation_strategy,
     title: task.title,
     instructions: task.instructions,
-    rubric: task.rubric,
+    rubric,
     toolRequirements: task.tool_requirements,
-    passingScore: task.passing_score,
   })
   return parsed.success
     ? {
         ...parsed.data,
+        passingScore: parsed.data.rubric.passingScore,
         id: task.id,
         status: task.status as PracticeTaskView["status"],
         generationVersion: task.generation_version,

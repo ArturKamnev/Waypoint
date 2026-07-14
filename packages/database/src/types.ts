@@ -364,6 +364,7 @@ export type Database = {
           created_at: string
           external_link: string | null
           id: string
+          idempotency_key: string
           node_id: string
           practice_task_id: string
           project_id: string
@@ -382,6 +383,7 @@ export type Database = {
           created_at?: string
           external_link?: string | null
           id?: string
+          idempotency_key: string
           node_id: string
           practice_task_id: string
           project_id: string
@@ -400,6 +402,7 @@ export type Database = {
           created_at?: string
           external_link?: string | null
           id?: string
+          idempotency_key?: string
           node_id?: string
           practice_task_id?: string
           project_id?: string
@@ -470,6 +473,7 @@ export type Database = {
           failure_code: string | null
           generation_completed_at: string | null
           generation_started_at: string | null
+          generation_metadata: Json
           attempt_count: number
           evaluation_strategy: string
           generation_version: number
@@ -498,6 +502,7 @@ export type Database = {
           failure_code?: string | null
           generation_completed_at?: string | null
           generation_started_at?: string | null
+          generation_metadata?: Json
           attempt_count?: number
           evaluation_strategy?: string
           generation_version?: number
@@ -526,6 +531,7 @@ export type Database = {
           failure_code?: string | null
           generation_completed_at?: string | null
           generation_started_at?: string | null
+          generation_metadata?: Json
           attempt_count?: number
           evaluation_strategy?: string
           generation_version?: number
@@ -868,6 +874,10 @@ export type Database = {
       }
       apply_evaluation_unlock: {
         Args: { target_evaluation_id: string }
+        Returns: boolean
+      }
+      claim_practice_submission_evaluation: {
+        Args: { target_submission_id: string }
         Returns: boolean
       }
       replace_roadmap_graph: {
