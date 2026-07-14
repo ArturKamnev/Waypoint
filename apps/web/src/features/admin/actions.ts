@@ -2,6 +2,7 @@
 
 import { createServiceSupabaseClient } from "@learn2future/database/server"
 import type { Json } from "@learn2future/database"
+import { createAiRouterConfig, parseAiEnvironment } from "@learn2future/ai/server"
 import { revalidatePath } from "next/cache"
 import { z } from "zod"
 
@@ -95,17 +96,15 @@ export async function updateAdminUserSettings(input: z.input<typeof adminUserSet
     .select("alpha_access, plan, daily_ai_limit")
     .eq("user_id", values.userId)
     .maybeSingle()
-  const { error } = await db
-    .from("admin_user_settings")
-    .upsert(
-      {
-        user_id: values.userId,
-        alpha_access: values.alphaAccess,
-        plan: values.plan,
-        daily_ai_limit: values.dailyAiLimit,
-      },
-      { onConflict: "user_id" },
-    )
+  const { error } = await db.from("admin_user_settings").upsert(
+    {
+      user_id: values.userId,
+      alpha_access: values.alphaAccess,
+      plan: values.plan,
+      daily_ai_limit: values.dailyAiLimit,
+    },
+    { onConflict: "user_id" },
+  )
   if (error) throw error
   await writeAudit({
     actor,
@@ -203,17 +202,15 @@ export async function setAdminUserAccountStatus(input: {
     .eq("user_id", values.userId)
     .maybeSingle()
   const timestamp = new Date().toISOString()
-  const { error } = await db
-    .from("admin_user_settings")
-    .upsert(
-      {
-        user_id: values.userId,
-        account_status: values.status,
-        archived_at: values.status === "archived" ? timestamp : null,
-        deleted_at: values.status === "deleted" ? timestamp : null,
-      },
-      { onConflict: "user_id" },
-    )
+  const { error } = await db.from("admin_user_settings").upsert(
+    {
+      user_id: values.userId,
+      account_status: values.status,
+      archived_at: values.status === "archived" ? timestamp : null,
+      deleted_at: values.status === "deleted" ? timestamp : null,
+    },
+    { onConflict: "user_id" },
+  )
   if (error) throw error
   await writeAudit({
     actor,
@@ -233,6 +230,7 @@ export async function createAiRuntimeDraft(input: {
 }) {
   const actor = await requireSuperAdmin("/admin/ai")
   const config = aiRuntimeConfigSchema.parse(input.config)
+  assertRuntimeEnvironmentBounds(config)
   const reason = z.string().trim().min(3).max(500).parse(input.reason)
   const db = createServiceSupabaseClient()
   const { data: latest, error: latestError } = await db
@@ -267,6 +265,102 @@ export async function createAiRuntimeDraft(input: {
   })
   revalidatePath("/admin/ai")
   return data
+}
+
+function assertRuntimeEnvironmentBounds(config: ReturnType<typeof aiRuntimeConfigSchema.parse>) {
+  const maximum = createAiRouterConfig(parseAiEnvironment(process.env)).limits
+  if (
+    config.globalDailyBudgetUsd > maximum.maxGlobalDailyBudgetUsd ||
+    config.budgets.dailyUsd > maximum.maxGlobalDailyBudgetUsd
+  )
+    throw new Error("Дневной бюджет превышает жёсткий лимит environment.")
+  if (config.maxOutputTokens > maximum.maxOutputTokens)
+    throw new Error("Лимит выходных токенов превышает жёсткий лимит environment.")
+  if (config.dailyUserLimit > maximum.maxUserRequestsPerDay)
+    throw new Error("Дневной лимит пользователя превышает жёсткий лимит environment.")
+}
+
+export async function saveAiRuntimeDraft(input: {
+  configId: string
+  config: unknown
+  reason: string
+}) {
+  const actor = await requireSuperAdmin("/admin/ai")
+  const values = z
+    .object({ configId: z.uuid(), config: z.unknown(), reason: z.string().trim().min(3).max(500) })
+    .parse(input)
+  const config = aiRuntimeConfigSchema.parse(values.config)
+  assertRuntimeEnvironmentBounds(config)
+  const db = createServiceSupabaseClient()
+  const { data: before, error: readError } = await db
+    .from("ai_runtime_config")
+    .select("config, status")
+    .eq("id", values.configId)
+    .single()
+  if (readError || before.status !== "draft")
+    throw new Error("Редактировать можно только черновик.")
+  const { error } = await db
+    .from("ai_runtime_config")
+    .update({ config: config as unknown as Json, change_reason: values.reason })
+    .eq("id", values.configId)
+    .eq("status", "draft")
+  if (error) throw error
+  await writeAudit({
+    actor,
+    action: "ai_config.draft.saved",
+    entityType: "ai_runtime_config",
+    entityId: values.configId,
+    reason: values.reason,
+    before: { config: before.config },
+    after: { config: config as unknown as Json },
+  })
+  revalidatePath("/admin/ai")
+}
+
+export async function validateAiRuntimeDraft(input: { configId: string }) {
+  const actor = await requireSuperAdmin("/admin/ai")
+  const configId = z.uuid().parse(input.configId)
+  const db = createServiceSupabaseClient()
+  const { data, error } = await db
+    .from("ai_runtime_config")
+    .select("config, status")
+    .eq("id", configId)
+    .single()
+  if (error || data.status !== "draft") throw new Error("Проверить можно только черновик.")
+  const parsed = aiRuntimeConfigSchema.parse(data.config)
+  await writeAudit({
+    actor,
+    action: "ai_config.draft.validated",
+    entityType: "ai_runtime_config",
+    entityId: configId,
+    after: { valid: true, taskCount: Object.keys(parsed.routingRules).length },
+  })
+  return { valid: true, taskCount: Object.keys(parsed.routingRules).length }
+}
+
+export async function discardAiRuntimeDraft(input: {
+  configId: string
+  reason: string
+  confirmation: string
+}) {
+  const actor = await requireSuperAdmin("/admin/ai")
+  const values = adminDangerConfirmationSchema.extend({ configId: z.uuid() }).parse(input)
+  if (values.confirmation !== "ОТМЕНИТЬ") throw new Error("Введите «ОТМЕНИТЬ» для подтверждения.")
+  const db = createServiceSupabaseClient()
+  const { error } = await db
+    .from("ai_runtime_config")
+    .update({ status: "archived", archived_at: new Date().toISOString() })
+    .eq("id", values.configId)
+    .eq("status", "draft")
+  if (error) throw error
+  await writeAudit({
+    actor,
+    action: "ai_config.draft.discarded",
+    entityType: "ai_runtime_config",
+    entityId: values.configId,
+    reason: values.reason,
+  })
+  revalidatePath("/admin/ai")
 }
 
 export async function activateAiRuntimeConfig(input: {

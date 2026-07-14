@@ -29,6 +29,16 @@ const routingRuleSchema = z.object({
   fallbacks: z.array(routeCandidateSchema).max(2).optional(),
 })
 
+const taskSettingsSchema = z.object({
+  enabled: z.boolean().default(true),
+  timeoutMs: z.number().int().min(1_000).max(120_000),
+  maxOutputTokens: z.number().int().min(64).max(16_000),
+  maxAttempts: z.number().int().min(1).max(3),
+  repairEnabled: z.boolean(),
+  deterministicFallbackEnabled: z.boolean(),
+  strictJsonSchema: z.boolean(),
+})
+
 export const aiRuntimeConfigSchema = z
   .object({
     enabled: z.boolean(),
@@ -54,6 +64,64 @@ export const aiRuntimeConfigSchema = z
     secondaryReviewThreshold: z.number().min(0).max(1),
     russianResponseRequired: z.literal(true),
     capabilityRegistryCacheSeconds: z.number().int().min(60).max(3_600),
+    taskSettings: z.record(z.string(), taskSettingsSchema).default({}),
+    roleLimits: z
+      .object({
+        user: z.number().int().min(1).max(10_000),
+        alpha: z.number().int().min(1).max(10_000),
+        admin: z.number().int().min(1).max(10_000),
+        adminTest: z.number().int().min(1).max(1_000),
+      })
+      .default({ user: 20, alpha: 40, admin: 100, adminTest: 10 }),
+    budgets: z
+      .object({
+        dailyUsd: z.number().positive().max(1_000_000),
+        monthlyUsd: z.number().positive().max(10_000_000),
+        warningPercent: z.number().int().min(1).max(100),
+        hardStop: z.boolean(),
+        freeOnlyAfterWarning: z.boolean(),
+        deterministicFallbackAfterStop: z.boolean(),
+        maxRequestUsd: z.number().positive().max(1_000),
+        maxUserDailyUsd: z.number().positive().max(10_000),
+        maxProjectDailyUsd: z.number().positive().max(10_000),
+      })
+      .default({
+        dailyUsd: 25,
+        monthlyUsd: 750,
+        warningPercent: 80,
+        hardStop: true,
+        freeOnlyAfterWarning: false,
+        deterministicFallbackAfterStop: true,
+        maxRequestUsd: 0.25,
+        maxUserDailyUsd: 2,
+        maxProjectDailyUsd: 5,
+      }),
+    reliability: z
+      .object({
+        circuitBreakerEnabled: z.boolean(),
+        windowSeconds: z.number().int().min(30).max(3_600),
+        autoRecover: z.boolean(),
+        responseHealingEnabled: z.boolean(),
+      })
+      .default({
+        circuitBreakerEnabled: true,
+        windowSeconds: 600,
+        autoRecover: true,
+        responseHealingEnabled: true,
+      }),
+    evaluation: z
+      .object({
+        defaultPassingScore: z.number().int().min(0).max(100),
+        requiredCriteriaMandatory: z.boolean(),
+        maxReviewAttempts: z.number().int().min(0).max(3),
+        objectiveToolsEnabled: z.boolean(),
+      })
+      .default({
+        defaultPassingScore: 70,
+        requiredCriteriaMandatory: true,
+        maxReviewAttempts: 1,
+        objectiveToolsEnabled: true,
+      }),
   })
   .strict()
 

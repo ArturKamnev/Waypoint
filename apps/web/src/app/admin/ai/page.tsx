@@ -1,81 +1,115 @@
-import { Badge } from "@learn2future/ui/components/ui/badge"
-import { Card, CardContent, CardHeader, CardTitle } from "@learn2future/ui/components/ui/card"
-
-import { AdminPage, formatDate } from "@/features/admin/components/page"
+import { createAiRouterConfig, parseAiEnvironment } from "@learn2future/ai/server"
 import { createServiceSupabaseClient } from "@learn2future/database/server"
 
+import { AiControlCenter } from "@/features/admin/components/ai-control-center"
+import { AdminPage } from "@/features/admin/components/page"
+import { aiRuntimeConfigSchema, type AiRuntimeConfigInput } from "@/features/admin/schemas"
+import { requireAdmin } from "@/features/admin/server"
+
+function environmentRuntimeConfig(): AiRuntimeConfigInput {
+  const router = createAiRouterConfig(parseAiEnvironment(process.env))
+  const taskSettings = Object.fromEntries(
+    Object.entries(router.routingRules).map(([task]) => [
+      task,
+      {
+        enabled: true,
+        timeoutMs:
+          router.limits.taskTimeoutMs[task as keyof typeof router.limits.taskTimeoutMs] ??
+          router.limits.timeoutMs,
+        maxOutputTokens: router.limits.maxOutputTokens,
+        maxAttempts: 3,
+        repairEnabled: true,
+        deterministicFallbackEnabled: true,
+        strictJsonSchema: task !== "hint_generation",
+      },
+    ]),
+  )
+  return aiRuntimeConfigSchema.parse({
+    enabled: router.limits.enabled,
+    mode: router.reliabilityMode,
+    defaultProvider: router.routingRules.goal_validation.primary.provider,
+    routingRules: router.routingRules,
+    textModelPool: [],
+    structuredModelPool: [],
+    maxAttempts: 3,
+    repairEnabled: true,
+    deterministicFallbackEnabled: true,
+    taskTimeoutMs: router.limits.taskTimeoutMs,
+    maxOutputTokens: router.limits.maxOutputTokens,
+    dailyUserLimit: router.limits.maxUserRequestsPerDay,
+    globalDailyBudgetUsd: router.limits.maxGlobalDailyBudgetUsd,
+    circuitBreaker: { failureThreshold: 3, cooldownSeconds: 900 },
+    confidenceThreshold: 0.7,
+    secondaryReviewThreshold: 0.5,
+    russianResponseRequired: true,
+    capabilityRegistryCacheSeconds: 900,
+    taskSettings,
+    roleLimits: {
+      user: router.limits.maxUserRequestsPerDay,
+      alpha: router.limits.maxUserRequestsPerDay * 2,
+      admin: router.limits.maxUserRequestsPerDay * 5,
+      adminTest: 10,
+    },
+    budgets: {
+      dailyUsd: router.limits.maxGlobalDailyBudgetUsd,
+      monthlyUsd: router.limits.maxGlobalDailyBudgetUsd * 30,
+      warningPercent: 80,
+      hardStop: true,
+      freeOnlyAfterWarning: false,
+      deterministicFallbackAfterStop: true,
+      maxRequestUsd: router.limits.maxEstimatedRequestCostUsd,
+      maxUserDailyUsd: router.limits.maxEstimatedRequestCostUsd * 8,
+      maxProjectDailyUsd: router.limits.maxEstimatedRequestCostUsd * 20,
+    },
+    reliability: {
+      circuitBreakerEnabled: router.limits.circuitBreakerEnabled ?? true,
+      windowSeconds: 600,
+      autoRecover: true,
+      responseHealingEnabled: true,
+    },
+    evaluation: {
+      defaultPassingScore: 70,
+      requiredCriteriaMandatory: true,
+      maxReviewAttempts: 1,
+      objectiveToolsEnabled: true,
+    },
+  })
+}
+
 export default async function AdminAiPage() {
-  const { data: configs, error } = await createServiceSupabaseClient()
+  const actor = await requireAdmin("/admin/ai")
+  const db = createServiceSupabaseClient()
+  const { data, error } = await db
     .from("ai_runtime_config")
-    .select("id, version, status, change_reason, created_at, activated_at, archived_at")
+    .select("id, version, status, config, change_reason, created_at, activated_at")
     .order("version", { ascending: false })
     .limit(30)
   if (error) throw error
+  const active = data?.find((version) => version.status === "active") ?? null
+  const draft = data?.find((version) => version.status === "draft") ?? null
+  const sourceConfig = draft?.config ?? active?.config
+  const initialConfig = sourceConfig
+    ? aiRuntimeConfigSchema.parse(sourceConfig)
+    : environmentRuntimeConfig()
+  const versions = (data ?? []).map((version) => ({
+    id: version.id,
+    version: version.version,
+    status: version.status,
+    changeReason: version.change_reason,
+    createdAt: version.created_at,
+    activatedAt: version.activated_at,
+  }))
   return (
     <AdminPage
       title="AI и модели"
-      description="Активная конфигурация неизменяема: создайте черновик, проверьте его и активируйте новую версию."
+      description="Версионируемая конфигурация. Активная версия неизменяема; environment задаёт жёсткие безопасные пределы."
     >
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardTitle>Провайдеры</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <p>OpenRouter: {process.env.OPENROUTER_API_KEY ? "подключён" : "не подключён"}</p>
-            <p>OpenAI: {process.env.OPENAI_API_KEY ? "подключён" : "не подключён"}</p>
-            <p className="text-xs text-muted-foreground">
-              Значения ключей никогда не передаются в интерфейс.
-            </p>
-          </CardContent>
-        </Card>
-        <Card className="md:col-span-2">
-          <CardHeader>
-            <CardTitle>История конфигураций</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {configs?.length ? (
-              configs.map((config) => (
-                <div
-                  key={config.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border p-3 text-sm"
-                >
-                  <span>
-                    Версия {config.version} · {config.change_reason}
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <Badge variant={config.status === "active" ? "default" : "secondary"}>
-                      {config.status === "active"
-                        ? "Активна"
-                        : config.status === "draft"
-                          ? "Черновик"
-                          : "Архив"}
-                    </Badge>
-                    {formatDate(config.activated_at ?? config.created_at)}
-                  </span>
-                </div>
-              ))
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                Нет сохранённых конфигураций. Router использует безопасную environment-конфигурацию.
-              </p>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-      <Card>
-        <CardHeader>
-          <CardTitle>Параметры, доступные для версии</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-2 text-sm md:grid-cols-2">
-          <p>Режим, включение AI и kill switch</p>
-          <p>Основные и fallback-модели по типу задачи</p>
-          <p>Timeout, лимит токенов и попытки</p>
-          <p>Repair, deterministic fallback и circuit breaker</p>
-          <p>Дневные лимиты, глобальный бюджет и пороги review</p>
-          <p>Только русский ответ и кеш capabilities</p>
-        </CardContent>
-      </Card>
+      <AiControlCenter
+        canEdit={actor.role === "superadmin"}
+        initialConfig={initialConfig}
+        versions={versions}
+        activeId={active?.id ?? null}
+      />
     </AdminPage>
   )
 }
