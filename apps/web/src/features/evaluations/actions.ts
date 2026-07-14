@@ -27,7 +27,7 @@ import {
   createServerSupabaseClient,
   createServiceSupabaseClient,
 } from "@learn2future/database/server"
-import { executeStructuredAiTask } from "@learn2future/ai/server"
+import { executeConfiguredStructuredAiTask } from "@/features/ai/runtime-config"
 
 import { learningProfileOutputSchema } from "../interviews/interview.schemas"
 import { lessonOutputSchema } from "../lessons/lesson.schemas"
@@ -239,7 +239,7 @@ async function runEvaluator(
   primary?: ReturnType<typeof normalizeAssessment>,
 ) {
   const requestId = crypto.randomUUID()
-  const result = await executeStructuredAiTask(createSupabaseAiUsageStore(context.trusted), {
+  const result = await executeConfiguredStructuredAiTask(createSupabaseAiUsageStore(context.trusted), {
     userId: context.user.id,
     projectId: context.project.id,
     taskType: secondary ? "evaluation_review" : "answer_evaluation",

@@ -1,10 +1,7 @@
 import "server-only"
 import type { z } from "zod"
 
-import {
-  createAiRouterConfig,
-  parseAiEnvironment,
-} from "./config/environment"
+import { createAiRouterConfig, parseAiEnvironment } from "./config/environment"
 import { createConsoleAiOperationLogger } from "./logging/ai-operation-logger"
 import { OpenAiProvider } from "./providers/openai-provider"
 import { OpenRouterProvider } from "./providers/openrouter-provider"
@@ -16,8 +13,25 @@ export function createAiRouterFromEnvironment(
   dependencies: Pick<AiRouterDependencies, "now"> = {},
 ) {
   const environment = parseAiEnvironment(process.env)
-  const isOpenRouterFreeMode = environment.AI_RELIABILITY_MODE === "free_alpha" ||
-    environment.AI_PROVIDER_MODE === "openrouter_free"
+  return createAiRouterFromConfig(
+    usageStore,
+    createAiRouterConfig(environment),
+    dependencies,
+    environment,
+  )
+}
+
+/** Builds a router from a validated server-side runtime version. Provider keys remain environment-only. */
+export function createAiRouterFromConfig(
+  usageStore: AiUsageStore,
+  config: ReturnType<typeof createAiRouterConfig>,
+  dependencies: Pick<AiRouterDependencies, "now"> = {},
+  environment = parseAiEnvironment(process.env),
+) {
+  const isOpenRouterFreeMode =
+    environment.AI_RELIABILITY_MODE === "free_alpha" ||
+    environment.AI_PROVIDER_MODE === "openrouter_free" ||
+    config.reliabilityMode === "free_alpha"
   const providers = [
     ...(!isOpenRouterFreeMode && environment.OPENAI_API_KEY
       ? [new OpenAiProvider(environment.OPENAI_API_KEY)]
@@ -27,11 +41,22 @@ export function createAiRouterFromEnvironment(
       : []),
   ]
 
-  return new AiRouter(createAiRouterConfig(environment), {
+  return new AiRouter(config, {
     ...dependencies,
     providers,
     usageStore,
     logger: createConsoleAiOperationLogger(),
+  })
+}
+
+export async function executeStructuredAiTaskWithConfig<TSchema extends z.ZodType>(
+  usageStore: AiUsageStore,
+  config: ReturnType<typeof createAiRouterConfig>,
+  input: AiRouterExecuteInput<TSchema>,
+) {
+  return createAiRouterFromConfig(usageStore, config).execute({
+    ...input,
+    languageValidator: input.languageValidator ?? isRussianLearnerContent,
   })
 }
 
@@ -55,10 +80,13 @@ export function isRussianLearnerContent(value: unknown): boolean {
 }
 
 function collectLearnerText(value: unknown, key = ""): string {
-  if (typeof value === "string") return ["code", "language", "id", "temporaryId"].includes(key) ? "" : value
+  if (typeof value === "string")
+    return ["code", "language", "id", "temporaryId"].includes(key) ? "" : value
   if (Array.isArray(value)) return value.map((entry) => collectLearnerText(entry, key)).join(" ")
   if (!value || typeof value !== "object") return ""
-  return Object.entries(value).map(([entryKey, entryValue]) => collectLearnerText(entryValue, entryKey)).join(" ")
+  return Object.entries(value)
+    .map(([entryKey, entryValue]) => collectLearnerText(entryValue, entryKey))
+    .join(" ")
 }
 
 export {
@@ -70,7 +98,10 @@ export { AiRouter } from "./router/ai-router"
 export { AiRouterError, type AiErrorCode } from "./errors/ai-error"
 export { OpenAiProvider } from "./providers/openai-provider"
 export { OpenRouterProvider } from "./providers/openrouter-provider"
-export { createConsoleAiOperationLogger, type AiOperationLogger } from "./logging/ai-operation-logger"
+export {
+  createConsoleAiOperationLogger,
+  type AiOperationLogger,
+} from "./logging/ai-operation-logger"
 export { createStrictJsonSchema } from "./structured-output"
 export { MockAiProvider, type MockAiProviderHandler } from "./providers/mock-provider"
 export {

@@ -5,7 +5,7 @@ import { refreshAuthSession } from "@learn2future/database/middleware"
 
 import { getSafeRedirectPath } from "@/features/auth/result"
 
-const protectedPaths = ["/dashboard", "/projects", "/settings"]
+const protectedPaths = ["/dashboard", "/projects", "/settings", "/admin"]
 const guestOnlyPaths = ["/auth/sign-in", "/auth/sign-up", "/auth/forgot-password"]
 
 function copySessionCookies(source: NextResponse, target: NextResponse) {
@@ -56,5 +56,11 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/auth/:path*", "/dashboard/:path*", "/projects/:path*", "/settings/:path*"],
+  matcher: [
+    "/auth/:path*",
+    "/dashboard/:path*",
+    "/projects/:path*",
+    "/settings/:path*",
+    "/admin/:path*",
+  ],
 }

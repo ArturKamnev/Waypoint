@@ -16,7 +16,8 @@ import {
   createServerSupabaseClient,
   createServiceSupabaseClient,
 } from "@learn2future/database/server"
-import { AiRouterError, executeStructuredAiTask } from "@learn2future/ai/server"
+import { AiRouterError } from "@learn2future/ai/server"
+import { executeConfiguredStructuredAiTask } from "@/features/ai/runtime-config"
 
 import { fallbackFailureCode, shouldUseDeterministicFallback } from "../ai/deterministic-fallback"
 import { projectIdSchema } from "../projects/project.schema"
@@ -94,7 +95,7 @@ export async function startProjectInterviewAction(
       interview = data
     }
 
-    const result = await executeStructuredAiTask(createSupabaseAiUsageStore(trustedClient), {
+    const result = await executeConfiguredStructuredAiTask(createSupabaseAiUsageStore(trustedClient), {
       userId: user.id,
       projectId: project.id,
       taskType: "goal_validation",
@@ -200,7 +201,7 @@ export async function completeProjectInterviewAction(
   try {
     const trustedClient = createServiceSupabaseClient()
     const requestId = crypto.randomUUID()
-    const result = await executeStructuredAiTask(createSupabaseAiUsageStore(trustedClient), {
+    const result = await executeConfiguredStructuredAiTask(createSupabaseAiUsageStore(trustedClient), {
       userId: user.id,
       projectId: project.id,
       taskType: "interview_summary",

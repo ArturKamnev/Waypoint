@@ -1,0 +1,110 @@
+"use client"
+
+import { Button } from "@learn2future/ui/components/ui/button"
+import { Input } from "@learn2future/ui/components/ui/input"
+import { Label } from "@learn2future/ui/components/ui/label"
+import { Switch } from "@learn2future/ui/components/ui/switch"
+import { toast } from "sonner"
+import { useState, useTransition } from "react"
+
+import { updateAdminUserProfile, updateAdminUserSettings } from "../actions"
+
+export function UserControls({
+  userId,
+  displayName,
+  language,
+  timezone,
+  alphaAccess,
+  plan,
+  dailyAiLimit,
+}: {
+  userId: string
+  displayName: string | null
+  language: string
+  timezone: string | null
+  alphaAccess: boolean
+  plan: string
+  dailyAiLimit: number | null
+}) {
+  const [pending, startTransition] = useTransition()
+  const [name, setName] = useState(displayName ?? "")
+  const [locale, setLocale] = useState(language)
+  const [zone, setZone] = useState(timezone ?? "UTC")
+  const [alpha, setAlpha] = useState(alphaAccess)
+  const [selectedPlan, setSelectedPlan] = useState(plan)
+  const [limit, setLimit] = useState(dailyAiLimit?.toString() ?? "")
+  const save = () =>
+    startTransition(async () => {
+      try {
+        await updateAdminUserProfile({
+          userId,
+          displayName: name || null,
+          language: locale as "ru" | "en",
+          timezone: zone || null,
+        })
+        await updateAdminUserSettings({
+          userId,
+          alphaAccess: alpha,
+          plan: selectedPlan as "free" | "alpha" | "pro",
+          dailyAiLimit: limit ? Number(limit) : null,
+        })
+        toast.success("Безопасные поля пользователя обновлены.")
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Не удалось сохранить изменения.")
+      }
+    })
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div className="space-y-1">
+        <Label htmlFor="admin-name">Отображаемое имя</Label>
+        <Input id="admin-name" value={name} onChange={(event) => setName(event.target.value)} />
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="admin-zone">Часовой пояс</Label>
+        <Input id="admin-zone" value={zone} onChange={(event) => setZone(event.target.value)} />
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="admin-language">Язык</Label>
+        <select
+          id="admin-language"
+          value={locale}
+          onChange={(event) => setLocale(event.target.value)}
+          className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+        >
+          <option value="ru">Русский</option>
+          <option value="en">Английский</option>
+        </select>
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="admin-plan">Тариф</Label>
+        <select
+          id="admin-plan"
+          value={selectedPlan}
+          onChange={(event) => setSelectedPlan(event.target.value)}
+          className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+        >
+          <option value="free">Бесплатный</option>
+          <option value="alpha">Альфа</option>
+          <option value="pro">Про</option>
+        </select>
+      </div>
+      <div className="space-y-1">
+        <Label htmlFor="admin-limit">Дневной AI-лимит</Label>
+        <Input
+          id="admin-limit"
+          inputMode="numeric"
+          value={limit}
+          onChange={(event) => setLimit(event.target.value)}
+          placeholder="Лимит из конфигурации"
+        />
+      </div>
+      <label className="flex items-center gap-3 self-end rounded-md border p-2 text-sm">
+        <Switch checked={alpha} onCheckedChange={setAlpha} />
+        Альфа-доступ
+      </label>
+      <Button onClick={save} disabled={pending} className="sm:col-span-2">
+        {pending ? "Сохранение…" : "Сохранить безопасные поля"}
+      </Button>
+    </div>
+  )
+}

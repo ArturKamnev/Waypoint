@@ -8,6 +8,107 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_audit_logs: {
+        Row: {
+          id: string
+          actor_user_id: string
+          actor_role: string
+          action: string
+          entity_type: string
+          entity_id: string | null
+          reason: string | null
+          before_data: Json | null
+          after_data: Json | null
+          request_id: string
+          ip_hash: string | null
+          user_agent: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          actor_user_id: string
+          actor_role: string
+          action: string
+          entity_type: string
+          entity_id?: string | null
+          reason?: string | null
+          before_data?: Json | null
+          after_data?: Json | null
+          request_id: string
+          ip_hash?: string | null
+          user_agent?: string | null
+          created_at?: string
+        }
+        Update: never
+        Relationships: []
+      }
+      admin_user_settings: {
+        Row: {
+          user_id: string
+          account_status: string
+          alpha_access: boolean
+          plan: string
+          daily_ai_limit: number | null
+          ai_usage_reset_at: string | null
+          archived_at: string | null
+          deleted_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          user_id: string
+          account_status?: string
+          alpha_access?: boolean
+          plan?: string
+          daily_ai_limit?: number | null
+          ai_usage_reset_at?: string | null
+          archived_at?: string | null
+          deleted_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          account_status?: string
+          alpha_access?: boolean
+          plan?: string
+          daily_ai_limit?: number | null
+          ai_usage_reset_at?: string | null
+          archived_at?: string | null
+          deleted_at?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      ai_runtime_config: {
+        Row: {
+          id: string
+          version: number
+          status: string
+          config: Json
+          change_reason: string
+          created_by: string
+          created_at: string
+          activated_at: string | null
+          archived_at: string | null
+        }
+        Insert: {
+          id?: string
+          version: number
+          status?: string
+          config: Json
+          change_reason: string
+          created_by: string
+          created_at?: string
+          activated_at?: string | null
+          archived_at?: string | null
+        }
+        Update: {
+          status?: string
+          config?: Json
+          change_reason?: string
+          activated_at?: string | null
+          archived_at?: string | null
+        }
+        Relationships: []
+      }
       ai_requests: {
         Row: {
           actual_model: string | null
@@ -93,6 +194,26 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      user_roles: {
+        Row: {
+          id: string
+          user_id: string
+          role: string
+          granted_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          role?: string
+          granted_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: { role?: string; granted_by?: string | null; updated_at?: string }
+        Relationships: []
       }
       evaluation_runs: {
         Row: {
@@ -868,6 +989,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_dashboard_metrics: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       accept_roadmap: {
         Args: { p_roadmap_id: string }
         Returns: string

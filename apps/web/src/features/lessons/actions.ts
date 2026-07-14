@@ -21,7 +21,8 @@ import {
   createServerSupabaseClient,
   createServiceSupabaseClient,
 } from "@learn2future/database/server"
-import { AiRouterError, executeStructuredAiTask } from "@learn2future/ai/server"
+import { AiRouterError } from "@learn2future/ai/server"
+import { executeConfiguredStructuredAiTask } from "@/features/ai/runtime-config"
 
 import { fallbackFailureCode, shouldUseDeterministicFallback } from "../ai/deterministic-fallback"
 import { learningProfileOutputSchema } from "../interviews/interview.schemas"
@@ -206,7 +207,7 @@ async function generateLesson(
       }
       reservation = data
     }
-    const generated = await executeStructuredAiTask(createSupabaseAiUsageStore(trusted), {
+    const generated = await executeConfiguredStructuredAiTask(createSupabaseAiUsageStore(trusted), {
       userId: context.user.id,
       projectId: context.project.id,
       taskType: "lesson_generation",

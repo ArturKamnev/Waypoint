@@ -34,7 +34,8 @@ import {
   type RoadmapEdgeType,
   type RoadmapNodeType,
 } from "@learn2future/core"
-import { AiRouterError, executeStructuredAiTask } from "@learn2future/ai/server"
+import { AiRouterError } from "@learn2future/ai/server"
+import { executeConfiguredStructuredAiTask } from "@/features/ai/runtime-config"
 
 import { fallbackFailureCode, shouldUseDeterministicFallback } from "../ai/deterministic-fallback"
 import { learningProfileOutputSchema } from "../interviews/interview.schemas"
@@ -164,7 +165,7 @@ export async function generateRoadmapAction(
       throw new Error("Could not reserve roadmap generation")
     }
 
-    const generated = await executeStructuredAiTask(createSupabaseAiUsageStore(trustedClient), {
+    const generated = await executeConfiguredStructuredAiTask(createSupabaseAiUsageStore(trustedClient), {
       userId: user.id,
       projectId: project.id,
       taskType: "roadmap_generation",
@@ -178,7 +179,7 @@ export async function generateRoadmapAction(
       schemaVersion: ROADMAP_SCHEMA_VERSION,
     })
     const reviewed = paidReviewEnabled()
-      ? await executeStructuredAiTask(createSupabaseAiUsageStore(trustedClient), {
+      ? await executeConfiguredStructuredAiTask(createSupabaseAiUsageStore(trustedClient), {
           userId: user.id,
           projectId: project.id,
           taskType: "roadmap_review",
