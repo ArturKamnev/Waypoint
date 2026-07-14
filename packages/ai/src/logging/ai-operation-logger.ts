@@ -2,7 +2,7 @@ import type { AiErrorCode } from "../errors/ai-error"
 import type { AiProviderName, AiTaskType } from "../router/types"
 
 export interface AiOperationLogEntry {
-  event: "started" | "attempt" | "response" | "validation" | "succeeded" | "failed" | "warning"
+  event: "started" | "response" | "validation" | "succeeded" | "failed" | "warning" | "ai_attempt_started" | "ai_attempt_succeeded" | "ai_attempt_failed" | "ai_attempt_rejected_by_capability"
   requestId: string
   taskType: AiTaskType
   provider: AiProviderName
@@ -11,6 +11,7 @@ export interface AiOperationLogEntry {
   latencyMs?: number
   errorCode?: AiErrorCode
   providerStatus?: number
+  httpStatus?: number
   requestedModel?: string
   actualModel?: string
   finishReason?: string | null
@@ -26,6 +27,9 @@ export interface AiOperationLogEntry {
   zodIssuePaths?: string[]
   domainValidationSucceeded?: boolean
   repairAttempted?: boolean
+  openRouterErrorCode?: string
+  normalizedErrorCode?: AiErrorCode
+  willTryNextModel?: boolean
 }
 
 export interface AiOperationLogger {

@@ -10,7 +10,9 @@ export const AI_ERROR_CODES = [
   "AI_PROVIDER_AUTHENTICATION",
   "AI_PROVIDER_PAYMENT_REQUIRED",
   "AI_PROVIDER_UNAVAILABLE",
+  "AI_PROVIDER_RATE_LIMITED",
   "AI_PROVIDER_UNSUPPORTED_SCHEMA",
+  "AI_MODEL_CAPABILITY_MISMATCH",
   "AI_PROVIDER_RATE_LIMIT",
   "AI_PROVIDER_ERROR",
   "AI_PROVIDER_INVALID_RESPONSE",
@@ -20,6 +22,9 @@ export const AI_ERROR_CODES = [
   "AI_INVALID_ROADMAP_STRUCTURE",
   "AI_INVALID_ROADMAP_GRAPH",
   "AI_SCHEMA_VALIDATION_FAILED",
+  "AI_DOMAIN_VALIDATION_FAILED",
+  "AI_ALL_MODELS_FAILED",
+  "AI_FALLBACK_CREATION_FAILED",
   "AI_ROADMAP_GRAPH_INVALID",
   "AI_PERSISTENCE_FAILED",
   "AI_USAGE_LOG_FAILED",
@@ -39,6 +44,7 @@ const publicMessages: Record<AiErrorCode, string> = {
   AI_PROVIDER_AUTHENTICATION: "AI is temporarily unavailable.",
   AI_PROVIDER_PAYMENT_REQUIRED: "AI is temporarily unavailable.",
   AI_PROVIDER_UNAVAILABLE: "AI is temporarily unavailable.",
+  AI_PROVIDER_RATE_LIMITED: "AI is temporarily busy. Please try again later.",
   AI_PROVIDER_UNSUPPORTED_SCHEMA: "AI is temporarily unavailable.",
   AI_PROVIDER_RATE_LIMIT: "AI is temporarily busy. Please try again later.",
   AI_PROVIDER_ERROR: "AI is temporarily unavailable.",
@@ -49,6 +55,10 @@ const publicMessages: Record<AiErrorCode, string> = {
   AI_INVALID_ROADMAP_STRUCTURE: "AI returned an invalid roadmap structure.",
   AI_INVALID_ROADMAP_GRAPH: "AI returned an invalid roadmap graph.",
   AI_SCHEMA_VALIDATION_FAILED: "AI returned an invalid response.",
+  AI_DOMAIN_VALIDATION_FAILED: "AI returned an invalid response.",
+  AI_MODEL_CAPABILITY_MISMATCH: "AI is temporarily unavailable.",
+  AI_ALL_MODELS_FAILED: "AI is temporarily unavailable.",
+  AI_FALLBACK_CREATION_FAILED: "AI is temporarily unavailable.",
   AI_ROADMAP_GRAPH_INVALID: "AI returned an invalid roadmap graph.",
   AI_PERSISTENCE_FAILED: "AI could not save the result.",
   AI_USAGE_LOG_FAILED: "AI is temporarily unavailable.",
@@ -63,6 +73,7 @@ export class AiRouterError extends Error {
   readonly finishReason?: string | null
   readonly contentType?: "string" | "array" | "null" | "object"
   readonly contentLength?: number
+  readonly openRouterErrorCode?: string | undefined
 
   constructor(code: AiErrorCode, options: {
     retryable?: boolean
@@ -71,6 +82,7 @@ export class AiRouterError extends Error {
     finishReason?: string | null
     contentType?: "string" | "array" | "null" | "object"
     contentLength?: number
+    openRouterErrorCode?: string | undefined
   } = {}) {
     super(publicMessages[code])
     this.name = "AiRouterError"
@@ -81,6 +93,7 @@ export class AiRouterError extends Error {
     if (options.finishReason !== undefined) this.finishReason = options.finishReason
     if (options.contentType !== undefined) this.contentType = options.contentType
     if (options.contentLength !== undefined) this.contentLength = options.contentLength
+    if (options.openRouterErrorCode !== undefined) this.openRouterErrorCode = options.openRouterErrorCode
   }
 }
 

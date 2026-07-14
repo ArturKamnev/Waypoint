@@ -241,7 +241,10 @@ async function generateLesson(
     return finishReadyLesson(context, saved)
   } catch (cause) {
     if (reservation && shouldUseDeterministicFallback(cause)) {
-      const fallback = LessonFallbackFactory.create(context.node)
+      const fallback = LessonFallbackFactory.create({
+        ...context.node,
+        previousTopics: context.completedNodes,
+      })
       const { data: saved, error: fallbackSaveError } = await updateLessonFromServer(
         trusted,
         reservation.id,

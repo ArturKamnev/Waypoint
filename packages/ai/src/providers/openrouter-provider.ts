@@ -8,7 +8,8 @@ import { requestChatCompletion, type FetchImplementation } from "./http-provider
 
 export class OpenRouterProvider implements AiProvider {
   readonly name = "openrouter"
-  private readonly capabilityCache = new Map<string, { expiresAt: number; value: AiModelCapabilities | null }>()
+  private static catalogueCache: { expiresAt: number; entries: Map<string, AiModelCapabilities> } | null = null
+  private static lastSuccessfulCatalogue: Map<string, AiModelCapabilities> | null = null
 
   constructor(
     private readonly apiKey: string,
@@ -30,43 +31,69 @@ export class OpenRouterProvider implements AiProvider {
   }
 
   async getModelCapabilities(model: string, signal: AbortSignal): Promise<AiModelCapabilities | null> {
-    const cached = this.capabilityCache.get(model)
-    if (cached && cached.expiresAt > Date.now()) return cached.value
+    const catalogue = await this.getCatalogue(signal)
+    return catalogue.get(model) ?? null
+  }
+
+  private async getCatalogue(signal: AbortSignal): Promise<Map<string, AiModelCapabilities>> {
+    const cached = OpenRouterProvider.catalogueCache
+    if (cached && cached.expiresAt > Date.now()) return cached.entries
     try {
       const response = await this.fetchImplementation(
-        `https://openrouter.ai/api/v1/model/${model.split("/").map(encodeURIComponent).join("/")}`,
+        "https://openrouter.ai/api/v1/models",
         { signal },
       )
-      if (!response.ok) return this.cache(model, null)
+      if (!response.ok) return OpenRouterProvider.lastSuccessfulCatalogue ?? new Map()
       const body = (await response.json()) as {
-        data?: {
+        data?: Array<{
           id?: unknown
           pricing?: { prompt?: unknown; completion?: unknown }
           expiration_date?: unknown
           supported_parameters?: unknown
           context_length?: unknown
-        }
+          top_provider?: { max_completion_tokens?: unknown }
+        }>
       }
-      const details = body.data
-      if (!details || details.id !== model) return this.cache(model, null)
-      if (typeof details.expiration_date === "string" && Date.parse(details.expiration_date) <= Date.now()) return this.cache(model, null)
-      const supported = Array.isArray(details.supported_parameters) ? details.supported_parameters : []
-      const supportsSchema = supported.some(
-        (parameter) => parameter === "structured_outputs" || parameter === "response_format",
-      )
-      return this.cache(model, {
-        structuredOutputs: supportsSchema,
-        jsonSchema: supportsSchema,
-        requireParameters: true,
-        ...(typeof details.context_length === "number" ? { maxOutputTokens: details.context_length } : {}),
-      })
+      if (!Array.isArray(body.data)) return OpenRouterProvider.lastSuccessfulCatalogue ?? new Map()
+      const checkedAt = new Date()
+      const entries = new Map<string, AiModelCapabilities>()
+      for (const details of body.data) {
+        if (typeof details.id !== "string") continue
+        const promptPrice = numberValue(details.pricing?.prompt)
+        const completionPrice = numberValue(details.pricing?.completion)
+        if (promptPrice === null || completionPrice === null) continue
+        const supportedParameters = Array.isArray(details.supported_parameters)
+          ? details.supported_parameters.filter((parameter): parameter is string => typeof parameter === "string")
+          : []
+        const expirationDate = typeof details.expiration_date === "string" ? details.expiration_date : undefined
+        if (expirationDate && Date.parse(expirationDate) <= checkedAt.getTime()) continue
+        const contextLength = numberValue(details.context_length) ?? undefined
+        const maxCompletionTokens = numberValue(details.top_provider?.max_completion_tokens) ?? contextLength
+        entries.set(details.id, {
+          id: details.id,
+          promptPrice,
+          completionPrice,
+          supportedParameters,
+          ...(contextLength === undefined ? {} : { contextLength }),
+          ...(expirationDate === undefined ? {} : { expirationDate }),
+          checkedAt,
+          structuredOutputs: supportedParameters.includes("structured_outputs"),
+          jsonSchema: supportedParameters.includes("response_format"),
+          requireParameters: true,
+          ...(maxCompletionTokens === undefined ? {} : { maxOutputTokens: maxCompletionTokens }),
+        })
+      }
+      OpenRouterProvider.lastSuccessfulCatalogue = entries
+      OpenRouterProvider.catalogueCache = { entries, expiresAt: Date.now() + 15 * 60_000 }
+      return entries
     } catch {
-      return this.cache(model, null)
+      return OpenRouterProvider.lastSuccessfulCatalogue ?? new Map()
     }
   }
+}
 
-  private cache(model: string, value: AiModelCapabilities | null) {
-    this.capabilityCache.set(model, { value, expiresAt: Date.now() + 5 * 60_000 })
-    return value
-  }
+function numberValue(value: unknown) {
+  if (typeof value === "number" && Number.isFinite(value)) return value
+  if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) return Number(value)
+  return null
 }

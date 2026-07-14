@@ -39,6 +39,8 @@ interface ProviderAttempt {
 export class AiRouter {
   private static readonly circuitFailures = new Map<string, number[]>()
   private static readonly circuitOpenUntil = new Map<string, number>()
+  /** A schema mismatch is deterministic for a catalogue revision, not a transient provider fault. */
+  private static readonly capabilityRejectedUntil = new Map<string, number>()
   private readonly providers: Map<AiProviderName, AiProvider>
   private readonly inFlightRequestIds = new Set<string>()
   private readonly now: () => Date
@@ -74,14 +76,34 @@ export class AiRouter {
       let lastError: AiRouterError | undefined
       let compactRetryUsed = false
       let providerCalls = 0
+      let attemptSequence = 0
 
-      for (const candidate of candidates) {
-        let activeInput = input.input
-        for (let retry = 0; retry < 2; retry += 1) {
+      for (const [candidateIndex, candidate] of candidates.entries()) {
+        let activeInput = input.input.structuredOutput
+          ? { ...input.input, requireParameters: true, responseHealing: true }
+          : input.input
+        for (let retry = 0; retry < 1; retry += 1) {
+          let attemptStartedAt = this.now()
           try {
-            if (providerCalls >= 3) break
+            if (providerCalls >= 4) break
+            if (this.isCapabilityRejected(candidate)) {
+              lastError = new AiRouterError("AI_MODEL_CAPABILITY_MISMATCH")
+              this.log("info", {
+                event: "ai_attempt_rejected_by_capability", requestId: input.requestId, taskType: input.taskType,
+                provider: candidate.provider, model: candidate.model, attempt: ++attemptSequence,
+                errorCode: lastError.code, normalizedErrorCode: lastError.code, latencyMs: 0,
+                willTryNextModel: candidateIndex < candidates.length - 1,
+              })
+              break
+            }
             if (this.config.limits.circuitBreakerEnabled && this.isCircuitOpen(candidate)) {
               lastError = new AiRouterError("AI_PROVIDER_UNAVAILABLE")
+              this.log("info", {
+                event: "ai_attempt_failed", requestId: input.requestId, taskType: input.taskType,
+                provider: candidate.provider, model: candidate.model, attempt: ++attemptSequence,
+                normalizedErrorCode: lastError.code, latencyMs: 0,
+                willTryNextModel: candidateIndex < candidates.length - 1,
+              })
               break
             }
             attemptForLog = {
@@ -90,19 +112,25 @@ export class AiRouter {
               inputTokens: 0,
               outputTokens: 0,
             }
+            attemptStartedAt = this.now()
             this.log("info", {
-              event: "attempt",
+              event: "ai_attempt_started",
               requestId: input.requestId,
               taskType: input.taskType,
               provider: candidate.provider,
               model: candidate.model,
-              attempt: retry + 1,
+              attempt: ++attemptSequence,
             })
             const provider = this.providers.get(candidate.provider)
             if (activeInput.structuredOutput && !(await this.supportsStructuredOutput(provider, candidate, activeInput))) {
+              lastError = new AiRouterError("AI_MODEL_CAPABILITY_MISMATCH")
+              this.recordCapabilityMismatch(candidate)
               this.log("info", {
-                event: "warning", requestId: input.requestId, taskType: input.taskType,
-                provider: candidate.provider, model: candidate.model, errorCode: "AI_PROVIDER_UNSUPPORTED_SCHEMA",
+                event: "ai_attempt_rejected_by_capability", requestId: input.requestId, taskType: input.taskType,
+                provider: candidate.provider, model: candidate.model, attempt: attemptSequence,
+                errorCode: "AI_MODEL_CAPABILITY_MISMATCH", normalizedErrorCode: "AI_MODEL_CAPABILITY_MISMATCH",
+                latencyMs: Math.max(0, this.now().getTime() - attemptStartedAt.getTime()),
+                willTryNextModel: candidateIndex < candidates.length - 1,
               })
               break
             }
@@ -130,7 +158,21 @@ export class AiRouter {
                 provider: attempt.provider, model: attempt.candidate.model,
                 jsonParseSucceeded: false, zodValidationSucceeded: false,
               })
-              throw error
+              if (!input.repair || repairAttempted || providerCalls >= 4) throw error
+              repairAttempted = true
+              providerCalls += 1
+              this.log("info", {
+                event: "ai_attempt_started", requestId: input.requestId, taskType: input.taskType,
+                provider: candidate.provider, model: candidate.model, attempt: ++attemptSequence,
+                repairAttempted: true,
+              })
+              const repair = await this.executeProviderAttempt(candidate, {
+                ...input,
+                input: { ...input.repair.buildInput(attempt.content ?? "", ["json"]), requireParameters: true, responseHealing: true },
+              })
+              attemptForLog = repair
+              parsedJson = repair.structuredOutput ?? this.parseResponseJson(repair.content ?? "")
+              Object.assign(attempt, repair)
             }
             let validated = input.outputSchema.safeParse(parsedJson)
             this.log("info", { event: "validation", requestId: input.requestId, taskType: input.taskType, provider: attempt.provider, model: attempt.candidate.model, jsonParseSucceeded: true, zodValidationSucceeded: validated.success, ...(validated.success ? {} : { zodIssuePaths: validated.error.issues.map((issue) => issue.path.join(".")).slice(0, 20) }) })
@@ -143,11 +185,16 @@ export class AiRouter {
                 zodIssuePaths: issuePaths,
               })
               try {
-                if (providerCalls >= 3) throw new AiRouterError("AI_SCHEMA_VALIDATION_FAILED")
+                if (providerCalls >= 4) throw new AiRouterError("AI_SCHEMA_VALIDATION_FAILED")
                 providerCalls += 1
+                this.log("info", {
+                  event: "ai_attempt_started", requestId: input.requestId, taskType: input.taskType,
+                  provider: candidate.provider, model: candidate.model, attempt: ++attemptSequence,
+                  repairAttempted: true,
+                })
                 const repair = await this.executeProviderAttempt(candidate, {
                   ...input,
-                  input: input.repair.buildInput(parsedJson, issuePaths),
+                  input: { ...input.repair.buildInput(parsedJson, issuePaths), requireParameters: true, responseHealing: true },
                 })
                 attemptForLog = repair
                 const repairedJson = repair.structuredOutput ?? this.parseResponseJson(repair.content ?? "")
@@ -167,7 +214,7 @@ export class AiRouter {
               throw new AiRouterError("AI_SCHEMA_VALIDATION_FAILED")
             }
             if (input.languageValidator && !input.languageValidator(validated.data)) {
-              if (repairAttempted || providerCalls >= 3) throw new AiRouterError("AI_INVALID_OUTPUT")
+              if (repairAttempted || providerCalls >= 4) throw new AiRouterError("AI_INVALID_OUTPUT")
               repairAttempted = true
               this.log("info", {
                 event: "warning", requestId: input.requestId, taskType: input.taskType,
@@ -175,6 +222,11 @@ export class AiRouter {
                 errorCode: "AI_INVALID_OUTPUT",
               })
               providerCalls += 1
+              this.log("info", {
+                event: "ai_attempt_started", requestId: input.requestId, taskType: input.taskType,
+                provider: candidate.provider, model: candidate.model, attempt: ++attemptSequence,
+                repairAttempted: true,
+              })
               const languageRepair = await this.executeProviderAttempt(candidate, {
                 ...input,
                 input: buildLanguageRepairInput(activeInput, parsedJson),
@@ -196,7 +248,7 @@ export class AiRouter {
                 domainValidationSucceeded: issues.length === 0,
                 ...(issues.length ? { zodIssuePaths: [...issues].slice(0, 20) } : {}),
               })
-              if (issues.length) throw new AiRouterError("AI_ROADMAP_GRAPH_INVALID")
+              if (issues.length) throw new AiRouterError("AI_DOMAIN_VALIDATION_FAILED")
             }
 
             const latencyMs = Math.max(0, this.now().getTime() - startedAt.getTime())
@@ -234,6 +286,12 @@ export class AiRouter {
               latencyMs,
               repairAttempted,
             })
+            this.log("info", {
+              event: "ai_attempt_succeeded", requestId: input.requestId, taskType: input.taskType,
+              provider: result.provider, model: result.model, attempt: attemptSequence,
+              latencyMs: Math.max(0, this.now().getTime() - attemptStartedAt.getTime()),
+              repairAttempted,
+            })
             if (this.config.limits.circuitBreakerEnabled) this.recordCircuitSuccess(attempt.candidate)
             return result
           } catch (error) {
@@ -262,7 +320,21 @@ export class AiRouter {
               })
             }
             lastError = normalized
+            if (normalized.code === "AI_PROVIDER_UNSUPPORTED_SCHEMA") {
+              this.recordCapabilityMismatch(candidate)
+            }
             if (this.config.limits.circuitBreakerEnabled) this.recordCircuitFailure(candidate, normalized)
+            this.log("info", {
+              event: "ai_attempt_failed", requestId: input.requestId, taskType: input.taskType,
+              provider: candidate.provider, model: candidate.model, attempt: attemptSequence,
+              ...(normalized.providerStatus === undefined ? {} : { providerStatus: normalized.providerStatus }),
+              ...(normalized.providerStatus === undefined ? {} : { httpStatus: normalized.providerStatus }),
+              ...(normalized.openRouterErrorCode === undefined ? {} : { openRouterErrorCode: normalized.openRouterErrorCode }),
+              normalizedErrorCode: normalized.code, errorCode: normalized.code,
+              ...(normalized.finishReason === undefined ? {} : { finishReason: normalized.finishReason }),
+              latencyMs: Math.max(0, this.now().getTime() - attemptStartedAt.getTime()),
+              willTryNextModel: candidateIndex < candidates.length - 1,
+            })
             if (normalized.code === "AI_OUTPUT_TRUNCATED" && input.compactRetryInput && !compactRetryUsed) {
               compactRetryUsed = true
               activeInput = input.compactRetryInput
@@ -280,7 +352,9 @@ export class AiRouter {
         }
       }
 
-      throw lastError ?? new AiRouterError("AI_PROVIDER_ERROR")
+      throw candidates.length > 1
+        ? new AiRouterError("AI_ALL_MODELS_FAILED", { retryable: true })
+        : lastError ?? new AiRouterError("AI_PROVIDER_ERROR")
     } catch (error) {
       const normalized = normalizeAiError(error)
       try {
@@ -397,13 +471,19 @@ export class AiRouter {
     taskInput: AiRouterExecuteInput<z.ZodType>["input"],
   ) {
     if (!provider) return false
+    // This endpoint returned OpenRouter schema errors in production and is text-only by policy.
+    if (candidate.model === "tencent/hunyuan-a13b-instruct:free") return false
     const signal = new AbortController().signal
     if (provider.getModelCapabilities) {
       const capabilities = await provider.getModelCapabilities(candidate.model, signal)
       return Boolean(
-        capabilities?.structuredOutputs &&
+        capabilities?.id === candidate.model &&
+          capabilities.structuredOutputs &&
           capabilities.jsonSchema &&
           (!taskInput.requireParameters || capabilities.requireParameters) &&
+          (this.config.reliabilityMode !== "free_alpha" ||
+            (capabilities.promptPrice === 0 && capabilities.completionPrice === 0 &&
+              (!capabilities.expirationDate || Date.parse(capabilities.expirationDate) > this.now().getTime()))) &&
           (capabilities.maxOutputTokens === undefined ||
             (taskInput.maxOutputTokens ?? this.config.limits.maxOutputTokens) <= capabilities.maxOutputTokens),
       )
@@ -420,8 +500,21 @@ export class AiRouter {
   }
 
   private isCircuitOpen(candidate: AiRouteCandidate) {
-    const openUntil = AiRouter.circuitOpenUntil.get(this.circuitKey(candidate)) ?? 0
+    const key = this.circuitKey(candidate)
+    const openUntil = Math.max(
+      AiRouter.circuitOpenUntil.get(key) ?? 0,
+      AiRouter.capabilityRejectedUntil.get(key) ?? 0,
+    )
     return openUntil > this.now().getTime()
+  }
+
+  private isCapabilityRejected(candidate: AiRouteCandidate) {
+    return (AiRouter.capabilityRejectedUntil.get(this.circuitKey(candidate)) ?? 0) > this.now().getTime()
+  }
+
+  private recordCapabilityMismatch(candidate: AiRouteCandidate) {
+    // OpenRouter catalogue is cached for fifteen minutes; do not retry this exact endpoint before refresh.
+    AiRouter.capabilityRejectedUntil.set(this.circuitKey(candidate), this.now().getTime() + 15 * 60_000)
   }
 
   private recordCircuitSuccess(candidate: AiRouteCandidate) {
@@ -431,8 +524,7 @@ export class AiRouter {
 
   private recordCircuitFailure(candidate: AiRouteCandidate, error: AiRouterError) {
     if (![
-      "AI_TIMEOUT", "AI_PROVIDER_UNAVAILABLE", "AI_PROVIDER_INVALID_RESPONSE",
-      "AI_INVALID_JSON", "AI_SCHEMA_VALIDATION_FAILED",
+      "AI_TIMEOUT", "AI_PROVIDER_UNAVAILABLE",
     ].includes(error.code)) return
     const key = this.circuitKey(candidate)
     const now = this.now().getTime()
@@ -440,7 +532,7 @@ export class AiRouter {
       (timestamp) => timestamp >= now - 10 * 60_000,
     )
     AiRouter.circuitFailures.set(key, failures)
-    if (failures.length >= 5) AiRouter.circuitOpenUntil.set(key, now + 15 * 60_000)
+    if (failures.length >= 3) AiRouter.circuitOpenUntil.set(key, now + 15 * 60_000)
   }
 
   private requestLogBase<TSchema extends z.ZodType>(

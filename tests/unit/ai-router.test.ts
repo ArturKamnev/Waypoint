@@ -120,7 +120,7 @@ describe("AI Router", () => {
     expect(result.model).toBe("primary-model")
   })
 
-  it("uses a checked fixed free structured primary for critical structured tasks", () => {
+  it("keeps Hunyuan out of the structured pool and uses it only for text", () => {
     const config = createAiRouterConfig(
       parseAiEnvironment({ AI_PROVIDER_MODE: "openrouter_free", AI_KILL_SWITCH: "false" }),
     )
@@ -129,14 +129,14 @@ describe("AI Router", () => {
       const rule = config.routingRules[taskType as keyof typeof config.routingRules]
       expect(rule.primary).toEqual({
         provider: "openrouter",
-        model: ["goal_validation", "interview_summary", "roadmap_generation", "roadmap_review", "lesson_generation", "practice_generation", "answer_evaluation", "evaluation_review"].includes(taskType)
+        model: ["goal_validation", "interview_generation", "interview_summary", "roadmap_generation", "roadmap_review", "lesson_generation", "practice_generation", "answer_evaluation", "evaluation_review"].includes(taskType)
           ? "nvidia/nemotron-3-super-120b-a12b:free"
-          : "openrouter/free",
+          : "tencent/hunyuan-a13b-instruct:free",
       })
       expect(rule.fallback).toEqual({
         provider: "openrouter",
-        model: ["goal_validation", "interview_summary", "roadmap_generation", "roadmap_review", "lesson_generation", "practice_generation", "answer_evaluation", "evaluation_review"].includes(taskType)
-          ? "tencent/hunyuan-a13b-instruct:free"
+        model: ["goal_validation", "interview_generation", "interview_summary", "roadmap_generation", "roadmap_review", "lesson_generation", "practice_generation", "answer_evaluation", "evaluation_review"].includes(taskType)
+          ? "openrouter/free"
           : "openrouter/free",
       })
     }
@@ -255,7 +255,7 @@ describe("AI Router", () => {
     })
   })
 
-  it("retries once and then falls back to the configured reserve model", async () => {
+  it("uses the next provider candidate after a provider failure", async () => {
     const config = createConfig()
     config.routingRules.goal_validation = {
       primary: { provider: "openrouter", model: "primary-model" },
@@ -272,9 +272,101 @@ describe("AI Router", () => {
 
     const result = await router.execute(createRequest("fallback-1"))
 
-    expect(unavailable.calls).toHaveLength(2)
+    expect(unavailable.calls).toHaveLength(1)
     expect(fallback.calls).toHaveLength(1)
     expect(result).toMatchObject({ provider: "openai", model: "fallback-model" })
+  })
+
+  it("reproduces the Nemotron/Hunyuan regression without sending a structured request to Hunyuan", async () => {
+    const config = createConfig()
+    config.reliabilityMode = "free_alpha"
+    config.routingRules.practice_generation = {
+      primary: { provider: "openrouter", model: "nvidia/nemotron-3-super-120b-a12b:free" },
+      fallback: { provider: "openrouter", model: "tencent/hunyuan-a13b-instruct:free" },
+      fallbacks: [{ provider: "openrouter", model: "openrouter/free" }],
+    }
+    const calls: string[] = []
+    const events: Array<{ event: string; model: string; normalizedErrorCode?: string }> = []
+    const provider = {
+      name: "openrouter",
+      async complete(request: { model: string }) {
+        calls.push(request.model)
+        if (request.model === "nvidia/nemotron-3-super-120b-a12b:free")
+          throw new AiRouterError("AI_PROVIDER_UNAVAILABLE", { retryable: true, providerStatus: 503 })
+        return { content: '{"answer":"Fallback result"}' }
+      },
+      async getModelCapabilities(model: string) {
+        const compatible = model !== "tencent/hunyuan-a13b-instruct:free"
+        return {
+          id: model,
+          promptPrice: 0,
+          completionPrice: 0,
+          supportedParameters: compatible ? ["response_format", "structured_outputs"] : ["response_format"],
+          checkedAt: new Date(),
+          structuredOutputs: compatible,
+          jsonSchema: true,
+          requireParameters: true,
+        }
+      },
+    }
+    const router = new AiRouter(config, {
+      providers: [provider],
+      usageStore: new MemoryUsageStore(),
+      logger: { info(entry) { events.push(entry) }, error(entry) { events.push(entry) } },
+    })
+
+    await expect(router.execute({
+      ...createRequest("nemotron-hunyuan-regression"),
+      taskType: "practice_generation",
+      input: {
+        messages: [{ role: "user", content: "safe prompt" }],
+        structuredOutput: { name: "practice", strict: true, schema: { type: "object" } },
+      },
+    })).resolves.toMatchObject({ model: "openrouter/free", data: { answer: "Fallback result" } })
+
+    expect(calls).toEqual(["nvidia/nemotron-3-super-120b-a12b:free", "openrouter/free"])
+    expect(events).toContainEqual(expect.objectContaining({
+      event: "ai_attempt_rejected_by_capability",
+      model: "tencent/hunyuan-a13b-instruct:free",
+      normalizedErrorCode: "AI_MODEL_CAPABILITY_MISMATCH",
+    }))
+  })
+
+  it("repairs invalid JSON once, then uses the next compatible model", async () => {
+    const config = createConfig()
+    config.routingRules.goal_validation = {
+      primary: { provider: "openrouter", model: "primary-model" },
+      fallback: { provider: "openai", model: "fallback-model" },
+    }
+    const invalid = new MockAiProvider("openrouter", async () => ({ content: "not-json" }))
+    const fallback = successProvider("openai", "Recovered")
+    const router = new AiRouter(config, { providers: [invalid, fallback], usageStore: new MemoryUsageStore() })
+
+    await expect(router.execute({
+      ...createRequest("repair-then-fallback"),
+      repair: { buildInput: () => ({ messages: [{ role: "user", content: "repair" }] }) },
+    })).resolves.toMatchObject({ provider: "openai", data: { answer: "Recovered" }, repairAttempted: true })
+    expect(invalid.calls).toHaveLength(2)
+    expect(fallback.calls).toHaveLength(1)
+  })
+
+  it("moves to the next model after a runtime unsupported-schema response", async () => {
+    const config = createConfig()
+    config.routingRules.goal_validation = {
+      primary: { provider: "openrouter", model: "schema-rejected-model" },
+      fallback: { provider: "openai", model: "fallback-model" },
+    }
+    const rejected = new MockAiProvider("openrouter", async () => {
+      throw new AiRouterError("AI_PROVIDER_UNSUPPORTED_SCHEMA", { providerStatus: 400 })
+    })
+    const fallback = successProvider("openai", "Recovered")
+    const router = new AiRouter(config, { providers: [rejected, fallback], usageStore: new MemoryUsageStore() })
+
+    await expect(router.execute(createRequest("runtime-schema-rejection"))).resolves.toMatchObject({
+      provider: "openai", data: { answer: "Recovered" },
+    })
+    expect(rejected.calls).toHaveLength(1)
+    expect(fallback.calls).toHaveLength(1)
   })
 
   it("blocks a user who has reached the daily request limit", async () => {

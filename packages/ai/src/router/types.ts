@@ -86,6 +86,8 @@ export interface AiRouterConfig {
   reliabilityMode: "stable" | "free_alpha"
 }
 
+export type AiModelPool = "structured" | "text"
+
 export interface AiRouterExecuteInput<TSchema extends z.ZodType> {
   userId: string
   projectId?: string

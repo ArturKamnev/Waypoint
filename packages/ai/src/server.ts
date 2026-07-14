@@ -16,7 +16,8 @@ export function createAiRouterFromEnvironment(
   dependencies: Pick<AiRouterDependencies, "now"> = {},
 ) {
   const environment = parseAiEnvironment(process.env)
-  const isOpenRouterFreeMode = environment.AI_PROVIDER_MODE === "openrouter_free"
+  const isOpenRouterFreeMode = environment.AI_RELIABILITY_MODE === "free_alpha" ||
+    environment.AI_PROVIDER_MODE === "openrouter_free"
   const providers = [
     ...(!isOpenRouterFreeMode && environment.OPENAI_API_KEY
       ? [new OpenAiProvider(environment.OPENAI_API_KEY)]

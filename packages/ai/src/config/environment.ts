@@ -10,7 +10,8 @@ import {
 
 export const OPENROUTER_FREE_MODEL = "openrouter/free"
 export const DEFAULT_OPENROUTER_ROADMAP_PRIMARY_MODEL = "nvidia/nemotron-3-super-120b-a12b:free"
-export const DEFAULT_OPENROUTER_FREE_SECONDARY_MODEL = "tencent/hunyuan-a13b-instruct:free"
+/** Text-only reserve. It is deliberately never included in structured routes. */
+export const DEFAULT_OPENROUTER_TEXT_MODEL = "tencent/hunyuan-a13b-instruct:free"
 
 const openRouterFreePricing: AiPricingConfig = {
   pricingVersion: "openrouter-free-2026-07",
@@ -28,24 +29,24 @@ const openRouterFreePricing: AiPricingConfig = {
 
 function createFreeAlphaRoutingRules(
   primaryModel: string,
-  secondaryModel: string,
+  textModel: string,
   freeRouterModel: string,
 ): AiRoutingRules {
-  const criticalStructuredTaskTypes = new Set<AiTaskType>([
-    "goal_validation", "interview_summary", "roadmap_generation", "roadmap_review",
+  const structuredTaskTypes = new Set<AiTaskType>([
+    "goal_validation", "interview_generation", "interview_summary", "roadmap_generation", "roadmap_review",
     "lesson_generation", "practice_generation", "answer_evaluation", "evaluation_review",
   ])
   return Object.fromEntries(
     AI_TASK_TYPES.map((taskType) => [
       taskType,
-      criticalStructuredTaskTypes.has(taskType)
+      structuredTaskTypes.has(taskType)
         ? {
-            // Critical work never delegates to the random openrouter/free router.
+            // Both candidates are capability-checked exact endpoints before a request.
             primary: { provider: "openrouter", model: primaryModel },
-            fallback: { provider: "openrouter", model: secondaryModel },
+            fallback: { provider: "openrouter", model: freeRouterModel },
           }
         : {
-            primary: { provider: "openrouter", model: freeRouterModel },
+            primary: { provider: "openrouter", model: textModel },
             fallback: { provider: "openrouter", model: freeRouterModel },
           },
     ]),
@@ -108,7 +109,7 @@ const aiEnvironmentSchema = z.object({
   AI_PROVIDER_MODE: z.enum(["standard", "openrouter_free"]).default("standard"),
   AI_RELIABILITY_MODE: z.enum(["stable", "free_alpha"]).optional(),
   OPENROUTER_ROADMAP_PRIMARY_MODEL: z.string().min(1).default(DEFAULT_OPENROUTER_ROADMAP_PRIMARY_MODEL),
-  OPENROUTER_FREE_SECONDARY_MODEL: z.string().min(1).default(DEFAULT_OPENROUTER_FREE_SECONDARY_MODEL),
+  OPENROUTER_FREE_SECONDARY_MODEL: z.string().min(1).default(DEFAULT_OPENROUTER_TEXT_MODEL),
   OPENROUTER_FREE_ROUTER_MODEL: z.string().min(1).default(OPENROUTER_FREE_MODEL),
   AI_ENABLED: z
     .enum(["true", "false"])
@@ -169,15 +170,15 @@ export function createAiRouterConfig(environment: AiEnvironment): AiRouterConfig
   const freePrimary = environment.OPENROUTER_ROADMAP_PRIMARY_MODEL === OPENROUTER_FREE_MODEL
     ? DEFAULT_OPENROUTER_ROADMAP_PRIMARY_MODEL
     : environment.OPENROUTER_ROADMAP_PRIMARY_MODEL
-  const freeSecondary = environment.OPENROUTER_FREE_SECONDARY_MODEL === OPENROUTER_FREE_MODEL
-    ? DEFAULT_OPENROUTER_FREE_SECONDARY_MODEL
+  const freeTextModel = environment.OPENROUTER_FREE_SECONDARY_MODEL === OPENROUTER_FREE_MODEL
+    ? DEFAULT_OPENROUTER_TEXT_MODEL
     : environment.OPENROUTER_FREE_SECONDARY_MODEL
 
   return {
     routingRules: isFreeAlpha
       ? createFreeAlphaRoutingRules(
           freePrimary,
-          freeSecondary,
+          freeTextModel,
           environment.OPENROUTER_FREE_ROUTER_MODEL,
         )
       : environment.AI_ROUTING_RULES!,

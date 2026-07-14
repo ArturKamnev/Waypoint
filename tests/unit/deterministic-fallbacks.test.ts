@@ -61,13 +61,15 @@ describe("Deterministic fallback factories", () => {
     expect(lesson.summary).toContain("Переменные")
   })
 
-  it("unit: creates a universal practice with a required understanding criterion", () => {
+  it("unit: creates the universal practice rubric with the required 40/30/20/10 weights", () => {
     const task = PracticeFallbackFactory.create(node)
     expect(task.rubric.criteria.reduce((total, criterion) => total + criterion.weight, 0)).toBe(100)
-    expect(task.rubric.criteria.find((criterion) => criterion.id === "understanding")).toMatchObject({
-      required: true,
-      weight: 50,
-    })
+    expect(task.rubric.criteria.map(({ id, weight }) => ({ id, weight }))).toEqual([
+      { id: "understanding", weight: 40 },
+      { id: "accuracy", weight: 30 },
+      { id: "example", weight: 20 },
+      { id: "clarity", weight: 10 },
+    ])
     expect(task.passingScore).toBe(60)
   })
 

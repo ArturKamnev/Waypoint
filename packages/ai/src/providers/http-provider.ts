@@ -50,6 +50,7 @@ export async function requestChatCompletion(
         messages: request.input.messages,
         max_tokens: request.maxOutputTokens,
         temperature: 0,
+        stream: false,
         response_format: request.input.structuredOutput
           ? {
               type: "json_schema",
@@ -59,7 +60,7 @@ export async function requestChatCompletion(
                 schema: request.input.structuredOutput.schema,
               },
             }
-          : { type: "json_object" },
+          : undefined,
         ...(request.input.requireParameters ? { provider: { require_parameters: true } } : {}),
         ...(request.input.responseHealing ? { plugins: [{ id: "response-healing" }] } : {}),
       }),
@@ -71,18 +72,29 @@ export async function requestChatCompletion(
   }
 
   if (response.status === 429) {
-    throw new AiRouterError("AI_PROVIDER_RATE_LIMIT", { retryable: true, providerStatus: 429 })
+    throw new AiRouterError("AI_PROVIDER_RATE_LIMITED", { retryable: true, providerStatus: 429, openRouterErrorCode: await errorCode(response) })
   }
   if (response.status === 401 || response.status === 403) {
-    throw new AiRouterError("AI_PROVIDER_AUTHENTICATION", { providerStatus: response.status })
+    throw new AiRouterError("AI_PROVIDER_AUTHENTICATION", { providerStatus: response.status, openRouterErrorCode: await errorCode(response) })
   }
   if (response.status === 402) {
-    throw new AiRouterError("AI_PROVIDER_PAYMENT_REQUIRED", { providerStatus: 402 })
+    throw new AiRouterError("AI_PROVIDER_PAYMENT_REQUIRED", { providerStatus: 402, openRouterErrorCode: await errorCode(response) })
   }
   if (!response.ok) {
+    const openRouterErrorCode = await errorCode(response)
+    if (
+      (response.status === 400 || response.status === 422) &&
+      /unsupported.*(schema|response_format|structured)|(?:schema|response_format|structured).*unsupported/iu.test(openRouterErrorCode ?? "")
+    ) {
+      throw new AiRouterError("AI_PROVIDER_UNSUPPORTED_SCHEMA", {
+        providerStatus: response.status,
+        openRouterErrorCode,
+      })
+    }
     throw new AiRouterError("AI_PROVIDER_UNAVAILABLE", {
       retryable: response.status >= 500,
       providerStatus: response.status,
+      openRouterErrorCode,
     })
   }
 
@@ -156,5 +168,14 @@ export async function requestChatCompletion(
     responseFormatUsed: request.input.structuredOutput ? "json_schema" : "json_object",
     strictMode: Boolean(request.input.structuredOutput?.strict),
     requireParameters: Boolean(request.input.requireParameters),
+  }
+}
+
+async function errorCode(response: Response) {
+  try {
+    const body = await response.clone().json() as { error?: { code?: unknown } }
+    return typeof body.error?.code === "string" ? body.error.code.slice(0, 120) : undefined
+  } catch {
+    return undefined
   }
 }

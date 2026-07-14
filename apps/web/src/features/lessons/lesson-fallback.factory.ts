@@ -4,8 +4,11 @@ import { lessonOutputSchema, type LessonOutput } from "./lesson.schemas"
 
 /** A short pedagogical lesson used only when every allowed AI attempt has failed. */
 export class LessonFallbackFactory {
-  static create(input: Pick<RoadmapNode, "title" | "description" | "learning_outcome">): LessonOutput {
+  static create(input: Pick<RoadmapNode, "title" | "description" | "learning_outcome"> & {
+    previousTopics?: readonly Pick<RoadmapNode, "title">[]
+  }): LessonOutput {
     const topic = input.title
+    const previousTopics = input.previousTopics?.map((node) => node.title).slice(-3) ?? []
     return lessonOutputSchema.parse({
       title: topic,
       introduction: `Это базовый резервный материал по теме «${topic}». Он поможет сделать следующий небольшой шаг и сохранить темп обучения.`,
@@ -14,6 +17,12 @@ export class LessonFallbackFactory {
         `Применить основные идеи темы в простом примере.`,
       ],
       sections: [
+        ...(previousTopics.length
+          ? [{
+              heading: "Связь с предыдущими темами",
+              content: `Перед этой темой вы изучили: ${previousTopics.join(", ")}. Используйте эти знания как опору для нового шага.`,
+            }]
+          : []),
         {
           heading: "Цель темы",
           content: `${input.learning_outcome} Начните с одного понятного действия и сверяйте результат с целью темы.`,

@@ -28,6 +28,14 @@ export interface AiProviderResponse {
 }
 
 export interface AiModelCapabilities {
+  /** Exact provider catalogue ID; aliases and base paid IDs are never inferred. */
+  id: string
+  promptPrice: number
+  completionPrice: number
+  supportedParameters: readonly string[]
+  contextLength?: number
+  expirationDate?: string
+  checkedAt: Date
   structuredOutputs: boolean
   jsonSchema: boolean
   requireParameters: boolean

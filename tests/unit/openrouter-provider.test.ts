@@ -67,19 +67,29 @@ describe("OpenRouter structured-output adapter", () => {
     } satisfies Partial<AiRouterError>)
   })
 
-  it("checks a fixed model through the documented singular model endpoint", async () => {
+  it("uses the exact endpoint entry from the documented model catalogue", async () => {
     let requestedUrl = ""
     const provider = new OpenRouterProvider("not-a-real-key", async (url) => {
       requestedUrl = String(url)
       return new Response(JSON.stringify({
-        data: {
-          id: "tencent/hy3:free",
+        data: [{
+          id: "nvidia/nemotron-3-super-120b-a12b:free",
           pricing: { prompt: "0", completion: "0" },
-          supported_parameters: ["structured_outputs"],
-        },
+          supported_parameters: ["structured_outputs", "response_format"],
+          context_length: 32_000,
+          top_provider: { max_completion_tokens: 4_000 },
+        }],
       }), { status: 200, headers: { "Content-Type": "application/json" } })
     })
-    await expect(provider.isStructuredOutputModelAvailable("tencent/hy3:free", new AbortController().signal)).resolves.toBe(true)
-    expect(requestedUrl).toBe("https://openrouter.ai/api/v1/model/tencent/hy3%3Afree")
+    await expect(provider.isStructuredOutputModelAvailable("nvidia/nemotron-3-super-120b-a12b:free", new AbortController().signal)).resolves.toBe(true)
+    expect(requestedUrl).toBe("https://openrouter.ai/api/v1/models")
+  })
+
+  it("classifies a runtime unsupported schema response without calling it an invalid response", async () => {
+    const { provider } = providerWithBody({ error: { code: "unsupported_response_format_schema" } }, 400)
+    await expect(provider.complete(request())).rejects.toMatchObject({
+      code: "AI_PROVIDER_UNSUPPORTED_SCHEMA",
+      openRouterErrorCode: "unsupported_response_format_schema",
+    } satisfies Partial<AiRouterError>)
   })
 })
