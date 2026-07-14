@@ -273,6 +273,10 @@ export type Database = {
           ai_request_id: string
           content: Json
           created_at: string
+          failure_code: string | null
+          generation_completed_at: string | null
+          generation_started_at: string | null
+          attempt_count: number
           generation_version: number
           id: string
           model: string | null
@@ -290,6 +294,10 @@ export type Database = {
           ai_request_id: string
           content?: Json
           created_at?: string
+          failure_code?: string | null
+          generation_completed_at?: string | null
+          generation_started_at?: string | null
+          attempt_count?: number
           generation_version?: number
           id?: string
           model?: string | null
@@ -307,6 +315,10 @@ export type Database = {
           ai_request_id?: string
           content?: Json
           created_at?: string
+          failure_code?: string | null
+          generation_completed_at?: string | null
+          generation_started_at?: string | null
+          attempt_count?: number
           generation_version?: number
           id?: string
           model?: string | null
@@ -455,6 +467,10 @@ export type Database = {
           archived_at: string | null
           content: Json
           created_at: string
+          failure_code: string | null
+          generation_completed_at: string | null
+          generation_started_at: string | null
+          attempt_count: number
           evaluation_strategy: string
           generation_version: number
           id: string
@@ -479,6 +495,10 @@ export type Database = {
           archived_at?: string | null
           content?: Json
           created_at?: string
+          failure_code?: string | null
+          generation_completed_at?: string | null
+          generation_started_at?: string | null
+          attempt_count?: number
           evaluation_strategy?: string
           generation_version?: number
           id?: string
@@ -503,6 +523,10 @@ export type Database = {
           archived_at?: string | null
           content?: Json
           created_at?: string
+          failure_code?: string | null
+          generation_completed_at?: string | null
+          generation_started_at?: string | null
+          attempt_count?: number
           evaluation_strategy?: string
           generation_version?: number
           id?: string
@@ -586,8 +610,14 @@ export type Database = {
       project_interviews: {
         Row: {
           answers: Json
+          actual_model: string | null
+          attempt_count: number
           completed_at: string | null
           created_at: string
+          failure_code: string | null
+          generation_completed_at: string | null
+          generation_request_id: string | null
+          generation_started_at: string | null
           id: string
           learning_profile: Json
           project_id: string
@@ -600,8 +630,14 @@ export type Database = {
         }
         Insert: {
           answers?: Json
+          actual_model?: string | null
+          attempt_count?: number
           completed_at?: string | null
           created_at?: string
+          failure_code?: string | null
+          generation_completed_at?: string | null
+          generation_request_id?: string | null
+          generation_started_at?: string | null
           id?: string
           learning_profile?: Json
           project_id: string
@@ -614,8 +650,14 @@ export type Database = {
         }
         Update: {
           answers?: Json
+          actual_model?: string | null
+          attempt_count?: number
           completed_at?: string | null
           created_at?: string
+          failure_code?: string | null
+          generation_completed_at?: string | null
+          generation_request_id?: string | null
+          generation_started_at?: string | null
           id?: string
           learning_profile?: Json
           project_id?: string
@@ -747,10 +789,16 @@ export type Database = {
       roadmaps: {
         Row: {
           accepted_at: string | null
+          actual_model: string | null
+          attempt_count: number
           created_at: string
           description: string
           estimated_weeks: number
           generation_metadata: Json
+          generation_completed_at: string | null
+          generation_request_id: string | null
+          generation_started_at: string | null
+          failure_code: string | null
           id: string
           project_id: string
           status: string
@@ -761,10 +809,16 @@ export type Database = {
         }
         Insert: {
           accepted_at?: string | null
+          actual_model?: string | null
+          attempt_count?: number
           created_at?: string
           description: string
           estimated_weeks: number
           generation_metadata?: Json
+          generation_completed_at?: string | null
+          generation_request_id?: string | null
+          generation_started_at?: string | null
+          failure_code?: string | null
           id?: string
           project_id: string
           status?: string
@@ -775,10 +829,16 @@ export type Database = {
         }
         Update: {
           accepted_at?: string | null
+          actual_model?: string | null
+          attempt_count?: number
           created_at?: string
           description?: string
           estimated_weeks?: number
           generation_metadata?: Json
+          generation_completed_at?: string | null
+          generation_request_id?: string | null
+          generation_started_at?: string | null
+          failure_code?: string | null
           id?: string
           project_id?: string
           status?: string

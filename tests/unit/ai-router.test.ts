@@ -129,11 +129,16 @@ describe("AI Router", () => {
       const rule = config.routingRules[taskType as keyof typeof config.routingRules]
       expect(rule.primary).toEqual({
         provider: "openrouter",
-        model: ["roadmap_generation", "lesson_generation", "practice_generation", "answer_evaluation"].includes(taskType)
+        model: ["goal_validation", "interview_summary", "roadmap_generation", "roadmap_review", "lesson_generation", "practice_generation", "answer_evaluation", "evaluation_review"].includes(taskType)
           ? "nvidia/nemotron-3-super-120b-a12b:free"
           : "openrouter/free",
       })
-      expect(rule.fallback).toEqual({ provider: "openrouter", model: "openrouter/free" })
+      expect(rule.fallback).toEqual({
+        provider: "openrouter",
+        model: ["goal_validation", "interview_summary", "roadmap_generation", "roadmap_review", "lesson_generation", "practice_generation", "answer_evaluation", "evaluation_review"].includes(taskType)
+          ? "tencent/hunyuan-a13b-instruct:free"
+          : "openrouter/free",
+      })
     }
     expect(config.pricing.models["openrouter:openrouter/free"]).toMatchObject({
       inputUsdPerMillionTokens: 0,
@@ -152,6 +157,7 @@ describe("AI Router", () => {
     expect(config.routingRules.lesson_generation.primary.model).toBe("nvidia/nemotron-3-super-120b-a12b:free")
     expect(config.routingRules.practice_generation.primary.model).toBe("nvidia/nemotron-3-super-120b-a12b:free")
     expect(config.routingRules.answer_evaluation.primary.model).toBe("nvidia/nemotron-3-super-120b-a12b:free")
+    expect(config.routingRules.goal_validation.primary.model).toBe("nvidia/nemotron-3-super-120b-a12b:free")
   })
 
   it("returns a validated structured response", async () => {

@@ -102,6 +102,10 @@ export function ProjectSetupFlow({
       return
     }
     applyInterview(result.interview)
+    if (result.message) {
+      toast.success(result.message)
+      return
+    }
     if (result.interview.status === "questions_ready") toast.success("Вопросы подготовлены.")
   }
 
@@ -127,6 +131,10 @@ export function ProjectSetupFlow({
       return
     }
     applyInterview(result.interview)
+    if (result.message) {
+      toast.success(result.message)
+      return
+    }
     toast.success("Профиль обучения готов.")
   }
 

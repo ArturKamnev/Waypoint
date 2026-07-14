@@ -52,6 +52,8 @@ export interface AiRouteCandidate {
 export interface AiRoutingRule {
   primary: AiRouteCandidate
   fallback?: AiRouteCandidate | undefined
+  /** Ordered server-side candidates. The router never calls more than three per operation. */
+  fallbacks?: readonly AiRouteCandidate[] | undefined
 }
 
 export type AiRoutingRules = Record<AiTaskType, AiRoutingRule>
@@ -73,12 +75,15 @@ export interface AiRouterLimits {
   maxGlobalDailyBudgetUsd: number
   maxEstimatedRequestCostUsd: number
   timeoutMs: number
+  taskTimeoutMs: Partial<Record<AiTaskType, number>>
+  circuitBreakerEnabled?: boolean
 }
 
 export interface AiRouterConfig {
   routingRules: AiRoutingRules
   pricing: AiPricingConfig
   limits: AiRouterLimits
+  reliabilityMode: "stable" | "free_alpha"
 }
 
 export interface AiRouterExecuteInput<TSchema extends z.ZodType> {
@@ -95,6 +100,8 @@ export interface AiRouterExecuteInput<TSchema extends z.ZodType> {
   /** One bounded repair for JSON that parses but fails the output contract. */
   repair?: AiStructuredOutputRepair
   domainValidator?: AiDomainValidator<TSchema>
+  /** Learner-facing structured output must pass this check before persistence. */
+  languageValidator?: (data: z.output<TSchema>) => boolean
 }
 
 export interface AiRouterResult<TSchema extends z.ZodType> {

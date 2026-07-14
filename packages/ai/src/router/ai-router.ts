@@ -37,6 +37,8 @@ interface ProviderAttempt {
 }
 
 export class AiRouter {
+  private static readonly circuitFailures = new Map<string, number[]>()
+  private static readonly circuitOpenUntil = new Map<string, number>()
   private readonly providers: Map<AiProviderName, AiProvider>
   private readonly inFlightRequestIds = new Set<string>()
   private readonly now: () => Date
@@ -68,14 +70,20 @@ export class AiRouter {
       await this.assertRequestAllowed(input, startedAt)
 
       const rule = this.config.routingRules[input.taskType]
-      const candidates = rule.fallback ? [rule.primary, rule.fallback] : [rule.primary]
+      const candidates = [rule.primary, ...(rule.fallback ? [rule.fallback] : []), ...(rule.fallbacks ?? [])].slice(0, 3)
       let lastError: AiRouterError | undefined
       let compactRetryUsed = false
+      let providerCalls = 0
 
       for (const candidate of candidates) {
         let activeInput = input.input
         for (let retry = 0; retry < 2; retry += 1) {
           try {
+            if (providerCalls >= 3) break
+            if (this.config.limits.circuitBreakerEnabled && this.isCircuitOpen(candidate)) {
+              lastError = new AiRouterError("AI_PROVIDER_UNAVAILABLE")
+              break
+            }
             attemptForLog = {
               candidate,
               provider: candidate.provider,
@@ -91,17 +99,14 @@ export class AiRouter {
               attempt: retry + 1,
             })
             const provider = this.providers.get(candidate.provider)
-            if (
-              activeInput.structuredOutput &&
-              provider?.isStructuredOutputModelAvailable &&
-              !(await provider.isStructuredOutputModelAvailable(candidate.model, new AbortController().signal))
-            ) {
+            if (activeInput.structuredOutput && !(await this.supportsStructuredOutput(provider, candidate, activeInput))) {
               this.log("info", {
                 event: "warning", requestId: input.requestId, taskType: input.taskType,
                 provider: candidate.provider, model: candidate.model, errorCode: "AI_PROVIDER_UNSUPPORTED_SCHEMA",
               })
               break
             }
+            providerCalls += 1
             const attempt = await this.executeProviderAttempt(candidate, { ...input, input: activeInput })
             attemptForLog = attempt
             this.log("info", {
@@ -138,6 +143,8 @@ export class AiRouter {
                 zodIssuePaths: issuePaths,
               })
               try {
+                if (providerCalls >= 3) throw new AiRouterError("AI_SCHEMA_VALIDATION_FAILED")
+                providerCalls += 1
                 const repair = await this.executeProviderAttempt(candidate, {
                   ...input,
                   input: input.repair.buildInput(parsedJson, issuePaths),
@@ -158,6 +165,27 @@ export class AiRouter {
             }
             if (!validated.success) {
               throw new AiRouterError("AI_SCHEMA_VALIDATION_FAILED")
+            }
+            if (input.languageValidator && !input.languageValidator(validated.data)) {
+              if (repairAttempted || providerCalls >= 3) throw new AiRouterError("AI_INVALID_OUTPUT")
+              repairAttempted = true
+              this.log("info", {
+                event: "warning", requestId: input.requestId, taskType: input.taskType,
+                provider: candidate.provider, model: candidate.model, repairAttempted: true,
+                errorCode: "AI_INVALID_OUTPUT",
+              })
+              providerCalls += 1
+              const languageRepair = await this.executeProviderAttempt(candidate, {
+                ...input,
+                input: buildLanguageRepairInput(activeInput, parsedJson),
+              })
+              attemptForLog = languageRepair
+              const languageJson = languageRepair.structuredOutput ?? this.parseResponseJson(languageRepair.content ?? "")
+              validated = input.outputSchema.safeParse(languageJson)
+              if (!validated.success || !input.languageValidator(validated.data)) {
+                throw new AiRouterError("AI_INVALID_OUTPUT")
+              }
+              Object.assign(attempt, languageRepair)
             }
             if (input.domainValidator) {
               const issues = input.domainValidator.validate(validated.data)
@@ -206,6 +234,7 @@ export class AiRouter {
               latencyMs,
               repairAttempted,
             })
+            if (this.config.limits.circuitBreakerEnabled) this.recordCircuitSuccess(attempt.candidate)
             return result
           } catch (error) {
             const normalized = normalizeAiError(error)
@@ -233,12 +262,20 @@ export class AiRouter {
               })
             }
             lastError = normalized
+            if (this.config.limits.circuitBreakerEnabled) this.recordCircuitFailure(candidate, normalized)
             if (normalized.code === "AI_OUTPUT_TRUNCATED" && input.compactRetryInput && !compactRetryUsed) {
               compactRetryUsed = true
               activeInput = input.compactRetryInput
               continue
             }
+            if (
+              normalized.code === "AI_PROVIDER_AUTHENTICATION" ||
+              normalized.code === "AI_PROVIDER_PAYMENT_REQUIRED"
+            ) {
+              throw normalized
+            }
             if (!normalized.retryable) break
+            if (retry === 0) await shortBackoff()
           }
         }
       }
@@ -315,7 +352,7 @@ export class AiRouter {
           maxOutputTokens: input.input.maxOutputTokens ?? this.config.limits.maxOutputTokens,
           signal,
         }),
-      this.config.limits.timeoutMs,
+      this.config.limits.taskTimeoutMs?.[input.taskType] ?? this.config.limits.timeoutMs,
     )
     const inputTokens = response.usage?.inputTokens ?? 0
     const outputTokens = response.usage?.outputTokens ?? 0
@@ -352,6 +389,58 @@ export class AiRouter {
   private initialAttempt(taskType: keyof AiRouterConfig["routingRules"]): ProviderAttempt {
     const candidate = this.config.routingRules[taskType].primary
     return { candidate, provider: candidate.provider, inputTokens: 0, outputTokens: 0 }
+  }
+
+  private async supportsStructuredOutput(
+    provider: AiProvider | undefined,
+    candidate: AiRouteCandidate,
+    taskInput: AiRouterExecuteInput<z.ZodType>["input"],
+  ) {
+    if (!provider) return false
+    const signal = new AbortController().signal
+    if (provider.getModelCapabilities) {
+      const capabilities = await provider.getModelCapabilities(candidate.model, signal)
+      return Boolean(
+        capabilities?.structuredOutputs &&
+          capabilities.jsonSchema &&
+          (!taskInput.requireParameters || capabilities.requireParameters) &&
+          (capabilities.maxOutputTokens === undefined ||
+            (taskInput.maxOutputTokens ?? this.config.limits.maxOutputTokens) <= capabilities.maxOutputTokens),
+      )
+    }
+    return provider.isStructuredOutputModelAvailable
+      ? provider.isStructuredOutputModelAvailable(candidate.model, signal)
+      // Test-only providers are deliberately in-process and have no external catalogue.
+      // All production providers registered by the server factory implement a capability check.
+      : true
+  }
+
+  private circuitKey(candidate: AiRouteCandidate) {
+    return `${candidate.provider}:${candidate.model}`
+  }
+
+  private isCircuitOpen(candidate: AiRouteCandidate) {
+    const openUntil = AiRouter.circuitOpenUntil.get(this.circuitKey(candidate)) ?? 0
+    return openUntil > this.now().getTime()
+  }
+
+  private recordCircuitSuccess(candidate: AiRouteCandidate) {
+    AiRouter.circuitFailures.delete(this.circuitKey(candidate))
+    AiRouter.circuitOpenUntil.delete(this.circuitKey(candidate))
+  }
+
+  private recordCircuitFailure(candidate: AiRouteCandidate, error: AiRouterError) {
+    if (![
+      "AI_TIMEOUT", "AI_PROVIDER_UNAVAILABLE", "AI_PROVIDER_INVALID_RESPONSE",
+      "AI_INVALID_JSON", "AI_SCHEMA_VALIDATION_FAILED",
+    ].includes(error.code)) return
+    const key = this.circuitKey(candidate)
+    const now = this.now().getTime()
+    const failures = [...(AiRouter.circuitFailures.get(key) ?? []), now].filter(
+      (timestamp) => timestamp >= now - 10 * 60_000,
+    )
+    AiRouter.circuitFailures.set(key, failures)
+    if (failures.length >= 5) AiRouter.circuitOpenUntil.set(key, now + 15 * 60_000)
   }
 
   private requestLogBase<TSchema extends z.ZodType>(
@@ -459,4 +548,23 @@ function withTimeout<T>(
       },
     )
   })
+}
+
+function buildLanguageRepairInput(input: AiRouterExecuteInput<z.ZodType>["input"], invalidOutput: unknown) {
+  return {
+    messages: [
+      {
+        role: "system" as const,
+        content: "Верни только исправленный JSON по исходной схеме. Все объяснения, заголовки и описания должны быть только на русском языке. Не меняй структуру и не добавляй поля.",
+      },
+      { role: "user" as const, content: JSON.stringify(invalidOutput) },
+    ],
+    ...(input.structuredOutput ? { structuredOutput: input.structuredOutput } : {}),
+    ...(input.requireParameters === undefined ? {} : { requireParameters: input.requireParameters }),
+    ...(input.maxOutputTokens === undefined ? {} : { maxOutputTokens: input.maxOutputTokens }),
+  }
+}
+
+function shortBackoff() {
+  return new Promise<void>((resolve) => setTimeout(resolve, 250))
 }

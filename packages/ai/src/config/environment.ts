@@ -10,6 +10,7 @@ import {
 
 export const OPENROUTER_FREE_MODEL = "openrouter/free"
 export const DEFAULT_OPENROUTER_ROADMAP_PRIMARY_MODEL = "nvidia/nemotron-3-super-120b-a12b:free"
+export const DEFAULT_OPENROUTER_FREE_SECONDARY_MODEL = "tencent/hunyuan-a13b-instruct:free"
 
 const openRouterFreePricing: AiPricingConfig = {
   pricingVersion: "openrouter-free-2026-07",
@@ -25,28 +26,26 @@ const openRouterFreePricing: AiPricingConfig = {
   },
 }
 
-function createOpenRouterFreeRoutingRules(freeRouterModel: string): AiRoutingRules {
-  const structuredTaskTypes = new Set<AiTaskType>([
-    "roadmap_generation",
-    "lesson_generation",
-    "practice_generation",
-    "answer_evaluation",
+function createFreeAlphaRoutingRules(
+  primaryModel: string,
+  secondaryModel: string,
+  freeRouterModel: string,
+): AiRoutingRules {
+  const criticalStructuredTaskTypes = new Set<AiTaskType>([
+    "goal_validation", "interview_summary", "roadmap_generation", "roadmap_review",
+    "lesson_generation", "practice_generation", "answer_evaluation", "evaluation_review",
   ])
-  // In the free mode this is intentionally fixed: an environment override must not turn
-  // a critical structured task back into the random free-model router.
-  const structuredPrimaryModel = DEFAULT_OPENROUTER_ROADMAP_PRIMARY_MODEL
   return Object.fromEntries(
     AI_TASK_TYPES.map((taskType) => [
       taskType,
-      structuredTaskTypes.has(taskType)
+      criticalStructuredTaskTypes.has(taskType)
         ? {
-            primary: { provider: "openrouter", model: structuredPrimaryModel },
-            fallback: { provider: "openrouter", model: freeRouterModel },
+            // Critical work never delegates to the random openrouter/free router.
+            primary: { provider: "openrouter", model: primaryModel },
+            fallback: { provider: "openrouter", model: secondaryModel },
           }
         : {
             primary: { provider: "openrouter", model: freeRouterModel },
-            // The OpenRouter Free Models Router selects an available free model per request.
-            // Retrying it as the fallback gives the operation another independently routed model.
             fallback: { provider: "openrouter", model: freeRouterModel },
           },
     ]),
@@ -61,6 +60,7 @@ const routeCandidateSchema = z.object({
 const routingRuleSchema = z.object({
   primary: routeCandidateSchema,
   fallback: routeCandidateSchema.optional(),
+  fallbacks: z.array(routeCandidateSchema).min(1).max(2).optional(),
 })
 
 const routingRulesSchema = z
@@ -106,7 +106,9 @@ function jsonEnvironmentValue<TSchema extends z.ZodType>(schema: TSchema) {
 
 const aiEnvironmentSchema = z.object({
   AI_PROVIDER_MODE: z.enum(["standard", "openrouter_free"]).default("standard"),
+  AI_RELIABILITY_MODE: z.enum(["stable", "free_alpha"]).optional(),
   OPENROUTER_ROADMAP_PRIMARY_MODEL: z.string().min(1).default(DEFAULT_OPENROUTER_ROADMAP_PRIMARY_MODEL),
+  OPENROUTER_FREE_SECONDARY_MODEL: z.string().min(1).default(DEFAULT_OPENROUTER_FREE_SECONDARY_MODEL),
   OPENROUTER_FREE_ROUTER_MODEL: z.string().min(1).default(OPENROUTER_FREE_MODEL),
   AI_ENABLED: z
     .enum(["true", "false"])
@@ -130,7 +132,9 @@ const aiEnvironmentSchema = z.object({
     .default("false")
     .transform((value) => value === "true"),
 }).superRefine((environment, context) => {
-  if (environment.AI_PROVIDER_MODE !== "standard") return
+  const reliabilityMode = environment.AI_RELIABILITY_MODE ??
+    (environment.AI_PROVIDER_MODE === "openrouter_free" ? "free_alpha" : "stable")
+  if (reliabilityMode !== "stable") return
 
   if (!environment.AI_ROUTING_RULES) {
     context.addIssue({
@@ -159,13 +163,25 @@ export function safeParseAiEnvironment(input: unknown) {
 }
 
 export function createAiRouterConfig(environment: AiEnvironment): AiRouterConfig {
-  const isOpenRouterFreeMode = environment.AI_PROVIDER_MODE === "openrouter_free"
+  const reliabilityMode = environment.AI_RELIABILITY_MODE ??
+    (environment.AI_PROVIDER_MODE === "openrouter_free" ? "free_alpha" : "stable")
+  const isFreeAlpha = reliabilityMode === "free_alpha"
+  const freePrimary = environment.OPENROUTER_ROADMAP_PRIMARY_MODEL === OPENROUTER_FREE_MODEL
+    ? DEFAULT_OPENROUTER_ROADMAP_PRIMARY_MODEL
+    : environment.OPENROUTER_ROADMAP_PRIMARY_MODEL
+  const freeSecondary = environment.OPENROUTER_FREE_SECONDARY_MODEL === OPENROUTER_FREE_MODEL
+    ? DEFAULT_OPENROUTER_FREE_SECONDARY_MODEL
+    : environment.OPENROUTER_FREE_SECONDARY_MODEL
 
   return {
-    routingRules: isOpenRouterFreeMode
-      ? createOpenRouterFreeRoutingRules(environment.OPENROUTER_FREE_ROUTER_MODEL)
+    routingRules: isFreeAlpha
+      ? createFreeAlphaRoutingRules(
+          freePrimary,
+          freeSecondary,
+          environment.OPENROUTER_FREE_ROUTER_MODEL,
+        )
       : environment.AI_ROUTING_RULES!,
-    pricing: isOpenRouterFreeMode ? openRouterFreePricing : environment.AI_MODEL_PRICING!,
+    pricing: isFreeAlpha ? openRouterFreePricing : environment.AI_MODEL_PRICING!,
     limits: {
       enabled: environment.AI_ENABLED && !environment.AI_KILL_SWITCH,
       maxUserRequestsPerDay: environment.AI_MAX_USER_REQUESTS_PER_DAY,
@@ -173,7 +189,21 @@ export function createAiRouterConfig(environment: AiEnvironment): AiRouterConfig
       maxGlobalDailyBudgetUsd: environment.AI_MAX_GLOBAL_DAILY_BUDGET_USD,
       maxEstimatedRequestCostUsd: environment.AI_MAX_ESTIMATED_REQUEST_COST_USD,
       timeoutMs: environment.AI_TIMEOUT_MS,
+      taskTimeoutMs: {
+        goal_validation: 25_000,
+        interview_generation: 30_000,
+        interview_summary: 30_000,
+        roadmap_generation: 55_000,
+        roadmap_review: 45_000,
+        lesson_generation: 55_000,
+        practice_generation: 40_000,
+        answer_evaluation: 40_000,
+        evaluation_review: 40_000,
+        hint_generation: 25_000,
+      },
+      circuitBreakerEnabled: true,
     },
+    reliabilityMode,
   }
 }
 

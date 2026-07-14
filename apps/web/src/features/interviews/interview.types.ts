@@ -14,6 +14,7 @@ export interface ProjectInterviewView {
   questions: InterviewQuestion[]
   answers: InterviewAnswers
   learningProfile: LearningProfileOutput | null
+  usedFallback: boolean
 }
 
 export type InterviewActionResult =

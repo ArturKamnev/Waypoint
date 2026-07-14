@@ -27,9 +27,18 @@ export interface AiProviderResponse {
   requireParameters?: boolean | undefined
 }
 
+export interface AiModelCapabilities {
+  structuredOutputs: boolean
+  jsonSchema: boolean
+  requireParameters: boolean
+  maxOutputTokens?: number
+}
+
 export interface AiProvider {
   readonly name: AiProviderName
   complete(request: AiProviderRequest): Promise<AiProviderResponse>
   /** Returns false only when a configured model cannot meet this structured request. */
   isStructuredOutputModelAvailable?(model: string, signal: AbortSignal): Promise<boolean>
+  /** Runtime catalogue check. Implementations must fail closed for unknown structured models. */
+  getModelCapabilities?(model: string, signal: AbortSignal): Promise<AiModelCapabilities | null>
 }

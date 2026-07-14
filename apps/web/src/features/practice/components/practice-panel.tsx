@@ -59,7 +59,12 @@ export function PracticePanel({ projectId, nodeId }: { projectId: string; nodeId
   const [result, setResult] = useState<PracticeActionResult | null>(null)
   const [pending, startTransition] = useTransition()
   const load = useCallback(
-    () => startTransition(async () => setResult(await ensurePracticeTaskAction(projectId, nodeId))),
+    () =>
+      startTransition(async () => {
+        const next = await ensurePracticeTaskAction(projectId, nodeId)
+        setResult(next)
+        if (next.status === "ready" && next.message) toast.success(next.message)
+      }),
     [nodeId, projectId],
   )
   useEffect(() => {

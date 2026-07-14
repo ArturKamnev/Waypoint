@@ -34,11 +34,12 @@ import {
   type RoadmapEdgeType,
   type RoadmapNodeType,
 } from "@learn2future/core"
-import { AiRouterError, createAiRouterFromEnvironment } from "@learn2future/ai/server"
+import { AiRouterError, executeStructuredAiTask } from "@learn2future/ai/server"
 
+import { fallbackFailureCode, shouldUseDeterministicFallback } from "../ai/deterministic-fallback"
 import { learningProfileOutputSchema } from "../interviews/interview.schemas"
-import { hasRussianLearnerContent } from "../ai/russian-content"
 import { projectIdSchema } from "../projects/project.schema"
+import { RoadmapFallbackFactory } from "./roadmap-fallback.factory"
 import {
   buildRoadmapGenerationInput,
   buildCompactRoadmapGenerationInput,
@@ -150,6 +151,7 @@ export async function generateRoadmapAction(
         promptVersion: ROADMAP_PROMPT_VERSION,
         schemaVersion: ROADMAP_SCHEMA_VERSION,
       } satisfies Json,
+      generationRequestId: requestId,
     })
     if (reservationError || !roadmap) {
       const { data: concurrentRoadmap } = await getLatestRoadmapForProject(
@@ -162,8 +164,7 @@ export async function generateRoadmapAction(
       throw new Error("Could not reserve roadmap generation")
     }
 
-    const router = createAiRouterFromEnvironment(createSupabaseAiUsageStore(trustedClient))
-    const generated = await router.execute({
+    const generated = await executeStructuredAiTask(createSupabaseAiUsageStore(trustedClient), {
       userId: user.id,
       projectId: project.id,
       taskType: "roadmap_generation",
@@ -177,7 +178,7 @@ export async function generateRoadmapAction(
       schemaVersion: ROADMAP_SCHEMA_VERSION,
     })
     const reviewed = paidReviewEnabled()
-      ? await router.execute({
+      ? await executeStructuredAiTask(createSupabaseAiUsageStore(trustedClient), {
           userId: user.id,
           projectId: project.id,
           taskType: "roadmap_review",
@@ -189,9 +190,6 @@ export async function generateRoadmapAction(
         })
       : null
     const finalRoadmap = reviewed?.data ?? generated.data
-    if (!hasRussianLearnerContent(finalRoadmap)) {
-      throw new AiRouterError("AI_SCHEMA_VALIDATION_FAILED")
-    }
     const temporaryIdToIndex = new Map(
       finalRoadmap.nodes.map((node, index) => [node.temporaryId, index]),
     )
@@ -221,6 +219,9 @@ export async function generateRoadmapAction(
       title: finalRoadmap.title,
       description: finalRoadmap.description,
       estimated_weeks: finalRoadmap.estimatedWeeks,
+      generation_completed_at: new Date().toISOString(),
+      failure_code: null,
+      actual_model: generated.model,
       generation_metadata: {
         state: "ready",
         promptVersion: ROADMAP_PROMPT_VERSION,
@@ -249,6 +250,75 @@ export async function generateRoadmapAction(
     }
   } catch (cause) {
     const { data: reserved } = await getLatestRoadmapForProject(supabase, user.id, project.id)
+    if (
+      reserved &&
+      reserved.generation_metadata &&
+      isGenerating(reserved.generation_metadata) &&
+      shouldUseDeterministicFallback(cause)
+    ) {
+      try {
+        const fallback = RoadmapFallbackFactory.create({ project, profile: profile.data })
+        const temporaryIdToIndex = new Map(
+          fallback.nodes.map((node, index) => [node.temporaryId, index]),
+        )
+        const { error: graphError } = await replaceRoadmapGraphFromServer(
+          trustedClient,
+          reserved.id,
+          fallback.nodes.map((node, index) => ({
+            roadmapId: reserved.id,
+            title: node.title,
+            description: node.description,
+            learningOutcome: node.learningOutcome,
+            difficulty: node.difficulty,
+            estimatedMinutes: node.estimatedMinutes,
+            type: node.type,
+            orderIndex: node.orderIndex,
+            positionX: (index % 4) * 280,
+            positionY: Math.floor(index / 4) * 190,
+          })),
+          fallback.edges.map((edge) => ({
+            sourceIndex: temporaryIdToIndex.get(edge.sourceTemporaryId) ?? -1,
+            targetIndex: temporaryIdToIndex.get(edge.targetTemporaryId) ?? -1,
+            type: edge.type,
+          })),
+        )
+        if (graphError) throw graphError
+        const { error: updateError } = await updateRoadmapFromServer(trustedClient, reserved.id, {
+          title: fallback.title,
+          description: fallback.description,
+          estimated_weeks: fallback.estimatedWeeks,
+          generation_completed_at: new Date().toISOString(),
+          failure_code: fallbackFailureCode(cause),
+          actual_model: "deterministic_fallback",
+          generation_metadata: {
+            state: "fallback_ready",
+            promptVersion: ROADMAP_PROMPT_VERSION,
+            schemaVersion: ROADMAP_SCHEMA_VERSION,
+            generationRequestId: requestId,
+            actualModel: "deterministic_fallback",
+            fallbackUsed: true,
+            nodeCount: fallback.nodes.length,
+            edgeCount: fallback.edges.length,
+          } satisfies Json,
+        })
+        if (updateError) throw updateError
+        const { error: projectStateError } = await updateLearningProjectState(
+          supabase,
+          user.id,
+          project.id,
+          { status: "roadmap_review", archived_at: null, deleted_at: null },
+        )
+        if (projectStateError) throw projectStateError
+        revalidateRoadmapPaths(project.id)
+        return {
+          status: "success",
+          message:
+            "AI временно недоступен, поэтому сохранён базовый резервный учебный план. Его можно отредактировать перед принятием.",
+        }
+      } catch {
+        // A persistence failure is handled below and never reported as a successful fallback.
+      }
+    }
     if (reserved && reserved.generation_metadata && isGenerating(reserved.generation_metadata)) {
       await updateRoadmapFromServer(trustedClient, reserved.id, {
         generation_metadata: {
@@ -257,6 +327,8 @@ export async function generateRoadmapAction(
           schemaVersion: ROADMAP_SCHEMA_VERSION,
           ...(cause instanceof AiRouterError ? { errorCode: cause.code } : {}),
         } satisfies Json,
+        generation_completed_at: new Date().toISOString(),
+        failure_code: cause instanceof AiRouterError ? cause.code : "AI_PERSISTENCE_FAILED",
       })
     }
     return error(getRoadmapErrorMessage(cause, requestId))

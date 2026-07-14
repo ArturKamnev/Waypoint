@@ -1,4 +1,5 @@
 import "server-only"
+import type { z } from "zod"
 
 import {
   createAiRouterConfig,
@@ -8,7 +9,7 @@ import { createConsoleAiOperationLogger } from "./logging/ai-operation-logger"
 import { OpenAiProvider } from "./providers/openai-provider"
 import { OpenRouterProvider } from "./providers/openrouter-provider"
 import { AiRouter, type AiRouterDependencies } from "./router/ai-router"
-import type { AiUsageStore } from "./router/types"
+import type { AiRouterExecuteInput, AiUsageStore } from "./router/types"
 
 export function createAiRouterFromEnvironment(
   usageStore: AiUsageStore,
@@ -31,6 +32,32 @@ export function createAiRouterFromEnvironment(
     usageStore,
     logger: createConsoleAiOperationLogger(),
   })
+}
+
+/** The sole feature-facing entry point for a validated structured AI task. */
+export async function executeStructuredAiTask<TSchema extends z.ZodType>(
+  usageStore: AiUsageStore,
+  input: AiRouterExecuteInput<TSchema>,
+) {
+  return createAiRouterFromEnvironment(usageStore).execute({
+    ...input,
+    languageValidator: input.languageValidator ?? isRussianLearnerContent,
+  })
+}
+
+/** Rejects materially English learner prose while intentionally ignoring IDs and code. */
+export function isRussianLearnerContent(value: unknown): boolean {
+  const text = collectLearnerText(value)
+  const cyrillic = (text.match(/[А-Яа-яЁё]/g) ?? []).length
+  const latin = (text.match(/[A-Za-z]/g) ?? []).length
+  return cyrillic >= 24 && cyrillic * 2 >= latin
+}
+
+function collectLearnerText(value: unknown, key = ""): string {
+  if (typeof value === "string") return ["code", "language", "id", "temporaryId"].includes(key) ? "" : value
+  if (Array.isArray(value)) return value.map((entry) => collectLearnerText(entry, key)).join(" ")
+  if (!value || typeof value !== "object") return ""
+  return Object.entries(value).map(([entryKey, entryValue]) => collectLearnerText(entryValue, entryKey)).join(" ")
 }
 
 export {

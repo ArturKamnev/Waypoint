@@ -72,6 +72,7 @@ export function LessonWorkspace({
         const next = await ensureLessonAction(projectId, nodeId)
         setResult(next)
         if (next.status === "error") toast.error(next.message)
+        else if (next.status === "ready" && next.message) toast.success(next.message)
       }),
     [projectId, nodeId],
   )

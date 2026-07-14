@@ -21,11 +21,12 @@ import {
   createServerSupabaseClient,
   createServiceSupabaseClient,
 } from "@learn2future/database/server"
-import { AiRouterError, createAiRouterFromEnvironment } from "@learn2future/ai/server"
+import { AiRouterError, executeStructuredAiTask } from "@learn2future/ai/server"
 
+import { fallbackFailureCode, shouldUseDeterministicFallback } from "../ai/deterministic-fallback"
 import { learningProfileOutputSchema } from "../interviews/interview.schemas"
-import { hasRussianLearnerContent } from "../ai/russian-content"
 import { projectIdSchema } from "../projects/project.schema"
+import { LessonFallbackFactory } from "./lesson-fallback.factory"
 import { buildLessonGenerationInput, LESSON_PROMPT_VERSION } from "./lesson.prompts"
 import {
   lessonNodeIdSchema,
@@ -106,7 +107,8 @@ export async function ensureLessonAction(
     context.roadmap.id,
     context.node.id,
   )
-  if (existing?.status === "ready") return finishReadyLesson(context, existing)
+  if (existing?.status === "ready" || existing?.status === "fallback_ready")
+    return finishReadyLesson(context, existing)
   if (
     existing?.status === "generating" &&
     Date.now() - new Date(existing.updated_at).getTime() < 5 * 60_000
@@ -138,7 +140,7 @@ export async function regenerateLessonAction(
     context.roadmap.id,
     context.node.id,
   )
-  if (!existing || existing.status !== "ready")
+  if (!existing || !["ready", "fallback_ready"].includes(existing.status))
     return { status: "error", message: "Сначала откройте готовый урок." }
   if (!confirmed)
     return {
@@ -170,6 +172,10 @@ async function generateLesson(
         model: null,
         provider: null,
         ai_request_id: requestId,
+        generation_started_at: new Date().toISOString(),
+        generation_completed_at: null,
+        failure_code: null,
+        attempt_count: retry.attempt_count + 1,
       })
       if (error || !data) throw new Error("Lesson retry reservation failed")
       reservation = data
@@ -192,15 +198,15 @@ async function generateLesson(
           context.roadmap.id,
           context.node.id,
         )
-        if (concurrent?.status === "ready") return finishReadyLesson(context, concurrent)
+        if (concurrent?.status === "ready" || concurrent?.status === "fallback_ready")
+          return finishReadyLesson(context, concurrent)
         if (concurrent?.status === "generating")
           return { status: "generating", message: "Урок уже готовится." }
         throw new Error("Lesson reservation failed")
       }
       reservation = data
     }
-    const router = createAiRouterFromEnvironment(createSupabaseAiUsageStore(trusted))
-    const generated = await router.execute({
+    const generated = await executeStructuredAiTask(createSupabaseAiUsageStore(trusted), {
       userId: context.user.id,
       projectId: context.project.id,
       taskType: "lesson_generation",
@@ -217,7 +223,6 @@ async function generateLesson(
       promptVersion: LESSON_PROMPT_VERSION,
       schemaVersion: "lesson-v1",
     })
-    if (!hasRussianLearnerContent(generated.data)) throw new AiRouterError("AI_INVALID_OUTPUT")
     const { data: saved, error: saveError } = await updateLessonFromServer(
       trusted,
       reservation.id,
@@ -228,12 +233,36 @@ async function generateLesson(
         model: generated.model,
         provider: generated.provider,
         ai_request_id: generated.requestId,
+        generation_completed_at: new Date().toISOString(),
+        failure_code: null,
       },
     )
     if (saveError || !saved) throw new Error("Lesson persistence failed")
     return finishReadyLesson(context, saved)
   } catch (cause) {
-    if (reservation) await updateLessonFromServer(trusted, reservation.id, { status: "failed" })
+    if (reservation && shouldUseDeterministicFallback(cause)) {
+      const fallback = LessonFallbackFactory.create(context.node)
+      const { data: saved, error: fallbackSaveError } = await updateLessonFromServer(
+        trusted,
+        reservation.id,
+        {
+          status: "fallback_ready",
+          title: fallback.title,
+          content: lessonContentAsJson(fallback),
+          model: "deterministic_fallback",
+          provider: "system",
+          ai_request_id: requestId,
+          generation_completed_at: new Date().toISOString(),
+          failure_code: fallbackFailureCode(cause),
+        },
+      )
+      if (!fallbackSaveError && saved) return finishReadyLesson(context, saved)
+    }
+    if (reservation) await updateLessonFromServer(trusted, reservation.id, {
+      status: "failed",
+      generation_completed_at: new Date().toISOString(),
+      failure_code: cause instanceof AiRouterError ? cause.code : "AI_PERSISTENCE_FAILED",
+    })
     return { status: "error", message: lessonErrorMessage(cause) }
   }
 }
@@ -255,7 +284,13 @@ async function finishReadyLesson(
       context.node.id,
     )
   revalidateLessonPaths(context.project.id, context.node.id)
-  return { status: "ready", lesson: view }
+  return {
+    status: "ready",
+    lesson: view,
+    ...(lesson.status === "fallback_ready"
+      ? { message: "AI временно недоступен, поэтому использован базовый резервный материал." }
+      : {}),
+  }
 }
 
 function lessonErrorMessage(cause: unknown) {

@@ -4,7 +4,7 @@ import { practiceTaskOutputSchema, type PracticeTaskOutput } from "./practice.sc
 
 export type PracticeTaskView = PracticeTaskOutput & {
   id: string
-  status: "generating" | "ready" | "failed" | "archived"
+  status: "generating" | "ready" | "fallback_ready" | "failed" | "archived"
   generationVersion: number
 }
 export type PracticeSubmissionView = {

@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import type { Database, Json, Roadmap, RoadmapEdge, RoadmapNode } from "../types"
 
 const roadmapColumns =
-  "id, project_id, user_id, version, status, title, description, estimated_weeks, generation_metadata, created_at, updated_at, accepted_at" as const
+  "id, project_id, user_id, version, status, title, description, estimated_weeks, generation_metadata, generation_request_id, generation_started_at, generation_completed_at, failure_code, attempt_count, actual_model, created_at, updated_at, accepted_at" as const
 const nodeColumns =
   "id, roadmap_id, title, description, learning_outcome, difficulty, estimated_minutes, type, order_index, position_x, position_y, status, created_at, updated_at" as const
 const edgeColumns = "id, roadmap_id, source_node_id, target_node_id, type, created_at" as const
@@ -16,6 +16,7 @@ export interface CreateRoadmapInput {
   description: string
   estimatedWeeks: number
   generationMetadata: Json
+  generationRequestId?: string
 }
 
 export interface CreateRoadmapNodeInput {
@@ -95,6 +96,9 @@ export async function createRoadmap(client: SupabaseClient<Database>, input: Cre
       description: input.description,
       estimated_weeks: input.estimatedWeeks,
       generation_metadata: input.generationMetadata,
+      ...(input.generationRequestId === undefined ? {} : { generation_request_id: input.generationRequestId }),
+      generation_started_at: new Date().toISOString(),
+      attempt_count: 1,
     })
     .select(roadmapColumns)
     .single<Roadmap>()
@@ -105,7 +109,7 @@ export async function updateRoadmapFromServer(
   roadmapId: string,
   values: Pick<
     Database["public"]["Tables"]["roadmaps"]["Update"],
-    "title" | "description" | "estimated_weeks" | "generation_metadata" | "status" | "accepted_at"
+    "title" | "description" | "estimated_weeks" | "generation_metadata" | "status" | "accepted_at" | "generation_request_id" | "generation_started_at" | "generation_completed_at" | "failure_code" | "attempt_count" | "actual_model"
   >,
 ) {
   return client

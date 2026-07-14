@@ -25,13 +25,14 @@ import {
   createServerSupabaseClient,
   createServiceSupabaseClient,
 } from "@learn2future/database/server"
-import { AiRouterError, createAiRouterFromEnvironment } from "@learn2future/ai/server"
+import { AiRouterError, executeStructuredAiTask } from "@learn2future/ai/server"
 
+import { fallbackFailureCode, shouldUseDeterministicFallback } from "../ai/deterministic-fallback"
 import { learningProfileOutputSchema } from "../interviews/interview.schemas"
-import { hasRussianLearnerContent } from "../ai/russian-content"
 import { lessonOutputSchema } from "../lessons/lesson.schemas"
 import { projectIdSchema } from "../projects/project.schema"
 import { evaluatePracticeSubmissionAction } from "../evaluations/actions"
+import { PracticeFallbackFactory } from "./practice-fallback.factory"
 import { buildPracticeGenerationInput, PRACTICE_PROMPT_VERSION } from "./practice.prompts"
 import {
   practiceNodeIdSchema,
@@ -71,7 +72,7 @@ async function getPracticeContext(projectId: string, nodeId: string) {
     roadmap.id,
     node.id,
   )
-  if (!lesson || lesson.status !== "ready") return null
+  if (!lesson || !["ready", "fallback_ready"].includes(lesson.status)) return null
   const parsedLesson = lessonOutputSchema.safeParse(lesson.content)
   if (!parsedLesson.success) return null
   const { data: interview } = await getProjectInterview(supabase, user.id, project.id)
@@ -113,7 +114,8 @@ export async function ensurePracticeTaskAction(
     nodeId: context.node.id,
     lessonId: context.lesson.id,
   })
-  if (existing?.status === "ready") return finishReadyPractice(context, existing)
+  if (existing?.status === "ready" || existing?.status === "fallback_ready")
+    return finishReadyPractice(context, existing)
   if (
     existing?.status === "generating" &&
     Date.now() - new Date(existing.updated_at).getTime() < 5 * 60_000
@@ -142,7 +144,7 @@ export async function regeneratePracticeTaskAction(
     nodeId: context.node.id,
     lessonId: context.lesson.id,
   })
-  if (!existing || existing.status !== "ready")
+  if (!existing || !["ready", "fallback_ready"].includes(existing.status))
     return { status: "error", message: "Сначала откройте готовое задание." }
   if (!confirmed)
     return {
@@ -167,6 +169,10 @@ async function generatePracticeTask(
       const { data, error } = await updatePracticeTaskFromServer(trusted, retry.id, {
         status: "generating",
         ai_request_id: requestId,
+        generation_started_at: new Date().toISOString(),
+        generation_completed_at: null,
+        failure_code: null,
+        attempt_count: retry.attempt_count + 1,
       })
       if (error || !data) throw new Error("Practice retry reservation failed")
       reservation = data
@@ -190,15 +196,15 @@ async function generatePracticeTask(
           nodeId: context.node.id,
           lessonId: context.lesson.id,
         })
-        if (concurrent?.status === "ready") return finishReadyPractice(context, concurrent)
+        if (concurrent?.status === "ready" || concurrent?.status === "fallback_ready")
+          return finishReadyPractice(context, concurrent)
         if (concurrent?.status === "generating")
           return { status: "generating", message: "Задание уже готовится." }
         throw new Error("Practice reservation failed")
       }
       reservation = data
     }
-    const router = createAiRouterFromEnvironment(createSupabaseAiUsageStore(trusted))
-    const generated = await router.execute({
+    const generated = await executeStructuredAiTask(createSupabaseAiUsageStore(trusted), {
       userId: context.user.id,
       projectId: context.project.id,
       taskType: "practice_generation",
@@ -214,7 +220,6 @@ async function generatePracticeTask(
       promptVersion: PRACTICE_PROMPT_VERSION,
       schemaVersion: "practice-task-v1",
     })
-    if (!hasRussianLearnerContent(generated.data)) throw new AiRouterError("AI_INVALID_OUTPUT")
     const { data: saved, error: saveError } = await updatePracticeTaskFromServer(
       trusted,
       reservation.id,
@@ -236,6 +241,8 @@ async function generatePracticeTask(
         tool_requirements: practiceJson(generated.data.toolRequirements),
         passing_score: generated.data.passingScore,
         ai_request_id: generated.requestId,
+        generation_completed_at: new Date().toISOString(),
+        failure_code: null,
       },
     )
     if (saveError || !saved) throw new Error("Practice persistence failed")
@@ -247,8 +254,41 @@ async function generatePracticeTask(
       )
     return finishReadyPractice(context, saved)
   } catch (cause) {
+    if (reservation && shouldUseDeterministicFallback(cause)) {
+      const fallback = PracticeFallbackFactory.create(context.node)
+      const { data: saved, error: fallbackSaveError } = await updatePracticeTaskFromServer(
+        trusted,
+        reservation.id,
+        {
+          status: "fallback_ready",
+          task_type: fallback.taskType,
+          submission_types: practiceJson(fallback.submissionTypes),
+          evaluation_strategy: fallback.evaluationStrategy,
+          title: fallback.title,
+          instructions: fallback.instructions,
+          content: practiceJson({
+            description: fallback.description,
+            difficulty: fallback.difficulty,
+            requirements: fallback.requirements,
+            starterContent: fallback.starterContent,
+            examples: fallback.examples,
+          }),
+          rubric: practiceJson(fallback.rubric),
+          tool_requirements: practiceJson(fallback.toolRequirements),
+          passing_score: fallback.passingScore,
+          ai_request_id: requestId,
+          generation_completed_at: new Date().toISOString(),
+          failure_code: fallbackFailureCode(cause),
+        },
+      )
+      if (!fallbackSaveError && saved) return finishReadyPractice(context, saved)
+    }
     if (reservation)
-      await updatePracticeTaskFromServer(trusted, reservation.id, { status: "failed" })
+      await updatePracticeTaskFromServer(trusted, reservation.id, {
+        status: "failed",
+        generation_completed_at: new Date().toISOString(),
+        failure_code: cause instanceof AiRouterError ? cause.code : "AI_PERSISTENCE_FAILED",
+      })
     return { status: "error", message: practiceErrorMessage(cause) }
   }
 }
@@ -273,6 +313,9 @@ async function finishReadyPractice(
     task: view,
     submission: submission ? toPracticeSubmissionView(submission) : null,
     evaluation: evaluation ? toEvaluationView(evaluation) : null,
+    ...(task.status === "fallback_ready"
+      ? { message: "AI временно недоступен, поэтому использовано базовое резервное задание." }
+      : {}),
   }
 }
 
@@ -313,7 +356,8 @@ async function saveSubmission(
     roadmapId: context.roadmap.id,
     nodeId: context.node.id,
   })
-  if (!task || task.status !== "ready") return { status: "error", message: "Задание недоступно." }
+  if (!task || !["ready", "fallback_ready"].includes(task.status))
+    return { status: "error", message: "Задание недоступно." }
   if (!submissionAllowed(task, parsedInput.data))
     return { status: "error", message: "Этот формат ответа не поддерживается заданием." }
   if (!submissionHasRequiredContent(parsedInput.data))

@@ -26,14 +26,13 @@ import {
   createServerSupabaseClient,
   createServiceSupabaseClient,
 } from "@learn2future/database/server"
-import { AiRouterError, createAiRouterFromEnvironment } from "@learn2future/ai/server"
+import { executeStructuredAiTask } from "@learn2future/ai/server"
 
 import { learningProfileOutputSchema } from "../interviews/interview.schemas"
 import { lessonOutputSchema } from "../lessons/lesson.schemas"
 import { projectIdSchema } from "../projects/project.schema"
 import { practiceNodeIdSchema, practiceTaskIdSchema } from "../practice/practice.schemas"
 import { toPracticeTaskView } from "../practice/practice.types"
-import { hasRussianLearnerContent } from "../ai/russian-content"
 
 export type EvaluationActionResult = {
   status: "evaluated" | "evaluating" | "evaluation_failed" | "error"
@@ -232,8 +231,7 @@ async function runEvaluator(
   primary?: ReturnType<typeof normalizeAssessment>,
 ) {
   const requestId = crypto.randomUUID()
-  const router = createAiRouterFromEnvironment(createSupabaseAiUsageStore(context.trusted))
-  const result = await router.execute({
+  const result = await executeStructuredAiTask(createSupabaseAiUsageStore(context.trusted), {
     userId: context.user.id,
     projectId: context.project.id,
     taskType: secondary ? "evaluation_review" : "answer_evaluation",
@@ -262,7 +260,6 @@ async function runEvaluator(
     ),
   })
   const normalized = normalizeAssessment(context.task, result.data)
-  if (!hasRussianLearnerContent(normalized)) throw new AiRouterError("AI_INVALID_OUTPUT")
   const assessment = tools.some((tool) => tool.status === "tool_unavailable")
     ? { ...normalized, confidence: Math.min(normalized.confidence, 0.6) }
     : normalized

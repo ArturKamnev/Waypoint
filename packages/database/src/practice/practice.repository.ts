@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import type { Database, Json, PracticeSubmission, PracticeTask } from "../types"
 
 const taskColumns =
-  "id, project_id, roadmap_id, node_id, lesson_id, user_id, status, task_type, submission_types, evaluation_strategy, title, instructions, content, rubric, tool_requirements, passing_score, prompt_version, ai_request_id, generation_version, created_at, updated_at, archived_at" as const
+  "id, project_id, roadmap_id, node_id, lesson_id, user_id, status, task_type, submission_types, evaluation_strategy, title, instructions, content, rubric, tool_requirements, passing_score, prompt_version, ai_request_id, generation_version, generation_started_at, generation_completed_at, failure_code, attempt_count, created_at, updated_at, archived_at" as const
 const submissionColumns =
   "id, practice_task_id, project_id, node_id, user_id, attempt_number, submission_type, text_content, code_content, structured_answers, attachments, external_link, self_explanation, status, created_at, updated_at" as const
 
@@ -66,6 +66,8 @@ export async function createPracticeTaskReservation(
       ai_request_id: input.requestId,
       generation_version: input.generationVersion,
       status: "generating",
+      generation_started_at: new Date().toISOString(),
+      attempt_count: 1,
     })
     .select(taskColumns)
     .single<PracticeTask>()
@@ -89,6 +91,10 @@ export async function updatePracticeTaskFromServer(
       | "passing_score"
       | "ai_request_id"
       | "archived_at"
+      | "generation_started_at"
+      | "generation_completed_at"
+      | "failure_code"
+      | "attempt_count"
     >
   >,
 ) {

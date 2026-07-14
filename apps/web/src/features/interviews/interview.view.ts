@@ -22,6 +22,7 @@ export function toInterviewView(interview: ProjectInterview): ProjectInterviewVi
     questions: questions.success ? questions.data : [],
     answers: answers.success ? answers.data : {},
     learningProfile: profile.success ? profile.data : null,
+    usedFallback: interview.actual_model === "deterministic_fallback",
   }
 }
 

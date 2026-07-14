@@ -1,4 +1,4 @@
-import type { AiProvider, AiProviderRequest, AiProviderResponse } from "./provider"
+import type { AiModelCapabilities, AiProvider, AiProviderRequest, AiProviderResponse } from "./provider"
 import { requestChatCompletion, type FetchImplementation } from "./http-provider"
 
 export class OpenAiProvider implements AiProvider {
@@ -16,5 +16,10 @@ export class OpenAiProvider implements AiProvider {
       request,
       this.fetchImplementation,
     )
+  }
+
+  getModelCapabilities(): Promise<AiModelCapabilities> {
+    // Stable-mode models are configured server-side and must be OpenAI structured-output models.
+    return Promise.resolve({ structuredOutputs: true, jsonSchema: true, requireParameters: true })
   }
 }

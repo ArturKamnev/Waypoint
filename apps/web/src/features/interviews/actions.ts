@@ -16,10 +16,11 @@ import {
   createServerSupabaseClient,
   createServiceSupabaseClient,
 } from "@learn2future/database/server"
-import { AiRouterError, createAiRouterFromEnvironment } from "@learn2future/ai/server"
+import { AiRouterError, executeStructuredAiTask } from "@learn2future/ai/server"
 
+import { fallbackFailureCode, shouldUseDeterministicFallback } from "../ai/deterministic-fallback"
 import { projectIdSchema } from "../projects/project.schema"
-import { hasRussianLearnerContent } from "../ai/russian-content"
+import { LearningProfileFallbackFactory } from "./learning-profile-fallback.factory"
 import { buildGoalValidationInput, buildInterviewSummaryInput } from "./interview.prompts"
 import {
   goalValidationOutputSchema,
@@ -93,8 +94,7 @@ export async function startProjectInterviewAction(
       interview = data
     }
 
-    const router = createAiRouterFromEnvironment(createSupabaseAiUsageStore(trustedClient))
-    const result = await router.execute({
+    const result = await executeStructuredAiTask(createSupabaseAiUsageStore(trustedClient), {
       userId: user.id,
       projectId: project.id,
       taskType: "goal_validation",
@@ -104,7 +104,6 @@ export async function startProjectInterviewAction(
       promptVersion: INTERVIEW_PROMPT_VERSION,
       schemaVersion: "goal-validation-v1",
     })
-    if (!hasRussianLearnerContent(result.data)) throw new AiRouterError("AI_INVALID_OUTPUT")
 
     const update = result.data.isValid
       ? {
@@ -200,8 +199,8 @@ export async function completeProjectInterviewAction(
 
   try {
     const trustedClient = createServiceSupabaseClient()
-    const router = createAiRouterFromEnvironment(createSupabaseAiUsageStore(trustedClient))
-    const result = await router.execute({
+    const requestId = crypto.randomUUID()
+    const result = await executeStructuredAiTask(createSupabaseAiUsageStore(trustedClient), {
       userId: user.id,
       projectId: project.id,
       taskType: "interview_summary",
@@ -212,21 +211,52 @@ export async function completeProjectInterviewAction(
         prepared.answers,
       ),
       outputSchema: learningProfileOutputSchema,
-      requestId: crypto.randomUUID(),
+      requestId,
       promptVersion: INTERVIEW_PROMPT_VERSION,
       schemaVersion: "learning-profile-v1",
     })
-    if (!hasRussianLearnerContent(result.data)) throw new AiRouterError("AI_INVALID_OUTPUT")
     const { data, error } = await updateProjectInterviewFromServer(trustedClient, saved.id, {
       status: "completed",
       learningProfile: result.data,
       completedAt: new Date().toISOString(),
+      generationRequestId: result.requestId,
+      generationCompletedAt: new Date().toISOString(),
+      failureCode: null,
+      actualModel: result.model,
     })
     if (error || !data) throw new Error("Learning profile persistence failed")
 
     revalidateInterviewPaths(project.id)
     return { status: "success", interview: toInterviewView(data) }
   } catch (error) {
+    if (shouldUseDeterministicFallback(error)) {
+      const fallback = LearningProfileFallbackFactory.create({
+        project,
+        validation: prepared.validation,
+        answers: prepared.answers,
+      })
+      const trustedClient = createServiceSupabaseClient()
+      const { data, error: fallbackSaveError } = await updateProjectInterviewFromServer(
+        trustedClient,
+        saved.id,
+        {
+          status: "completed",
+          learningProfile: fallback,
+          completedAt: new Date().toISOString(),
+          generationCompletedAt: new Date().toISOString(),
+          failureCode: fallbackFailureCode(error),
+          actualModel: "deterministic_fallback",
+        },
+      )
+      if (!fallbackSaveError && data) {
+        revalidateInterviewPaths(project.id)
+        return {
+          status: "success",
+          interview: toInterviewView(data),
+          message: "AI временно недоступен, поэтому использован базовый резервный учебный профиль.",
+        }
+      }
+    }
     return { status: "error", message: getInterviewErrorMessage(error) }
   }
 }

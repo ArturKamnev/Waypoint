@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import type { Database, Json, ProjectInterview } from "../types"
 
 const interviewColumns =
-  "id, project_id, user_id, status, validator_result, questions, answers, learning_profile, prompt_version, created_at, updated_at, completed_at" as const
+  "id, project_id, user_id, status, validator_result, questions, answers, learning_profile, prompt_version, generation_request_id, generation_started_at, generation_completed_at, failure_code, attempt_count, actual_model, created_at, updated_at, completed_at" as const
 
 export type ProjectInterviewStatus = "pending" | "questions_ready" | "completed" | "failed"
 
@@ -20,6 +20,12 @@ export interface TrustedProjectInterviewUpdate {
   questions?: Json
   learningProfile?: Json
   completedAt?: string | null
+  generationRequestId?: string | null
+  generationStartedAt?: string | null
+  generationCompletedAt?: string | null
+  failureCode?: string | null
+  attemptCount?: number
+  actualModel?: string | null
 }
 
 export async function getProjectInterview(
@@ -67,6 +73,18 @@ export async function updateProjectInterviewFromServer(
       ...(input.questions === undefined ? {} : { questions: input.questions }),
       ...(input.learningProfile === undefined ? {} : { learning_profile: input.learningProfile }),
       ...(input.completedAt === undefined ? {} : { completed_at: input.completedAt }),
+      ...(input.generationRequestId === undefined
+        ? {}
+        : { generation_request_id: input.generationRequestId }),
+      ...(input.generationStartedAt === undefined
+        ? {}
+        : { generation_started_at: input.generationStartedAt }),
+      ...(input.generationCompletedAt === undefined
+        ? {}
+        : { generation_completed_at: input.generationCompletedAt }),
+      ...(input.failureCode === undefined ? {} : { failure_code: input.failureCode }),
+      ...(input.attemptCount === undefined ? {} : { attempt_count: input.attemptCount }),
+      ...(input.actualModel === undefined ? {} : { actual_model: input.actualModel }),
     })
     .eq("id", interviewId)
     .select(interviewColumns)

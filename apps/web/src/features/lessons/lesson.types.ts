@@ -2,7 +2,7 @@ import type { Lesson } from "@learn2future/database"
 import { lessonOutputSchema, type LessonOutput } from "./lesson.schemas"
 export type LessonView = LessonOutput & {
   id: string
-  status: "generating" | "ready" | "failed" | "archived"
+  status: "generating" | "ready" | "fallback_ready" | "failed" | "archived"
   generationVersion: number
 }
 export type LessonActionResult =
