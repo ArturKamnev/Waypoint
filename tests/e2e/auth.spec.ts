@@ -149,7 +149,7 @@ test("critical password auth, profile, logout, and recovery flow", async ({
   await page.getByRole("button", { name: "Удалить" }).last().click()
   await expect(page.getByText("Проект удалён.")).toBeVisible()
   await page.goto("/projects")
-  await expect(page.getByText("Учебных проектов пока нет")).toBeVisible()
+  await expect(page.getByText("Пока нет направлений обучения")).toBeVisible()
 
   await page.goto("/settings/profile")
   await page.getByRole("button", { name: "Выйти из аккаунта" }).click()
