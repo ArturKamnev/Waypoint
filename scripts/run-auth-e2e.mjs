@@ -28,8 +28,9 @@ const localEnvironment = Object.fromEntries(
 
 const apiUrl = localEnvironment.API_URL
 const anonKey = localEnvironment.ANON_KEY
+const serviceRoleKey = localEnvironment.SERVICE_ROLE_KEY
 
-if (!apiUrl || !anonKey) {
+if (!apiUrl || !anonKey || !serviceRoleKey) {
   throw new Error("Local Supabase is not running. Run `pnpm supabase:start` first.")
 }
 
@@ -37,6 +38,7 @@ const environment = {
   ...process.env,
   NEXT_PUBLIC_SUPABASE_URL: apiUrl,
   NEXT_PUBLIC_SUPABASE_ANON_KEY: anonKey,
+  SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey,
   APP_URL: "http://127.0.0.1:3000",
   AUTH_E2E: "1",
 }
