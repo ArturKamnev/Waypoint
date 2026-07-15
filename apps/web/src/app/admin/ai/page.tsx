@@ -101,8 +101,8 @@ export default async function AdminAiPage() {
   }))
   return (
     <AdminPage
-      title="AI и модели"
-      description="Версионируемая конфигурация. Активная версия неизменяема; environment задаёт жёсткие безопасные пределы."
+      title="Настройки наставника"
+      description="Версионируемая конфигурация. Активная версия неизменяема; ограничения окружения остаются верхней границей безопасности."
     >
       <AiControlCenter
         canEdit={actor.role === "superadmin"}

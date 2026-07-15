@@ -89,7 +89,7 @@ export default async function AdminUserPage({ params }: { params: Promise<{ user
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Последние AI-запросы и ошибки</CardTitle>
+            <CardTitle>Последние обращения к наставнику и ошибки</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             {data.requests.length ? (

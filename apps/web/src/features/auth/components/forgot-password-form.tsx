@@ -3,7 +3,6 @@
 import { useState, useTransition } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
-
 import {
   Form,
   FormControl,
@@ -13,7 +12,6 @@ import {
   FormMessage,
 } from "@learn2future/ui/components/ui/form"
 import { Input } from "@learn2future/ui/components/ui/input"
-
 import { forgotPasswordAction } from "../actions"
 import { forgotPasswordSchema, type ForgotPasswordValues } from "../schemas"
 import { FormFeedback } from "./form-feedback"
@@ -28,7 +26,6 @@ export function ForgotPasswordForm() {
     resolver: zodResolver(forgotPasswordSchema),
     defaultValues: { email: "" },
   })
-
   function onSubmit(values: ForgotPasswordValues) {
     setFeedback(null)
     startTransition(async () => {
@@ -36,7 +33,6 @@ export function ForgotPasswordForm() {
       setFeedback({ status: result.status, message: result.message })
     })
   }
-
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5" noValidate>
@@ -46,7 +42,7 @@ export function ForgotPasswordForm() {
           name="email"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Email</FormLabel>
+              <FormLabel>Эл. почта</FormLabel>
               <FormControl>
                 <Input
                   type="email"

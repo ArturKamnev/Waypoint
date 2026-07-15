@@ -1,8 +1,7 @@
 import { Badge } from "@learn2future/ui/components/ui/badge"
-import { Card, CardContent, CardHeader, CardTitle } from "@learn2future/ui/components/ui/card"
-import { createServiceSupabaseClient } from "@learn2future/database/server"
 
 import { AdminPage } from "@/features/admin/components/page"
+import { createServiceSupabaseClient } from "@learn2future/database/server"
 
 export default async function AdminSystemPage() {
   const db = createServiceSupabaseClient()
@@ -11,58 +10,53 @@ export default async function AdminSystemPage() {
     db.from("ai_requests").select("id", { head: true, count: "exact" }).eq("status", "error"),
   ])
   const isProduction = process.env.VERCEL_ENV === "production"
+
   return (
     <AdminPage
       title="Система"
-      description="Состояние инфраструктуры без раскрытия environment secrets."
+      description="Состояние инфраструктуры без раскрытия секретных данных окружения."
     >
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <Card>
-          <CardHeader>
-            <CardTitle>Deployment</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <div>
-              <Badge>{isProduction ? "Production" : "Preview / local"}</Badge>
-            </div>
-            <p className="break-all font-mono text-xs">
+      <dl className="divide-y divide-border/70 border-y border-border/70">
+        <div className="grid gap-2 py-4 sm:grid-cols-[13rem_1fr]">
+          <dt className="text-sm font-medium">Развёртывание</dt>
+          <dd className="flex flex-wrap items-center gap-3 text-sm">
+            <Badge variant="secondary">
+              {isProduction ? "Рабочая среда" : "Предпросмотр или локальная среда"}
+            </Badge>
+            <span className="font-mono text-xs text-muted-foreground">
               {process.env.VERCEL_GIT_COMMIT_SHA ??
                 process.env.RAILWAY_GIT_COMMIT_SHA ??
-                "неизвестно"}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Supabase</CardTitle>
-          </CardHeader>
-          <CardContent className="text-sm">
-            <Badge variant={databaseError ? "destructive" : "default"}>
-              {databaseError ? "Недоступен" : "Доступен"}
+                "нет данных"}
+            </span>
+          </dd>
+        </div>
+        <div className="grid gap-2 py-4 sm:grid-cols-[13rem_1fr]">
+          <dt className="text-sm font-medium">База данных</dt>
+          <dd className="text-sm">
+            <Badge variant={databaseError ? "destructive" : "secondary"}>
+              {databaseError ? "Недоступна" : "Доступна"}
             </Badge>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Провайдеры AI</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-1 text-sm">
+          </dd>
+        </div>
+        <div className="grid gap-2 py-4 sm:grid-cols-[13rem_1fr]">
+          <dt className="text-sm font-medium">Провайдеры наставника</dt>
+          <dd className="space-y-1 text-sm text-muted-foreground">
             <p>OpenRouter: {process.env.OPENROUTER_API_KEY ? "подключён" : "не подключён"}</p>
             <p>OpenAI: {process.env.OPENAI_API_KEY ? "подключён" : "не подключён"}</p>
-            <p>Kill switch: {process.env.AI_KILL_SWITCH === "true" ? "включён" : "выключен"}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Ошибочные сущности</CardTitle>
-          </CardHeader>
-          <CardContent className="text-2xl font-semibold">{failedEntities ?? 0}</CardContent>
-        </Card>
-      </div>
-      <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-        Отключение AI, изменение бюджета, очистка breaker и повторная обработка относятся к опасной
-        зоне: требуют суперадминистратора, причину, подтверждение и аудит. Environment secrets здесь
-        не редактируются.
+            <p>
+              Аварийное отключение:{" "}
+              {process.env.AI_KILL_SWITCH === "true" ? "включено" : "выключено"}
+            </p>
+          </dd>
+        </div>
+        <div className="grid gap-2 py-4 sm:grid-cols-[13rem_1fr]">
+          <dt className="text-sm font-medium">Ошибки запросов</dt>
+          <dd className="text-sm">{failedEntities ?? 0}</dd>
+        </div>
+      </dl>
+      <p className="text-sm leading-6 text-muted-foreground">
+        Аварийное отключение наставника, бюджет и повторная обработка относятся к опасным действиям:
+        они доступны только суперадминистратору с обязательной причиной и записью в журнале.
       </p>
     </AdminPage>
   )

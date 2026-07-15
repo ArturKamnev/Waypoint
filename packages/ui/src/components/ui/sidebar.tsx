@@ -6,7 +6,7 @@ const Sidebar = React.forwardRef<HTMLElement, React.HTMLAttributes<HTMLElement>>
   ({ className, ...props }, ref) => (
     <aside
       ref={ref}
-      className={cn("flex h-dvh w-64 flex-col border-r bg-card", className)}
+      className={cn("flex h-dvh w-64 flex-col border-r border-border/70 bg-sidebar", className)}
       {...props}
     />
   ),
@@ -24,7 +24,7 @@ const SidebarContent = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTM
 SidebarContent.displayName = "SidebarContent"
 const SidebarFooter = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(
   ({ className, ...props }, ref) => (
-    <div ref={ref} className={cn("border-t p-3", className)} {...props} />
+    <div ref={ref} className={cn("border-t border-border/70 p-3", className)} {...props} />
   ),
 )
 SidebarFooter.displayName = "SidebarFooter"

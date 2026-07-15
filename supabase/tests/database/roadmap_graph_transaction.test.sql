@@ -8,7 +8,7 @@ values ('a1111111-1111-4111-8111-111111111111', 'graph-owner@example.com', now()
 insert into public.learning_projects (id, user_id, title, raw_goal, direction, current_level, weekly_hours)
 values ('a2222222-2222-4222-8222-222222222222', 'a1111111-1111-4111-8111-111111111111', 'Graph transaction', 'Learn Python through safe roadmap generation.', 'python', 'beginner', 5);
 insert into public.roadmaps (id, project_id, user_id, version, title, description, estimated_weeks)
-values ('a3333333-3333-4333-8333-333333333333', 'a2222222-2222-4222-822222222222', 'a1111111-1111-4111-8111-111111111111', 1, 'Existing graph', 'A graph that must survive a failed replacement.', 4);
+values ('a3333333-3333-4333-8333-333333333333', 'a2222222-2222-4222-8222-222222222222', 'a1111111-1111-4111-8111-111111111111', 1, 'Existing graph', 'A graph that must survive a failed replacement.', 4);
 insert into public.roadmap_nodes (id, roadmap_id, title, description, learning_outcome, difficulty, estimated_minutes, type, order_index)
 values ('a4444444-4444-4444-8444-444444444444', 'a3333333-3333-4333-8333-333333333333', 'Existing node', 'A persisted node used to verify transaction rollback.', 'Keep the existing graph unchanged.', 'beginner', 60, 'foundation', 0);
 

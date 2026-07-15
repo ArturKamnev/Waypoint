@@ -1,4 +1,5 @@
 import { Input } from "@learn2future/ui/components/ui/input"
+import { Button } from "@learn2future/ui/components/ui/button"
 import {
   Table,
   TableBody,
@@ -36,26 +37,28 @@ export default async function AdminAuditPage({
       title="Журнал действий"
       description="Журнал неизменяем через интерфейс; снимки до/после проходят редактирование секретов."
     >
-      <form className="flex gap-2">
+      <form className="flex gap-2" aria-label="Поиск по журналу действий">
+        <label htmlFor="audit-search" className="sr-only">
+          Поиск по журналу действий
+        </label>
         <Input
+          id="audit-search"
           name="q"
           defaultValue={params.q}
-          placeholder="Request ID, действие или сущность"
+          placeholder="Идентификатор, действие или сущность"
           className="max-w-sm"
         />
-        <button className="rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">
-          Найти
-        </button>
+        <Button type="submit">Найти</Button>
       </form>
-      <div className="overflow-x-auto rounded-md border bg-card">
+      <div className="overflow-x-auto border-y border-border/70">
         <Table>
-          <TableHeader>
+          <TableHeader className="sticky top-0 bg-background">
             <TableRow>
               <TableHead>Дата</TableHead>
               <TableHead>Действие</TableHead>
               <TableHead>Сущность</TableHead>
               <TableHead>Причина</TableHead>
-              <TableHead>Request ID</TableHead>
+              <TableHead>Идентификатор запроса</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

@@ -1,14 +1,10 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-
 import { Button } from "@learn2future/ui/components/ui/button"
-
 import { AuthCard } from "@/features/auth/components/auth-card"
 import { AuthShell } from "@/features/auth/components/auth-shell"
 import { FormFeedback } from "@/features/auth/components/form-feedback"
-
-export const metadata: Metadata = { title: "Подтверждение email" }
-
+export const metadata: Metadata = { title: "Подтвердить почту" }
 export default async function ConfirmPage({
   searchParams,
 }: {
@@ -16,14 +12,13 @@ export default async function ConfirmPage({
 }) {
   const { status } = await searchParams
   const isPending = status === "pending"
-
   return (
     <AuthShell>
       <AuthCard
-        title={isPending ? "Подтвердите email" : "Ссылка не сработала"}
+        title={isPending ? "Подтвердите почту" : "Ссылка не сработала"}
         description={
           isPending
-            ? "Откройте письмо от Learn2Future и перейдите по ссылке подтверждения."
+            ? "Откройте письмо от Waypoint и перейдите по ссылке подтверждения."
             : "Ссылки подтверждения и восстановления одноразовые и действуют ограниченное время."
         }
         footer={

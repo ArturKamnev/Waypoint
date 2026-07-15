@@ -11,4 +11,8 @@ await cp(path.join(webRoot, ".next", "static"), path.join(standaloneWebRoot, ".n
   recursive: true,
 })
 
-console.log("Standalone Next.js static assets prepared.")
+await cp(path.join(webRoot, "public"), path.join(standaloneWebRoot, "public"), {
+  recursive: true,
+})
+
+console.log("Standalone Next.js static and public assets prepared.")

@@ -1,14 +1,5 @@
 import type { ReactNode } from "react"
 
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@learn2future/ui/components/ui/card"
-
 export function AuthCard({
   title,
   description,
@@ -21,15 +12,17 @@ export function AuthCard({
   footer?: ReactNode
 }) {
   return (
-    <Card className="shadow-sm">
-      <CardHeader className="gap-2">
-        <CardTitle>
-          <h1 className="text-balance text-2xl leading-tight">{title}</h1>
-        </CardTitle>
-        <CardDescription className="text-pretty leading-6">{description}</CardDescription>
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-      {footer ? <CardFooter className="justify-center border-t py-4">{footer}</CardFooter> : null}
-    </Card>
+    <section>
+      <header className="space-y-2">
+        <h1 className="text-balance text-2xl font-semibold leading-tight tracking-tight">
+          {title}
+        </h1>
+        <p className="text-pretty text-sm leading-6 text-muted-foreground">{description}</p>
+      </header>
+      <div className="mt-7">{children}</div>
+      {footer ? (
+        <footer className="mt-7 border-t border-border/70 pt-5 text-center">{footer}</footer>
+      ) : null}
+    </section>
   )
 }

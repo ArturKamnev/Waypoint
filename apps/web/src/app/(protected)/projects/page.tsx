@@ -12,7 +12,7 @@ import { ProjectCard } from "@/features/projects/components/project-card"
 import { ProjectFilters } from "@/features/projects/components/project-filters"
 import { projectStatusSchema } from "@/features/projects/project.schema"
 
-export const metadata: Metadata = { title: "Проекты" }
+export const metadata: Metadata = { title: "Моё обучение" }
 
 export default async function ProjectsPage({
   searchParams,
@@ -32,28 +32,34 @@ export default async function ProjectsPage({
   })
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-7">
       <section className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-2">
-          <p className="text-sm text-muted-foreground">Ваше обучение</p>
-          <h1 className="text-3xl font-semibold tracking-tight">Проекты</h1>
+          <h1 className="text-balance text-3xl font-semibold tracking-tight">
+            Направления обучения
+          </h1>
+          <p className="max-w-2xl text-pretty leading-6 text-muted-foreground">
+            Здесь собраны ваши цели, учебные маршруты и следующие шаги.
+          </p>
         </div>
-        <Button asChild>
+        <Button asChild className="min-h-11">
           <Link href="/projects/new">
-            <Plus />
-            Создать проект
+            <Plus aria-hidden="true" /> Создать направление
           </Link>
         </Button>
       </section>
       <ProjectFilters initialQuery={query} initialStatus={selectedStatus} />
       {error ? (
-        <p className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
-          Не удалось загрузить проекты. Повторите попытку позже.
+        <p
+          className="border-l-2 border-destructive bg-destructive/5 px-4 py-3 text-sm text-destructive"
+          role="alert"
+        >
+          Не удалось загрузить направления. Попробуйте ещё раз позже.
         </p>
       ) : !projects?.length ? (
         <EmptyProjects />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="border-t border-border/70">
           {projects.map((project) => (
             <ProjectCard key={project.id} project={project} />
           ))}

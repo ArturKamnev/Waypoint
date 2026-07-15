@@ -162,7 +162,7 @@ export function AiControlCenter({
   const readonly = !canEdit || pending
   const summary = useMemo(
     () =>
-      `${config.mode === "free_alpha" ? "Бесплатный альфа-режим" : "Стабильный режим"} · ${config.enabled ? "AI включён" : "AI выключен"}`,
+      `${config.mode === "free_alpha" ? "Бесплатный альфа-режим" : "Стабильный режим"} · ${config.enabled ? "Наставник включён" : "Наставник выключен"}`,
     [config.enabled, config.mode],
   )
   return (
@@ -171,7 +171,7 @@ export function AiControlCenter({
         <CardHeader>
           <CardTitle>Общее состояние</CardTitle>
           <CardDescription>
-            {summary}. Активная версия: {active ? active.version : "environment fallback"}.
+            {summary}. Активная версия: {active ? active.version : "конфигурация сервера"}.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
@@ -181,7 +181,7 @@ export function AiControlCenter({
               disabled={readonly}
               onCheckedChange={(enabled) => update({ enabled })}
             />
-            AI включён
+            Наставник включён
           </label>
           <div className="space-y-1">
             <Label>Режим</Label>
@@ -197,8 +197,7 @@ export function AiControlCenter({
               <option value="stable">Стабильный режим</option>
             </select>
           </div>
-          <p className="text-sm">OpenRouter: подключение определяется серверным environment.</p>
-          <p className="text-sm">OpenAI: подключение определяется серверным environment.</p>
+          <p className="text-sm">Подключение сервисов определяется конфигурацией сервера.</p>
         </CardContent>
       </Card>
       <Tabs defaultValue="models">
@@ -213,8 +212,8 @@ export function AiControlCenter({
             <CardHeader>
               <CardTitle>Модели по типам задач</CardTitle>
               <CardDescription>
-                Fallback через запятую: не более двух. Structured-задачи сохраняются только после
-                Zod-проверки конфигурации.
+                Резервные модели указываются через запятую, не более двух. Настройки сохраняются
+                только после проверки конфигурации.
               </CardDescription>
             </CardHeader>
             <CardContent className="overflow-x-auto">
@@ -223,13 +222,13 @@ export function AiControlCenter({
                   <TableRow>
                     <TableHead>Задача</TableHead>
                     <TableHead>Вкл.</TableHead>
-                    <TableHead>Провайдер</TableHead>
+                    <TableHead>Сервис</TableHead>
                     <TableHead>Основная модель</TableHead>
                     <TableHead>Резервные модели</TableHead>
-                    <TableHead>Timeout</TableHead>
-                    <TableHead>Токены</TableHead>
-                    <TableHead>Repair</TableHead>
-                    <TableHead>Fallback</TableHead>
+                    <TableHead>Тайм-аут</TableHead>
+                    <TableHead>Лимит ответа</TableHead>
+                    <TableHead>Восстановление</TableHead>
+                    <TableHead>Резерв</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -426,7 +425,7 @@ export function AiControlCenter({
                   disabled={readonly}
                   onCheckedChange={(repairEnabled) => update({ repairEnabled })}
                 />
-                Response healing / repair
+                Восстановление ответа
               </label>
               <label className="flex items-center gap-3">
                 <Switch
@@ -436,7 +435,7 @@ export function AiControlCenter({
                     update({ deterministicFallbackEnabled })
                   }
                 />
-                Deterministic fallback
+                Предсказуемый резервный сценарий
               </label>
               <label className="flex items-center gap-3">
                 <Switch
@@ -446,10 +445,10 @@ export function AiControlCenter({
                     update({ reliability: { ...config.reliability, circuitBreakerEnabled } })
                   }
                 />
-                Circuit breaker
+                Автоматическая защита от сбоев
               </label>
               <div>
-                <Label>Ошибок до открытия breaker</Label>
+                <Label>Ошибок до срабатывания защиты</Label>
                 <Input
                   disabled={readonly}
                   type="number"
@@ -467,7 +466,7 @@ export function AiControlCenter({
                 />
               </div>
               <div>
-                <Label>TTL capability registry, секунд</Label>
+                <Label>Кэш сведений о возможностях, секунд</Label>
                 <Input
                   disabled={readonly}
                   type="number"
@@ -499,7 +498,7 @@ export function AiControlCenter({
                 />
               </div>
               <div>
-                <Label>Порог secondary review</Label>
+                <Label>Порог дополнительной проверки</Label>
                 <Input
                   disabled={readonly}
                   type="number"
@@ -607,6 +606,9 @@ export function AiControlCenter({
                     Черновик будет архивирован. Введите «ОТМЕНИТЬ» в поле подтверждения.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
+                <Label htmlFor="discard-confirmation" className="sr-only">
+                  Подтверждение отмены черновика
+                </Label>
                 <Input id="discard-confirmation" placeholder="ОТМЕНИТЬ" />
                 <AlertDialogFooter>
                   <AlertDialogCancel>Назад</AlertDialogCancel>
@@ -664,10 +666,14 @@ export function AiControlCenter({
                   Текущая активная версия будет архивирована. Введите «АКТИВИРОВАТЬ».
                 </AlertDialogDescription>
               </AlertDialogHeader>
+              <Label htmlFor="activate-confirmation" className="sr-only">
+                Подтверждение активации версии
+              </Label>
               <Input id="activate-confirmation" placeholder="АКТИВИРОВАТЬ" />
               <AlertDialogFooter>
                 <AlertDialogCancel>Отмена</AlertDialogCancel>
                 <AlertDialogAction
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                   onClick={() => {
                     const confirmation =
                       (document.getElementById("activate-confirmation") as HTMLInputElement | null)
@@ -709,6 +715,9 @@ export function AiControlCenter({
                     Будет создан новый черновик на основе архивной версии. Введите «ОТКАТИТЬ».
                   </AlertDialogDescription>
                 </AlertDialogHeader>
+                <Label htmlFor="rollback-confirmation" className="sr-only">
+                  Подтверждение создания черновика отката
+                </Label>
                 <Input id="rollback-confirmation" placeholder="ОТКАТИТЬ" />
                 <AlertDialogFooter>
                   <AlertDialogCancel>Отмена</AlertDialogCancel>

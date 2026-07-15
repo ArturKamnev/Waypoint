@@ -102,11 +102,7 @@ export function ProjectSetupFlow({
       return
     }
     applyInterview(result.interview)
-    if (result.message) {
-      toast.success(result.message)
-      return
-    }
-    if (result.interview.status === "questions_ready") toast.success("Вопросы подготовлены.")
+    toast.success(result.message ?? "Вопросы подготовлены.")
   }
 
   async function saveAnswers(nextStep?: number) {
@@ -131,26 +127,22 @@ export function ProjectSetupFlow({
       return
     }
     applyInterview(result.interview)
-    if (result.message) {
-      toast.success(result.message)
-      return
-    }
-    toast.success("Профиль обучения готов.")
+    toast.success(result.message ?? "Профиль обучения готов.")
   }
 
   if (!interview || interview.status === "pending") {
     return (
       <Card className="max-w-2xl">
         <CardHeader>
-          <CardTitle>Настроить обучение с AI-наставником</CardTitle>
+          <CardTitle>Настроим обучение под вашу цель</CardTitle>
           <CardDescription>
-            Наставник проверит цель «{projectTitle}» и подготовит несколько уточняющих вопросов.
+            Учебный помощник изучит цель «{projectTitle}» и задаст несколько уточняющих вопросов.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {isWorking ? <SetupSkeleton /> : null}
           <Button onClick={() => void startInterview()} disabled={isWorking}>
-            {isWorking ? "Проверяем цель…" : "Начать настройку"}
+            {isWorking ? "Изучаем цель…" : "Начать настройку"}
           </Button>
         </CardContent>
       </Card>
@@ -167,18 +159,18 @@ export function ProjectSetupFlow({
           </CardTitle>
           <CardDescription>
             {isInvalidGoal
-              ? "Пока не будем задавать вопросы: сначала сделаем цель понятной и реалистичной."
-              : "Данные не были потеряны. Можно повторить запрос одним действием."}
+              ? "Сначала сделаем цель понятной и реалистичной, а затем продолжим настройку."
+              : "Ваши данные сохранены. Можно повторить попытку позже."}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <Alert variant={isInvalidGoal ? "default" : "destructive"}>
             <AlertTitle>
-              {isInvalidGoal ? "Рекомендация наставника" : "AI-наставник недоступен"}
+              {isInvalidGoal ? "Рекомендация" : "Проверка временно недоступна"}
             </AlertTitle>
             <AlertDescription className="space-y-2">
               <p>
-                {interview.validatorResult?.clarification ?? "Попробуйте повторить запрос позже."}
+                {interview.validatorResult?.clarification ?? "Попробуйте повторить попытку позже."}
               </p>
               {validationWarnings.length > 0 ? (
                 <ul className="list-disc space-y-1 pl-4">
@@ -190,7 +182,7 @@ export function ProjectSetupFlow({
             </AlertDescription>
           </Alert>
           {interview.validatorResult?.normalizedGoal ? (
-            <div className="rounded-md border bg-muted/40 p-4 text-sm">
+            <div className="rounded-lg border bg-muted/40 p-4 text-sm">
               <p className="font-medium">Предлагаемая формулировка</p>
               <p className="mt-1 text-muted-foreground">
                 {interview.validatorResult.normalizedGoal}
@@ -204,7 +196,7 @@ export function ProjectSetupFlow({
               </Button>
             ) : null}
             <Button onClick={() => void startInterview()} disabled={isWorking}>
-              {isWorking ? "Повторяем…" : "Повторить проверку"}
+              {isWorking ? "Повторяем…" : "Повторить попытку"}
             </Button>
           </div>
         </CardContent>
@@ -220,7 +212,7 @@ export function ProjectSetupFlow({
     return (
       <Alert variant="destructive" className="max-w-2xl">
         <AlertTitle>Вопросы недоступны</AlertTitle>
-        <AlertDescription>Запустите проверку цели ещё раз.</AlertDescription>
+        <AlertDescription>Запустите подготовку вопросов ещё раз.</AlertDescription>
       </Alert>
     )
   }
@@ -230,12 +222,12 @@ export function ProjectSetupFlow({
       <Card>
         <CardHeader className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle>Уточним ваш план</CardTitle>
+            <CardTitle>Уточним детали</CardTitle>
             <span className="text-sm text-muted-foreground">
               Вопрос {step + 1} из {questions.length}
             </span>
           </div>
-          <Progress value={progress} aria-label={`Прогресс интервью: ${progress}%`} />
+          <Progress value={progress} aria-label={`Прогресс настройки: ${progress}%`} />
           {interview.validatorResult ? (
             <CardDescription>{interview.validatorResult.normalizedGoal}</CardDescription>
           ) : null}
@@ -271,10 +263,10 @@ export function ProjectSetupFlow({
                   </Button>
                   <Button type="submit" disabled={isWorking}>
                     {pendingAction === "completing"
-                      ? "Создаём профиль…"
+                      ? "Завершаем…"
                       : step === questions.length - 1
                         ? "Завершить настройку"
-                        : "Далее"}
+                        : "Продолжить"}
                   </Button>
                 </div>
               </div>
@@ -332,7 +324,7 @@ function QuestionField({
           {options.map((option) => (
             <label
               key={option}
-              className="flex cursor-pointer items-center gap-3 rounded-md border p-3 text-sm"
+              className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm transition-colors hover:bg-muted/50"
             >
               <RadioGroupItem value={option} />
               {option}
@@ -349,7 +341,7 @@ function QuestionField({
               <label
                 key={option}
                 htmlFor={checkboxId}
-                className="flex cursor-pointer items-center gap-3 text-sm"
+                className="flex cursor-pointer items-center gap-3 rounded-lg px-1 py-2 text-sm"
               >
                 <Checkbox
                   id={checkboxId}
@@ -398,7 +390,7 @@ function LearningProfileSummary({
   return (
     <Card className="max-w-2xl">
       <CardHeader>
-        <CardTitle>Профиль обучения готов</CardTitle>
+        <CardTitle>Ваш учебный профиль готов</CardTitle>
         <CardDescription>{profile.summary}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
@@ -417,7 +409,7 @@ function LearningProfileSummary({
         <ProfileList label="Что стоит повторить" values={profile.missingPrerequisites} />
         <ProfileList label="Ограничения" values={profile.constraints} />
         <Button asChild>
-          <Link href={`/projects/${projectId}`}>Вернуться к проекту</Link>
+          <Link href={`/projects/${projectId}`}>Открыть направление</Link>
         </Button>
       </CardContent>
     </Card>

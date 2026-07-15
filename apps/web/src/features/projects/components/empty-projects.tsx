@@ -1,31 +1,33 @@
 import Link from "next/link"
-
-import { Plus } from "lucide-react"
+import { ArrowRight, Plus } from "lucide-react"
 
 import { Button } from "@learn2future/ui/components/ui/button"
-import { DotPattern } from "@learn2future/ui/components/magicui/dot-pattern"
 
 export function EmptyProjects({ activeOnly = false }: { activeOnly?: boolean }) {
   return (
-    <section className="relative overflow-hidden rounded-xl border bg-card px-6 py-12 text-center shadow-sm sm:px-12">
-      <DotPattern className="opacity-30 [mask-image:radial-gradient(220px_circle_at_center,white,transparent)]" />
-      <div className="relative mx-auto max-w-md space-y-4">
-        <h2 className="text-xl font-semibold">
-          {activeOnly ? "Активных проектов пока нет" : "Учебных проектов пока нет"}
+    <section className="border-y border-border/70 px-6 py-14 text-center sm:px-12">
+      <div className="mx-auto max-w-md space-y-4">
+        <p className="text-sm font-medium text-primary">Следующий шаг</p>
+        <h2 className="text-balance text-2xl font-semibold">
+          {activeOnly ? "Пока нет активного направления" : "Пока нет направлений обучения"}
         </h2>
-        <p className="text-sm leading-6 text-muted-foreground">
+        <p className="text-pretty text-sm leading-6 text-muted-foreground">
           {activeOnly
-            ? "Создайте проект и настройте обучение, когда будет доступен следующий этап."
-            : "Начните с цели — проект сохранится как черновик без обращения к AI."}
+            ? "Создайте первую учебную цель — после короткой настройки появится ваш маршрут."
+            : "Начните с того, чему хотите научиться. Цель сохранится, а затем наставник поможет уточнить её."}
         </p>
-        {!activeOnly && (
-          <Button asChild>
-            <Link href="/projects/new">
-              <Plus />
-              Создать проект
+        <Button asChild>
+          <Link href="/projects/new">
+            <Plus aria-hidden="true" /> Создать направление
+          </Link>
+        </Button>
+        {activeOnly ? (
+          <Button asChild variant="link">
+            <Link href="/projects">
+              Посмотреть все направления <ArrowRight aria-hidden="true" />
             </Link>
           </Button>
-        )}
+        ) : null}
       </div>
     </section>
   )

@@ -6,9 +6,6 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@learn2future/ui/components/ui/accordion"
-import { Alert, AlertDescription, AlertTitle } from "@learn2future/ui/components/ui/alert"
-import { Badge } from "@learn2future/ui/components/ui/badge"
-import { Card, CardContent, CardHeader, CardTitle } from "@learn2future/ui/components/ui/card"
 import { Progress } from "@learn2future/ui/components/ui/progress"
 
 import type { EvaluationView, PracticeTaskView } from "../practice.types"
@@ -22,68 +19,81 @@ export function EvaluationResult({
 }) {
   const passed = evaluation.status === "passed"
   return (
-    <Card className="border-primary/30" aria-live="polite">
-      <CardHeader>
+    <section className="border-t border-border/70 pt-7" aria-live="polite">
+      <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <CardTitle className="flex items-center gap-2">
+          <h2 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
             {passed ? (
-              <CheckCircle2 className="size-5 text-primary" />
+              <CheckCircle2 className="size-5 text-success" aria-hidden="true" />
             ) : (
-              <CircleAlert className="size-5" />
+              <CircleAlert className="size-5 text-warning" aria-hidden="true" />
             )}
             Результат проверки
-          </CardTitle>
-          <Badge variant={passed ? "default" : "secondary"}>
-            {passed ? "Пройдено" : "Нужна доработка"}
-          </Badge>
+          </h2>
+          <span className="text-sm text-muted-foreground">
+            {passed ? "Тема пройдена" : "Можно улучшить ответ"}
+          </span>
         </div>
-        <Progress value={evaluation.score} aria-label={`Оценка ${evaluation.score} из 100`} />
-        <p className="text-sm text-muted-foreground">
-          {evaluation.score}/100 · проходной балл {task.passingScore}
-        </p>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <p>{evaluation.feedback.feedback}</p>
-        <Accordion type="single" collapsible className="w-full">
-          <AccordionItem value="criteria">
-            <AccordionTrigger>Критерии</AccordionTrigger>
-            <AccordionContent className="space-y-2">
+        <div className="space-y-2">
+          <div className="flex justify-between text-sm">
+            <span className="text-muted-foreground">Ваш результат</span>
+            <span className="font-semibold">
+              {evaluation.score} из 100 · проходной {task.passingScore}
+            </span>
+          </div>
+          <Progress value={evaluation.score} aria-label={`Оценка ${evaluation.score} из 100`} />
+        </div>
+      </div>
+      <div className="mt-6 space-y-5">
+        <p className="leading-7">{evaluation.feedback.feedback}</p>
+        {evaluation.feedback.strengths.length > 0 ? (
+          <ResultList title="Сильные стороны" values={evaluation.feedback.strengths} />
+        ) : null}
+        {evaluation.feedback.mistakes.length > 0 ? (
+          <ResultList title="Что исправить" values={evaluation.feedback.mistakes} />
+        ) : null}
+        <Accordion type="single" collapsible className="w-full border-y border-border/70">
+          <AccordionItem value="criteria" className="border-none">
+            <AccordionTrigger>Результаты по критериям</AccordionTrigger>
+            <AccordionContent className="space-y-3 pb-4">
               {evaluation.feedback.criteriaResults.map((criterion) => (
-                <div key={criterion.criterionId} className="rounded-md border p-3">
-                  <div className="flex justify-between gap-3">
-                    <span>{criterion.passed ? "Пройден" : "Не пройден"}</span>
-                    <span>
+                <div
+                  key={criterion.criterionId}
+                  className="border-b border-border/70 py-3 last:border-b-0"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                    <span className="font-medium">
+                      {criterion.passed ? "Критерий выполнен" : "Критерий требует доработки"}
+                    </span>
+                    <span className="text-muted-foreground">
                       {criterion.score}/{criterion.maxScore}
                     </span>
                   </div>
-                  <p className="mt-1 text-sm text-muted-foreground">{criterion.feedback}</p>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                    {criterion.feedback}
+                  </p>
                 </div>
               ))}
             </AccordionContent>
           </AccordionItem>
         </Accordion>
-        {evaluation.feedback.strengths.length > 0 && (
-          <ResultList title="Сильные стороны" values={evaluation.feedback.strengths} />
-        )}
-        {evaluation.feedback.mistakes.length > 0 && (
-          <ResultList title="Что исправить" values={evaluation.feedback.mistakes} />
-        )}
-        <Alert>
-          <AlertTitle>Следующий шаг</AlertTitle>
-          <AlertDescription>
+        <div className="border-l-2 border-primary bg-muted/40 px-4 py-3">
+          <h3 className="font-medium">Следующее действие</h3>
+          <p className="mt-1 text-sm leading-6 text-muted-foreground">
             {evaluation.feedback.nextAction}
-            {passed && evaluation.unlockApplied ? " Подходящие следующие темы разблокированы." : ""}
-          </AlertDescription>
-        </Alert>
-      </CardContent>
-    </Card>
+            {passed && evaluation.unlockApplied ? " Следующие доступные темы уже открыты." : ""}
+          </p>
+        </div>
+      </div>
+    </section>
   )
 }
+
 function ResultList({ title, values }: { title: string; values: string[] }) {
   return (
     <div>
       <h3 className="font-medium">{title}</h3>
-      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-muted-foreground">
         {values.map((value) => (
           <li key={value}>{value}</li>
         ))}

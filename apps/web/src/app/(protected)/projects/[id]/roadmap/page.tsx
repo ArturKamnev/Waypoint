@@ -15,7 +15,7 @@ import { learningProfileOutputSchema } from "@/features/interviews/interview.sch
 import { RoadmapWorkspace } from "@/features/roadmaps/components/roadmap-workspace"
 import { toRoadmapView } from "@/features/roadmaps/roadmap.types"
 
-export const metadata: Metadata = { title: "Roadmap" }
+export const metadata: Metadata = { title: "Учебный маршрут" }
 
 export default async function ProjectRoadmapPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params

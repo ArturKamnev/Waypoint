@@ -25,3 +25,9 @@ Thumbs.db
 
 # Railway
 .railway/
+
+.vercel
+.vercel-deploy*.log
+.local-waypoint-server*.log
+/waypoint-*.png
+final-*.png
