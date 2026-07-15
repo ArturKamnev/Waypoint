@@ -88,7 +88,7 @@ test("critical password auth, profile, logout, and recovery flow", async ({
   if (!confirmation) throw new Error("Confirmation email was not received")
   await page.goto(confirmation.url)
   await expect(page).toHaveURL(/\/dashboard$/)
-  await expect(page.getByRole("heading", { name: "Аккаунт готов" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Здравствуйте, Тестовый пользователь" })).toBeVisible()
 
   await page.goto("/settings/profile")
   await expect(page.getByLabel("Как к вам обращаться")).toHaveValue("Тестовый пользователь")
