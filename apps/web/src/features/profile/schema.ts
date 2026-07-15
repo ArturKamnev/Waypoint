@@ -2,7 +2,7 @@ import { z } from "zod"
 
 export const languageOptions = [
   { value: "ru", label: "Русский" },
-  { value: "en", label: "English" },
+  { value: "en", label: "Английский" },
 ] as const
 
 export const timezoneOptions = [
