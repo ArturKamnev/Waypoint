@@ -13,7 +13,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
             className="flex items-center gap-3 rounded-lg focus-visible:ring-2 focus-visible:ring-ring"
             aria-label="Waypoint: на главную"
           >
-            <WaypointLogo size="navigation" priority />
+            <WaypointLogo size="sidebar" markOnly priority />
             <span className="text-lg font-semibold tracking-tight">Waypoint</span>
           </Link>
           <ThemeSwitcher />

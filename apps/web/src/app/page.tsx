@@ -12,7 +12,7 @@ export default function HomePage() {
       <div className="mx-auto flex w-full max-w-6xl flex-col">
         <header className="flex items-center justify-between" aria-label="Waypoint">
           <div className="flex items-center gap-3">
-            <WaypointLogo size="navigation" priority />
+            <WaypointLogo size="sidebar" markOnly priority />
             <span className="text-lg font-semibold tracking-tight">Waypoint</span>
           </div>
           <ThemeSwitcher />
