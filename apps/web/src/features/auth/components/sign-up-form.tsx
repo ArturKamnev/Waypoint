@@ -5,7 +5,6 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-
 import {
   Form,
   FormControl,
@@ -16,7 +15,6 @@ import {
   FormMessage,
 } from "@learn2future/ui/components/ui/form"
 import { Input } from "@learn2future/ui/components/ui/input"
-
 import { signUpAction } from "../actions"
 import { signUpSchema, type SignUpValues } from "../schemas"
 import { FormFeedback } from "./form-feedback"
@@ -31,7 +29,6 @@ export function SignUpForm() {
     resolver: zodResolver(signUpSchema),
     defaultValues: { displayName: "", email: "", password: "", confirmPassword: "" },
   })
-
   function onSubmit(values: SignUpValues) {
     setError(null)
     startTransition(async () => {
@@ -40,13 +37,11 @@ export function SignUpForm() {
         setError(result.message)
         return
       }
-
       toast.success(result.message)
       router.replace(result.redirectTo ?? "/dashboard")
       router.refresh()
     })
   }
-
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5" noValidate>
@@ -56,9 +51,9 @@ export function SignUpForm() {
           name="displayName"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Имя</FormLabel>
+              <FormLabel>Как к вам обращаться</FormLabel>
               <FormControl>
-                <Input autoComplete="name" placeholder="Как к вам обращаться" {...field} />
+                <Input autoComplete="name" placeholder="Ваше имя" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -69,7 +64,7 @@ export function SignUpForm() {
           name="email"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Email</FormLabel>
+              <FormLabel>Эл. почта</FormLabel>
               <FormControl>
                 <Input
                   type="email"

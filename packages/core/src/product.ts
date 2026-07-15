@@ -1,4 +1,4 @@
-export const PRODUCT_NAME = "Learn2Future" as const
+export const PRODUCT_NAME = "Waypoint" as const
 
 export const PRODUCT_STAGE = "mvp-development" as const
 

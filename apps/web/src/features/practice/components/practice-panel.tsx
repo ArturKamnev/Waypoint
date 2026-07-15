@@ -1,12 +1,11 @@
 "use client"
 
 import { useCallback, useEffect, useMemo, useState, useTransition } from "react"
-import { CheckCircle2, FileText, RefreshCw, Send, Sparkles } from "lucide-react"
+import { CheckCircle2, FileText, RefreshCw, Send } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
 
 import { Alert, AlertDescription, AlertTitle } from "@learn2future/ui/components/ui/alert"
-import { Badge } from "@learn2future/ui/components/ui/badge"
 import { Button } from "@learn2future/ui/components/ui/button"
 import {
   Card,
@@ -31,20 +30,20 @@ import { Skeleton } from "@learn2future/ui/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@learn2future/ui/components/ui/tabs"
 import { Textarea } from "@learn2future/ui/components/ui/textarea"
 
+import { retryPracticeEvaluationAction } from "../../evaluations/actions"
 import {
   ensurePracticeTaskAction,
   regeneratePracticeTaskAction,
   savePracticeDraftAction,
   submitPracticeSubmissionAction,
 } from "../actions"
-import { retryPracticeEvaluationAction } from "../../evaluations/actions"
-import { EvaluationResult } from "./evaluation-result"
 import type {
   EvaluationView,
   PracticeActionResult,
   PracticeSubmissionView,
   PracticeTaskView,
 } from "../practice.types"
+import { EvaluationResult } from "./evaluation-result"
 
 const submissionLabels: Record<string, string> = {
   text: "Текст",
@@ -54,6 +53,20 @@ const submissionLabels: Record<string, string> = {
   file: "Файл",
   link: "Ссылка",
   text_with_code: "Текст и код",
+}
+
+const taskTypeLabels: Record<string, string> = {
+  coding: "Код",
+  analysis: "Разбор",
+  quiz: "Проверка знаний",
+  project: "Практика",
+  writing: "Письменный ответ",
+}
+
+const difficultyLabels: Record<string, string> = {
+  beginner: "Начальный",
+  intermediate: "Средний",
+  advanced: "Продвинутый",
 }
 
 export function PracticePanel({ projectId, nodeId }: { projectId: string; nodeId: string }) {
@@ -68,13 +81,16 @@ export function PracticePanel({ projectId, nodeId }: { projectId: string; nodeId
       }),
     [nodeId, projectId],
   )
+
   useEffect(() => {
     load()
   }, [load])
+
   if (!result || result.status === "generating") return <PracticeLoading />
-  if (result.status === "error")
+  if (result.status === "error") {
     return <PracticeError message={result.message} onRetry={load} pending={pending} />
-  if (result.status === "ready")
+  }
+  if (result.status === "ready") {
     return (
       <PracticeContent
         key={`${result.task.id}-${result.submission?.id ?? "new"}-${result.evaluation?.score ?? "pending"}`}
@@ -84,6 +100,7 @@ export function PracticePanel({ projectId, nodeId }: { projectId: string; nodeId
         onResult={setResult}
       />
     )
+  }
   return null
 }
 
@@ -130,6 +147,7 @@ function PracticeContent({
     }),
     [codeContent, externalLink, structuredText, submissionType, textContent],
   )
+
   function save(mode: "draft" | "submitted") {
     startTransition(async () => {
       const next =
@@ -146,6 +164,7 @@ function PracticeContent({
       else onResult(next)
     })
   }
+
   function regenerate() {
     startTransition(async () => {
       const next = await regeneratePracticeTaskAction(projectId, nodeId, true)
@@ -158,11 +177,12 @@ function PracticeContent({
         setCodeContent("")
         setStructuredText("")
         setExternalLink("")
-        toast.success("Новая версия задания готова.")
+        toast.success("Новое задание готово.")
       } else if (next.status === "error") toast.error(next.message)
       else onResult(next)
     })
   }
+
   function retryEvaluation() {
     if (!submission) return
     startTransition(async () => {
@@ -171,170 +191,181 @@ function PracticeContent({
       else onResult(await ensurePracticeTaskAction(projectId, nodeId))
     })
   }
+
   return (
-    <section className="space-y-4" aria-labelledby="practice-title">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="space-y-5 border-t pt-8" aria-labelledby="practice-title">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-medium text-primary">Практика</p>
-          <h2 id="practice-title" className="text-2xl font-semibold tracking-tight">
-            Закрепите тему
+          <p className="text-sm font-medium text-primary">Практическое задание</p>
+          <h2 id="practice-title" className="mt-1 text-2xl font-semibold tracking-tight">
+            Закрепите тему на практике
           </h2>
         </div>
-        <Badge variant={isFinal ? "secondary" : "outline"}>
+        <span className="text-sm text-muted-foreground">
           Попытка {submission?.attemptNumber ?? 1}
-        </Badge>
+        </span>
       </div>
-      {isFinal && !evaluation && (
+
+      {isFinal && !evaluation ? (
         <Alert aria-live="polite">
           <CheckCircle2 className="size-4" />
-          <AlertTitle>{submission?.status === "evaluating" ? "Проверяем ответ" : "Ответ отправлен"}</AlertTitle>
+          <AlertTitle>
+            {submission?.status === "evaluating" ? "Проверяем ответ" : "Ответ отправлен"}
+          </AlertTitle>
           <AlertDescription>
             {submission?.status === "evaluating"
-              ? "Результат появится на этой странице после завершения проверки."
+              ? "Результат появится здесь после завершения проверки."
               : "Ответ сохранён и ожидает проверки."}
           </AlertDescription>
         </Alert>
-      )}
-      {submission?.status === "evaluation_failed" && (
+      ) : null}
+
+      {submission?.status === "evaluation_failed" ? (
         <Alert variant="destructive">
-          <AlertTitle>Проверку пока не удалось завершить</AlertTitle>
+          <AlertTitle>Проверка временно недоступна</AlertTitle>
           <AlertDescription className="mt-2 space-y-3">
-            <p>Ответ сохранён. Это не считается неверной попыткой.</p>
+            <p>Ваш ответ сохранён. Это не считается неверной попыткой.</p>
             <Button variant="outline" disabled={pending} onClick={retryEvaluation}>
               Повторить проверку
             </Button>
           </AlertDescription>
         </Alert>
-      )}
-      {evaluation && <EvaluationResult evaluation={evaluation} task={task} />}
+      ) : null}
+
+      {evaluation ? <EvaluationResult evaluation={evaluation} task={task} /> : null}
+
       <Tabs defaultValue="task" className="space-y-4">
-        <TabsList>
+        <TabsList aria-label="Разделы задания">
           <TabsTrigger value="task">Задание</TabsTrigger>
-          <TabsTrigger value="rubric">Критерии</TabsTrigger>
+          <TabsTrigger value="rubric">Критерии проверки</TabsTrigger>
         </TabsList>
         <TabsContent value="task" className="space-y-4">
           <Card>
             <CardHeader>
-              <div className="flex flex-wrap gap-2">
-                <Badge>{task.taskType.replaceAll("_", " ")}</Badge>
-                <Badge variant="secondary">{task.difficulty}</Badge>
-              </div>
+              <p className="text-sm text-muted-foreground">
+                {taskTypeLabels[task.taskType] ?? "Практика"} ·{" "}
+                {difficultyLabels[task.difficulty] ?? "Тема"}
+              </p>
               <CardTitle>{task.title}</CardTitle>
               <CardDescription>{task.description}</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-5">
-              <p className="whitespace-pre-wrap leading-7 text-muted-foreground">
-                {task.instructions}
-              </p>
+            <CardContent className="space-y-6">
               <div>
-                <h3 className="font-medium">Требования</h3>
-                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                <h3 className="font-medium">Что нужно сделать</h3>
+                <p className="mt-2 whitespace-pre-wrap text-base leading-7 text-muted-foreground">
+                  {task.instructions}
+                </p>
+              </div>
+              <div>
+                <h3 className="font-medium">Что отправить</h3>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-muted-foreground">
                   {task.requirements.map((item) => (
                     <li key={item}>{item}</li>
                   ))}
                 </ul>
               </div>
-              {task.starterContent && (
-                <pre className="max-w-full overflow-x-auto rounded-md bg-muted p-4 text-sm">
+              {task.starterContent ? (
+                <pre className="max-w-full overflow-x-auto rounded-lg border bg-muted/60 p-4 text-sm leading-6">
                   <code className="whitespace-pre">{task.starterContent}</code>
                 </pre>
-              )}
-              {task.examples.length > 0 && (
+              ) : null}
+              {task.examples.length > 0 ? (
                 <div>
                   <h3 className="font-medium">Подсказки</h3>
-                  <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+                  <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-muted-foreground">
                     {task.examples.map((item) => (
                       <li key={item}>{item}</li>
                     ))}
                   </ul>
                 </div>
-              )}
-              {task.toolRequirements.length > 0 && (
-                <p className="text-sm text-muted-foreground">
-                  Инструменты: {task.toolRequirements.join(", ")}
-                </p>
-              )}
+              ) : null}
             </CardContent>
           </Card>
-          {!isFinal && (
+
+          {!isFinal ? (
             <Form {...form}>
               <form className="space-y-4" onSubmit={(event) => event.preventDefault()}>
-                <Card>
+                <Card className="border-t border-border/70">
                   <CardHeader>
                     <CardTitle className="text-lg">Ваш ответ</CardTitle>
-                    <CardDescription>
-                      Черновик остаётся сохранённым при повторном открытии страницы.
-                    </CardDescription>
+                    <CardDescription>Черновик можно сохранить и продолжить позже.</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <RadioGroup
                       value={submissionType}
                       onValueChange={setSubmissionType}
                       className="flex flex-wrap gap-3"
+                      aria-label="Формат ответа"
                     >
                       {task.submissionTypes.map((type) => (
-                        <label key={type} className="flex items-center gap-2 text-sm">
+                        <label
+                          key={type}
+                          className="flex items-center gap-2 rounded-md px-1 py-2 text-sm"
+                        >
                           <RadioGroupItem value={type} id={`submission-${type}`} />
-                          {submissionLabels[type]}
+                          {submissionLabels[type] ?? "Ответ"}
                         </label>
                       ))}
                     </RadioGroup>
-                    {(submissionType === "text" || submissionType === "text_with_code") && (
+                    {submissionType === "text" || submissionType === "text_with_code" ? (
                       <Textarea
                         value={textContent}
                         onChange={(event) => setTextContent(event.target.value)}
                         maxLength={12000}
                         rows={8}
                         placeholder="Напишите ответ…"
+                        aria-label="Текст ответа"
                       />
-                    )}
-                    {(submissionType === "code" || submissionType === "text_with_code") && (
+                    ) : null}
+                    {submissionType === "code" || submissionType === "text_with_code" ? (
                       <Textarea
                         value={codeContent}
                         onChange={(event) => setCodeContent(event.target.value)}
                         maxLength={24000}
                         rows={10}
                         className="font-mono text-sm"
-                        placeholder="Вставьте код. Он не будет выполнен на этом этапе."
+                        placeholder="Вставьте код"
+                        aria-label="Код ответа"
                       />
-                    )}
-                    {(submissionType === "structured_answers" ||
-                      submissionType === "multiple_choice") && (
+                    ) : null}
+                    {submissionType === "structured_answers" ||
+                    submissionType === "multiple_choice" ? (
                       <Textarea
                         value={structuredText}
                         onChange={(event) => setStructuredText(event.target.value)}
                         rows={6}
-                        placeholder='JSON, например {"answer":"..."}'
+                        placeholder='Например: {"answer":"..."}'
+                        aria-label="Структурированный ответ"
                       />
-                    )}
-                    {submissionType === "link" && (
+                    ) : null}
+                    {submissionType === "link" ? (
                       <Input
                         type="url"
                         value={externalLink}
                         onChange={(event) => setExternalLink(event.target.value)}
                         placeholder="https://…"
+                        aria-label="Ссылка на ответ"
                       />
-                    )}
-                    {submissionType === "file" && (
+                    ) : null}
+                    {submissionType === "file" ? (
                       <Alert>
                         <FileText className="size-4" />
-                        <AlertTitle>Файлы будут подключены позже</AlertTitle>
+                        <AlertTitle>Файлы будут доступны позже</AlertTitle>
                         <AlertDescription>
-                          Сохранение файлов пока не включено; выберите другой доступный формат.
+                          Пока выберите другой доступный формат ответа.
                         </AlertDescription>
                       </Alert>
-                    )}
+                    ) : null}
                     <label className="flex items-center gap-2 text-sm">
                       <Checkbox
                         checked={checked}
                         onCheckedChange={(value) => setChecked(value === true)}
                       />
-                      Я сверил ответ с требованиями.
+                      Я сверил ответ с требованиями задания.
                     </label>
                     <div className="flex flex-wrap gap-3">
                       <Button
                         type="button"
-                        aria-label="Отправить на проверку"
                         variant="outline"
                         disabled={pending}
                         onClick={() => save("draft")}
@@ -346,7 +377,7 @@ function PracticeContent({
                         disabled={pending || !checked || submissionType === "file"}
                         onClick={() => save("submitted")}
                       >
-                        <Send className="mr-2 size-4" />
+                        <Send className="size-4" aria-hidden="true" />
                         Отправить на проверку
                       </Button>
                     </div>
@@ -354,28 +385,34 @@ function PracticeContent({
                 </Card>
               </form>
             </Form>
-          )}
+          ) : null}
         </TabsContent>
         <TabsContent value="rubric">
           <Card>
             <CardHeader>
               <CardTitle>Как будет проверяться работа</CardTitle>
               <CardDescription>
-                Нужно набрать не менее {task.passingScore}%; обязательные критерии учитываются
-                отдельно.
+                Для прохождения нужно набрать не менее {task.passingScore}%. Обязательные критерии
+                проверяются отдельно.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               {task.rubric.criteria.map((criterion) => (
-                <div key={criterion.id} className="rounded-md border p-3">
+                <div
+                  key={criterion.id}
+                  className="border-b border-border/70 py-4 first:pt-0 last:border-b-0 last:pb-0"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-medium">{criterion.name}</h3>
-                    <Badge variant="outline">{criterion.weight}%</Badge>
+                    <span className="text-sm text-muted-foreground">
+                      Вес критерия: {criterion.weight}%
+                    </span>
                   </div>
-                  <p className="mt-1 text-sm text-muted-foreground">{criterion.description}</p>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    Ожидается: {criterion.evidenceExpected.join(", ")}
-                    {criterion.required ? " · обязательно" : ""}
+                  <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                    {criterion.description}
+                  </p>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    {criterion.required ? "Обязательный критерий" : "Дополнительный критерий"}
                   </p>
                 </div>
               ))}
@@ -383,18 +420,20 @@ function PracticeContent({
           </Card>
         </TabsContent>
       </Tabs>
-      {!isFinal && (
+
+      {!isFinal ? (
         <Button variant="ghost" disabled={pending} onClick={() => setDialogOpen(true)}>
-          <RefreshCw className="mr-2 size-4" />
-          Сгенерировать другую версию
+          <RefreshCw className="size-4" aria-hidden="true" />
+          Подобрать другое задание
         </Button>
-      )}
+      ) : null}
+
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Создать другое задание?</DialogTitle>
+            <DialogTitle>Подобрать другое задание?</DialogTitle>
             <DialogDescription>
-              Текущая версия будет сохранена в архиве. Черновик относится к текущей версии.
+              Текущий вариант сохранится в архиве. Черновик относится к текущему заданию.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -402,7 +441,7 @@ function PracticeContent({
               Отмена
             </Button>
             <Button disabled={pending} onClick={regenerate}>
-              Создать новую версию
+              Подобрать задание
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -410,6 +449,7 @@ function PracticeContent({
     </section>
   )
 }
+
 function parseStructuredAnswers(value: string): Record<string, string> | null {
   try {
     const parsed: unknown = JSON.parse(value)
@@ -423,15 +463,18 @@ function parseStructuredAnswers(value: string): Record<string, string> | null {
     return null
   }
 }
+
 function PracticeLoading() {
   return (
-    <section className="space-y-4">
+    <section className="space-y-4" aria-live="polite" aria-label="Подбираем практическое задание">
+      <p className="text-sm text-muted-foreground">Подбираем практическое задание…</p>
       <Skeleton className="h-8 w-44" />
       <Skeleton className="h-48 w-full" />
       <Skeleton className="h-52 w-full" />
     </section>
   )
 }
+
 function PracticeError({
   message,
   onRetry,
@@ -443,12 +486,12 @@ function PracticeError({
 }) {
   return (
     <Alert variant="destructive">
-      <Sparkles className="size-4" />
-      <AlertTitle>Практика пока недоступна</AlertTitle>
+      <AlertTitle>Не удалось подготовить задание</AlertTitle>
       <AlertDescription className="mt-2 space-y-3">
         <p>{message}</p>
+        <p>Можно повторить попытку позже.</p>
         <Button variant="outline" disabled={pending} onClick={onRetry}>
-          Попробовать снова
+          Повторить попытку
         </Button>
       </AlertDescription>
     </Alert>

@@ -6,20 +6,22 @@ import {
   CardTitle,
 } from "@learn2future/ui/components/ui/card"
 
+import { AuthShell } from "@/features/auth/components/auth-shell"
+
 export default function AlphaClosedPage() {
   return (
-    <main className="mx-auto flex min-h-screen max-w-lg items-center px-6">
+    <AuthShell>
       <Card className="w-full">
         <CardHeader>
-          <CardTitle>Закрытое alpha-тестирование</CardTitle>
+          <CardTitle>Закрытое тестирование</CardTitle>
           <CardDescription>
-            Этот аккаунт пока не добавлен в список участников alpha.
+            Этот аккаунт пока не добавлен в список участников раннего доступа.
           </CardDescription>
         </CardHeader>
-        <CardContent className="text-sm text-muted-foreground">
-          Обратитесь к команде Learn2Future, чтобы получить доступ.
+        <CardContent className="text-sm leading-6 text-muted-foreground">
+          Обратитесь к команде Waypoint, чтобы получить доступ.
         </CardContent>
       </Card>
-    </main>
+    </AuthShell>
   )
 }

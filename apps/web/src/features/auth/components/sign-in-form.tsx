@@ -30,7 +30,6 @@ export function SignInForm({ nextPath }: { nextPath?: string }) {
     resolver: zodResolver(signInSchema),
     defaultValues: { email: "", password: "" },
   })
-
   function onSubmit(values: SignInValues) {
     setError(null)
     startTransition(async () => {
@@ -39,13 +38,11 @@ export function SignInForm({ nextPath }: { nextPath?: string }) {
         setError(result.message)
         return
       }
-
       toast.success(result.message)
       router.replace(result.redirectTo ?? "/dashboard")
       router.refresh()
     })
   }
-
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5" noValidate>
@@ -55,7 +52,7 @@ export function SignInForm({ nextPath }: { nextPath?: string }) {
           name="email"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Email</FormLabel>
+              <FormLabel>Эл. почта</FormLabel>
               <FormControl>
                 <Input
                   type="email"

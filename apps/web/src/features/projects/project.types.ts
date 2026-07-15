@@ -1,23 +1,25 @@
 import type { LearningProject } from "@learn2future/database"
 import type { ProjectDirection, ProjectLevel, ProjectStatus } from "@learn2future/core"
 
+import { getStatusLabel } from "@/features/presentation/vocabulary"
+
 import type { ProjectFormValues } from "./project.schema"
 
 export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
   draft: "Черновик",
-  interview: "Интервью",
-  roadmap_review: "Проверка roadmap",
-  active: "Активный",
+  interview: "Уточнение цели",
+  roadmap_review: "Проверка плана",
+  active: "В процессе",
   paused: "На паузе",
-  completed: "Завершён",
+  completed: "Завершено",
   archived: "В архиве",
 }
 
 export const PROJECT_DIRECTION_LABELS: Record<ProjectDirection, string> = {
-  undecided: "Определить позже",
+  undecided: "Определим позже",
   python: "Python",
   python_backend: "Python Backend",
-  web_development: "Web-разработка",
+  web_development: "Веб-разработка",
 }
 
 export const PROJECT_LEVEL_LABELS: Record<ProjectLevel, string> = {
@@ -27,17 +29,19 @@ export const PROJECT_LEVEL_LABELS: Record<ProjectLevel, string> = {
 }
 
 export function getProjectStatusLabel(status: string) {
-  return PROJECT_STATUS_LABELS[status as ProjectStatus] ?? status
+  return PROJECT_STATUS_LABELS[status as ProjectStatus] ?? getStatusLabel(status)
 }
 
 export function getProjectDirectionLabel(direction: string | null) {
   return direction
-    ? (PROJECT_DIRECTION_LABELS[direction as ProjectDirection] ?? direction)
+    ? (PROJECT_DIRECTION_LABELS[direction as ProjectDirection] ?? "Направление уточняется")
     : "Не указано"
 }
 
 export function getProjectLevelLabel(level: string | null) {
-  return level ? (PROJECT_LEVEL_LABELS[level as ProjectLevel] ?? level) : "Не указано"
+  return level
+    ? (PROJECT_LEVEL_LABELS[level as ProjectLevel] ?? "Уровень уточняется")
+    : "Не указано"
 }
 
 export function projectToFormValues(project: LearningProject): ProjectFormValues {

@@ -1,6 +1,10 @@
 "use client"
 
 import { zodResolver } from "@hookform/resolvers/zod"
+import { useRouter } from "next/navigation"
+import { useForm } from "react-hook-form"
+import { toast } from "sonner"
+
 import { Button } from "@learn2future/ui/components/ui/button"
 import {
   Form,
@@ -20,9 +24,6 @@ import {
   SelectValue,
 } from "@learn2future/ui/components/ui/select"
 import { Textarea } from "@learn2future/ui/components/ui/textarea"
-import { useRouter } from "next/navigation"
-import { useForm } from "react-hook-form"
-import { toast } from "sonner"
 
 import { createProjectAction, updateProjectAction } from "../actions"
 import { projectFormSchema, type ProjectFormValues } from "../project.schema"
@@ -33,7 +34,6 @@ interface ProjectFormProps {
   projectId?: string
   onSuccess?: () => void
 }
-
 const defaultValues: ProjectFormValues = {
   title: "",
   rawGoal: "",
@@ -52,23 +52,19 @@ export function ProjectForm({
     resolver: zodResolver(projectFormSchema),
     defaultValues: initialValues,
   })
-
   async function onSubmit(values: ProjectFormValues) {
     const result = projectId
       ? await updateProjectAction(projectId, values)
       : await createProjectAction(values)
-
     if (result.status === "error") {
       toast.error(result.message)
       return
     }
-
     toast.success(result.message)
     onSuccess?.()
     if (result.projectId && !projectId) router.push(`/projects/${result.projectId}`)
     else router.refresh()
   }
-
   return (
     <Form {...form}>
       <form className="space-y-6" onSubmit={form.handleSubmit(onSubmit)} noValidate>
@@ -77,9 +73,9 @@ export function ProjectForm({
           name="title"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Название</FormLabel>
+              <FormLabel>Название направления</FormLabel>
               <FormControl>
-                <Input placeholder="Например, Python для backend-разработки" autoFocus {...field} />
+                <Input placeholder="Например, Python для веб-разработки" autoFocus {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -90,11 +86,17 @@ export function ProjectForm({
           name="rawGoal"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Учебная цель</FormLabel>
+              <FormLabel>Чему хотите научиться?</FormLabel>
               <FormControl>
-                <Textarea placeholder="Опишите, чему хотите научиться и для чего." {...field} />
+                <Textarea
+                  className="min-h-32"
+                  placeholder="Опишите желаемый результат и зачем он вам нужен."
+                  {...field}
+                />
               </FormControl>
-              <FormDescription>От 10 до 1000 символов. AI пока не вызывается.</FormDescription>
+              <FormDescription>
+                От 10 до 1000 символов. Сначала сохраним цель, затем уточним детали маршрута.
+              </FormDescription>
               <FormMessage />
             </FormItem>
           )}
@@ -129,7 +131,7 @@ export function ProjectForm({
             name="currentLevel"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Текущий уровень</FormLabel>
+                <FormLabel>Ваш текущий уровень</FormLabel>
                 <Select onValueChange={field.onChange} value={field.value}>
                   <FormControl>
                     <SelectTrigger>
@@ -154,7 +156,7 @@ export function ProjectForm({
           name="weeklyHours"
           render={({ field }) => (
             <FormItem className="max-w-xs">
-              <FormLabel>Часов в неделю</FormLabel>
+              <FormLabel>Времени в неделю</FormLabel>
               <FormControl>
                 <Input
                   type="number"
@@ -165,16 +167,17 @@ export function ProjectForm({
                   onChange={(event) => field.onChange(Number(event.target.value))}
                 />
               </FormControl>
+              <FormDescription>В часах — это поможет подобрать комфортный темп.</FormDescription>
               <FormMessage />
             </FormItem>
           )}
         />
-        <Button type="submit" disabled={form.formState.isSubmitting}>
+        <Button type="submit" className="min-h-11" disabled={form.formState.isSubmitting}>
           {form.formState.isSubmitting
             ? "Сохраняем…"
             : projectId
               ? "Сохранить изменения"
-              : "Создать проект"}
+              : "Сохранить и продолжить"}
         </Button>
       </form>
     </Form>

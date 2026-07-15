@@ -5,7 +5,6 @@ import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
-
 import {
   Form,
   FormControl,
@@ -15,7 +14,6 @@ import {
   FormLabel,
   FormMessage,
 } from "@learn2future/ui/components/ui/form"
-
 import { updatePasswordAction } from "../actions"
 import { updatePasswordSchema, type UpdatePasswordValues } from "../schemas"
 import { FormFeedback } from "./form-feedback"
@@ -30,7 +28,6 @@ export function UpdatePasswordForm() {
     resolver: zodResolver(updatePasswordSchema),
     defaultValues: { password: "", confirmPassword: "" },
   })
-
   function onSubmit(values: UpdatePasswordValues) {
     setError(null)
     startTransition(async () => {
@@ -39,13 +36,11 @@ export function UpdatePasswordForm() {
         setError(result.message)
         return
       }
-
       toast.success(result.message)
       router.replace(result.redirectTo ?? "/dashboard")
       router.refresh()
     })
   }
-
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5" noValidate>

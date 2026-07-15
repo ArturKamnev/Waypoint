@@ -1,6 +1,6 @@
-# Learn2Future
+# Waypoint
 
-Production-oriented foundation for an AI mentor that teaches sequentially: a learner sets a goal, agrees on a roadmap, practices, receives validation, and only then advances. The current platform includes password authentication and a private learner profile, but intentionally contains no courses, lessons, roadmap generation, billing, or AI calls.
+Foundation for Waypoint — a personal learning navigator. A learner sets a goal, confirms a learning route, completes practical work, receives feedback, and moves to the next topic only after validation.
 
 ## Stack
 

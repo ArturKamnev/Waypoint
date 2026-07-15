@@ -1,0 +1,14 @@
+node_modules/
+.pnpm-store/
+.next/
+dist/
+coverage/
+playwright-report/
+test-results/
+.playwright-mcp/
+.turbo/
+.git/
+.env
+.env.*
+!.env.example
+*.tsbuildinfo

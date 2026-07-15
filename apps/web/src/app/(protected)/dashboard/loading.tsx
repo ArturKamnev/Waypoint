@@ -8,9 +8,9 @@ export default function DashboardLoading() {
         <Skeleton className="h-9 w-72" />
         <Skeleton className="h-5 w-full max-w-xl" />
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
-        <Skeleton className="h-56" />
-        <Skeleton className="h-56" />
+      <div className="space-y-5 border-t border-border/70 pt-5">
+        <Skeleton className="h-28 w-full" />
+        <Skeleton className="h-28 w-full" />
       </div>
     </div>
   )

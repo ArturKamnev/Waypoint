@@ -11,6 +11,20 @@ import { adminRoleSchema } from "./schemas"
 export type AdminRole = "admin" | "superadmin"
 export type AdminActor = { userId: string; email: string; role: AdminRole }
 
+export async function getAdminRoleForUser(userId: string): Promise<AdminRole | null> {
+  const { data, error } = await createServiceSupabaseClient()
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", userId)
+    .maybeSingle()
+
+  if (error || !data || !adminRoleSchema.safeParse(data.role).success || data.role === "user") {
+    return null
+  }
+
+  return data.role as AdminRole
+}
+
 export async function requireAdmin(nextPath = "/admin"): Promise<AdminActor> {
   const sessionClient = await createServerSupabaseClient()
   const {
@@ -19,20 +33,10 @@ export async function requireAdmin(nextPath = "/admin"): Promise<AdminActor> {
   } = await sessionClient.auth.getUser()
   if (error || !user?.email) redirect(`/auth/sign-in?next=${encodeURIComponent(nextPath)}`)
 
-  const { data: roleRow, error: roleError } = await createServiceSupabaseClient()
-    .from("user_roles")
-    .select("role")
-    .eq("user_id", user.id)
-    .maybeSingle()
-  if (
-    roleError ||
-    !roleRow ||
-    !adminRoleSchema.safeParse(roleRow.role).success ||
-    roleRow.role === "user"
-  )
-    redirect("/dashboard?admin=forbidden")
+  const role = await getAdminRoleForUser(user.id)
+  if (!role) redirect("/dashboard?admin=forbidden")
 
-  return { userId: user.id, email: user.email, role: roleRow.role as AdminRole }
+  return { userId: user.id, email: user.email, role }
 }
 
 export async function requireSuperAdmin(nextPath = "/admin"): Promise<AdminActor> {

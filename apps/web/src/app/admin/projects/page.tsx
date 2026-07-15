@@ -1,4 +1,5 @@
 import { Input } from "@learn2future/ui/components/ui/input"
+import { Button } from "@learn2future/ui/components/ui/button"
 import {
   Pagination,
   PaginationContent,
@@ -18,6 +19,7 @@ import {
 import Link from "next/link"
 
 import { AdminPage, formatDate } from "@/features/admin/components/page"
+import { getStatusLabel } from "@/features/presentation/vocabulary"
 import { listAdminProjects } from "@/features/admin/repository"
 
 export default async function AdminProjectsPage({
@@ -39,20 +41,22 @@ export default async function AdminProjectsPage({
       title="Учебные проекты"
       description={`Найдено: ${total}. Данные загружаются постранично.`}
     >
-      <form className="flex gap-2">
+      <form className="flex gap-2" aria-label="Поиск направлений">
+        <label htmlFor="project-search" className="sr-only">
+          Название направления
+        </label>
         <Input
+          id="project-search"
           name="q"
           defaultValue={params.q}
           placeholder="Название проекта"
           className="max-w-sm"
         />
-        <button className="rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">
-          Найти
-        </button>
+        <Button type="submit">Найти</Button>
       </form>
-      <div className="overflow-x-auto rounded-md border bg-card">
+      <div className="overflow-x-auto border-y border-border/70">
         <Table>
-          <TableHeader>
+          <TableHeader className="sticky top-0 bg-background">
             <TableRow>
               <TableHead>Проект</TableHead>
               <TableHead>Статус</TableHead>
@@ -75,7 +79,7 @@ export default async function AdminProjectsPage({
                       {project.raw_goal}
                     </p>
                   </TableCell>
-                  <TableCell>{project.status}</TableCell>
+                  <TableCell>{getStatusLabel(project.status)}</TableCell>
                   <TableCell className="font-mono text-xs">{project.user_id}</TableCell>
                   <TableCell>{formatDate(project.updated_at)}</TableCell>
                 </TableRow>

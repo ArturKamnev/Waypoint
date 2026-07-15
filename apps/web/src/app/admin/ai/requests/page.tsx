@@ -1,4 +1,5 @@
 import { Input } from "@learn2future/ui/components/ui/input"
+import { Button } from "@learn2future/ui/components/ui/button"
 import {
   Table,
   TableBody,
@@ -10,6 +11,15 @@ import {
 import { createServiceSupabaseClient } from "@learn2future/database/server"
 
 import { AdminPage, formatDate } from "@/features/admin/components/page"
+
+const taskLabels: Record<string, string> = {
+  roadmap_generation: "Учебный маршрут",
+  roadmap_review: "Проверка маршрута",
+  lesson_generation: "Создание урока",
+  practice_generation: "Практическое задание",
+  answer_evaluation: "Проверка ответа",
+  evaluation_review: "Дополнительная проверка",
+}
 
 export default async function AdminAiRequestsPage({
   searchParams,
@@ -32,17 +42,25 @@ export default async function AdminAiRequestsPage({
   if (error) throw error
   return (
     <AdminPage
-      title="AI-запросы"
-      description="Журнал содержит только безопасные метаданные: без prompt, raw provider response и личных ответов."
+      title="Запросы наставника"
+      description="Журнал содержит только безопасные служебные метаданные и не включает личные ответы."
     >
-      <form className="flex gap-2">
+      <form className="flex flex-wrap gap-2" aria-label="Фильтры запросов наставника">
+        <label htmlFor="request-search" className="sr-only">
+          Идентификатор запроса или пользователя
+        </label>
         <Input
+          id="request-search"
           name="q"
           defaultValue={params.q}
-          placeholder="Request ID или ID пользователя"
+          placeholder="Идентификатор запроса или пользователя"
           className="max-w-sm"
         />
+        <label htmlFor="request-status" className="sr-only">
+          Статус запроса
+        </label>
         <select
+          id="request-status"
           name="status"
           defaultValue={params.status}
           className="h-9 rounded-md border bg-background px-3 text-sm"
@@ -51,15 +69,13 @@ export default async function AdminAiRequestsPage({
           <option value="success">Успех</option>
           <option value="error">Ошибка</option>
         </select>
-        <button className="rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">
-          Фильтровать
-        </button>
+        <Button type="submit">Фильтровать</Button>
       </form>
-      <div className="overflow-x-auto rounded-md border bg-card">
+      <div className="overflow-x-auto border-y border-border/70">
         <Table>
-          <TableHeader>
+          <TableHeader className="sticky top-0 bg-background">
             <TableRow>
-              <TableHead>Request ID</TableHead>
+              <TableHead>Идентификатор</TableHead>
               <TableHead>Задача</TableHead>
               <TableHead>Модель</TableHead>
               <TableHead>Статус</TableHead>
@@ -73,7 +89,7 @@ export default async function AdminAiRequestsPage({
               data.map((row) => (
                 <TableRow key={row.request_id}>
                   <TableCell className="font-mono text-xs">{row.request_id}</TableCell>
-                  <TableCell>{row.task_type}</TableCell>
+                  <TableCell>{taskLabels[row.task_type] ?? "Служебная задача"}</TableCell>
                   <TableCell>{row.actual_model ?? row.requested_model}</TableCell>
                   <TableCell>{row.status === "success" ? "Успех" : "Ошибка"}</TableCell>
                   <TableCell>{row.error_code ?? "—"}</TableCell>

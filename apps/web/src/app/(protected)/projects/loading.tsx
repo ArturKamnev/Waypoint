@@ -11,10 +11,10 @@ export default function ProjectsLoading() {
         <Skeleton className="h-9 w-40" />
       </div>
       <Skeleton className="h-9 w-full" />
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <Skeleton className="h-56" />
-        <Skeleton className="h-56" />
-        <Skeleton className="h-56" />
+      <div className="space-y-5 border-t border-border/70 pt-5">
+        <Skeleton className="h-28 w-full" />
+        <Skeleton className="h-28 w-full" />
+        <Skeleton className="h-28 w-full" />
       </div>
     </div>
   )

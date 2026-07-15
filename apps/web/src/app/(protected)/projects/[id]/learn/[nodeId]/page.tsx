@@ -1,14 +1,18 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
+
 import {
   getAcceptedRoadmapForProject,
   getLearningProject,
   getRoadmapNode,
 } from "@learn2future/database"
 import { createServerSupabaseClient } from "@learn2future/database/server"
+
 import { requireUser } from "@/features/auth/server"
 import { LessonWorkspace } from "@/features/lessons/components/lesson-workspace"
+
 export const metadata: Metadata = { title: "Урок" }
+
 export default async function LessonPage({
   params,
 }: {

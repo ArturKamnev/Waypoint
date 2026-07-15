@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 
-test("renders the product shell without browser errors", async ({ page }, testInfo) => {
+test("renders the Waypoint shell without browser errors", async ({ page }, testInfo) => {
   const browserErrors: string[] = []
   page.on("console", (message) => {
     if (message.type() === "error") browserErrors.push(message.text())
@@ -10,10 +10,10 @@ test("renders the product shell without browser errors", async ({ page }, testIn
   await page.goto("/")
   await page.waitForLoadState("networkidle")
 
-  await expect(page).toHaveTitle(/Learn2Future/)
+  await expect(page).toHaveTitle(/Waypoint/)
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Учитесь последовательно")
-  await expect(page.getByText("Разработка MVP")).toBeVisible()
-  await expect(page.getByRole("link", { name: "Войти в приложение" })).toHaveAttribute(
+  await expect(page.getByText("Ранний доступ")).toBeVisible()
+  await expect(page.getByRole("link", { name: "Перейти к обучению" })).toHaveAttribute(
     "href",
     "/auth/sign-in",
   )

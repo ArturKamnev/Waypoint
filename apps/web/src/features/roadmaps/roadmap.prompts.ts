@@ -13,51 +13,55 @@ export function buildRoadmapGenerationInput(
   profile: LearningProfileOutput,
 ): AiTaskInput {
   const messages: AiTaskInput["messages"] = [
-      {
-        role: "system",
-        content:
-          "Ты AI-наставник Learn2Future. Верни только JSON. Язык ответа: русский. Создай редактируемый учебный план, а не уроки и не курс: 8–12 тем. Каждое описание — 1–3 простых русских предложения, результат обучения — одно измеримое действие, последняя тема — практическая или итоговый проект. Обязательные зависимости не образуют циклов. Английские названия технологий допустимы, но профессиональные термины объясняй простыми словами.",
-      },
-      {
-        role: "user",
-        content: JSON.stringify({
-          project: {
-            title: project.title,
-            goal: project.raw_goal,
-            direction: project.direction,
-            currentLevel: project.current_level,
-            weeklyHours: project.weekly_hours,
-          },
-          learningProfile: profile,
-          interviewAnswers: interview.answers,
-          responseShape: {
-            title: "string",
-            description: "string",
-            estimatedWeeks: "integer",
-            nodes: [
-              {
-                temporaryId: "unique string",
-                title: "string",
-                description: "string",
-                learningOutcome: "string",
-                difficulty: "beginner | intermediate | advanced",
-                estimatedMinutes: "integer",
-                type: "foundation | theory | practice | project | checkpoint",
-                orderIndex: "integer",
-              },
-            ],
-            edges: [
-              {
-                sourceTemporaryId: "node temporaryId",
-                targetTemporaryId: "node temporaryId",
-                type: "required | recommended",
-              },
-            ],
-          },
-        }),
-      },
-    ]
-  const structuredOutput = { name: "learning_roadmap", strict: true as const, schema: roadmapJsonSchema }
+    {
+      role: "system",
+      content:
+        "Ты персональный наставник Waypoint. Верни только JSON. Язык ответа: русский. Создай редактируемый учебный план, а не уроки и не курс: 8–12 тем. Каждое описание — 1–3 простых русских предложения, результат обучения — одно измеримое действие, последняя тема — практическая или итоговый проект. Обязательные зависимости не образуют циклов. Все пользовательские названия, описания, категории и теги возвращай только на русском языке. Английские названия технологий допустимы, но профессиональные термины объясняй простыми словами.",
+    },
+    {
+      role: "user",
+      content: JSON.stringify({
+        project: {
+          title: project.title,
+          goal: project.raw_goal,
+          direction: project.direction,
+          currentLevel: project.current_level,
+          weeklyHours: project.weekly_hours,
+        },
+        learningProfile: profile,
+        interviewAnswers: interview.answers,
+        responseShape: {
+          title: "string",
+          description: "string",
+          estimatedWeeks: "integer",
+          nodes: [
+            {
+              temporaryId: "unique string",
+              title: "string",
+              description: "string",
+              learningOutcome: "string",
+              difficulty: "beginner | intermediate | advanced",
+              estimatedMinutes: "integer",
+              type: "foundation | theory | practice | project | checkpoint",
+              orderIndex: "integer",
+            },
+          ],
+          edges: [
+            {
+              sourceTemporaryId: "node temporaryId",
+              targetTemporaryId: "node temporaryId",
+              type: "required | recommended",
+            },
+          ],
+        },
+      }),
+    },
+  ]
+  const structuredOutput = {
+    name: "learning_roadmap",
+    strict: true as const,
+    schema: roadmapJsonSchema,
+  }
   return {
     messages,
     structuredOutput,

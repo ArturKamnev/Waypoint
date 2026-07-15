@@ -1,6 +1,6 @@
 "use client"
 
-import { Button } from "@learn2future/ui/components/ui/button"
+import { ErrorState } from "@/components/system-states"
 
 export default function GlobalError({
   reset,
@@ -11,14 +11,12 @@ export default function GlobalError({
   return (
     <html lang="ru">
       <body>
-        <main className="flex min-h-dvh items-center justify-center p-6">
-          <div className="max-w-md space-y-4 text-center">
-            <h1 className="text-balance text-2xl font-semibold">Произошла критическая ошибка</h1>
-            <p className="text-pretty">Перезагрузите интерфейс и повторите попытку.</p>
-            <Button type="button" onClick={reset}>
-              Перезагрузить
-            </Button>
-          </div>
+        <main className="min-h-dvh bg-background px-6 text-foreground">
+          <ErrorState
+            title="Что-то пошло не так"
+            description="Перезагрузите страницу и попробуйте ещё раз."
+            onRetry={reset}
+          />
         </main>
       </body>
     </html>
