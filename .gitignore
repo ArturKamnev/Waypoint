@@ -29,5 +29,5 @@ Thumbs.db
 .vercel
 .vercel-deploy*.log
 .local-waypoint-server*.log
-waypoint-*.png
+/waypoint-*.png
 final-*.png
