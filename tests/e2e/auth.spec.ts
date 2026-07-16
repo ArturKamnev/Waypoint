@@ -88,7 +88,63 @@ test("critical password auth, profile, logout, and recovery flow", async ({
   if (!confirmation) throw new Error("Confirmation email was not received")
   await page.goto(confirmation.url)
   await expect(page).toHaveURL(/\/dashboard$/)
-  await expect(page.getByRole("heading", { name: "Здравствуйте, Тестовый пользователь" })).toBeVisible()
+  await expect(
+    page.getByRole("heading", { name: "Здравствуйте, Тестовый пользователь" }),
+  ).toBeVisible()
+
+  const sidebar = page.getByTestId("desktop-sidebar")
+  await expect(sidebar).toHaveCSS("width", "256px")
+  const expandedBox = await sidebar.boundingBox()
+  expect(expandedBox?.width).toBe(256)
+
+  const collapseToggle = sidebar.getByRole("button", { name: "Свернуть меню" })
+  await collapseToggle.focus()
+  await page.keyboard.press("Enter")
+  await expect(sidebar).toHaveAttribute("data-collapsed", "true")
+  await expect(sidebar).toHaveCSS("width", "72px")
+
+  const collapsedTargets = [
+    sidebar.getByRole("button", { name: "Развернуть меню" }),
+    sidebar.getByRole("link", { name: /Waypoint:/ }),
+    sidebar.getByRole("link", { name: "Новое направление" }),
+    ...(await sidebar.locator("nav a").all()),
+    sidebar.getByRole("link", { name: "Настройки" }),
+    sidebar.getByRole("button", { name: "Открыть меню пользователя" }),
+  ]
+  const centers = await Promise.all(
+    collapsedTargets.map(async (target) => {
+      const box = await target.boundingBox()
+      expect(box?.width).toBe(40)
+      expect(box?.height).toBe(40)
+      return (box?.x ?? 0) + (box?.width ?? 0) / 2
+    }),
+  )
+  for (const center of centers) expect(Math.abs(center - 36)).toBeLessThanOrEqual(0.5)
+
+  const activeBefore = await sidebar.getByRole("link", { name: "Главная" }).boundingBox()
+  await sidebar.getByRole("link", { name: "Моё обучение" }).click()
+  await expect(page).toHaveURL(/\/projects$/)
+  const activeAfter = await sidebar.getByRole("link", { name: "Моё обучение" }).boundingBox()
+  expect(activeAfter?.width).toBe(activeBefore?.width)
+  expect(activeAfter?.height).toBe(activeBefore?.height)
+  expect((activeAfter?.x ?? 0) + (activeAfter?.width ?? 0) / 2).toBeCloseTo(36, 1)
+
+  for (const label of ["Главная", "Моё обучение", "Настройки"]) {
+    await sidebar.getByRole("link", { name: label }).hover()
+    await expect(page.getByRole("tooltip", { name: label })).toBeVisible()
+  }
+
+  const collapsedWidth = (await sidebar.boundingBox())?.width
+  await sidebar.getByRole("button", { name: "Открыть меню пользователя" }).click()
+  await expect(page.getByRole("menu")).toBeVisible()
+  expect((await sidebar.boundingBox())?.width).toBe(collapsedWidth)
+  await page.keyboard.press("Escape")
+
+  await page.reload()
+  await expect(sidebar).toHaveAttribute("data-collapsed", "true")
+  await expect(sidebar).toHaveCSS("width", "72px")
+  await sidebar.getByRole("button", { name: "Развернуть меню" }).click()
+  await expect(sidebar).toHaveCSS("width", "256px")
 
   await page.goto("/settings/profile")
   await expect(page.getByLabel("Как к вам обращаться")).toHaveValue("Тестовый пользователь")

@@ -1,6 +1,6 @@
 "use client"
 
-import { Laptop, Moon, Sun } from "lucide-react"
+import { Monitor, Moon, Palette, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 
 import { Button } from "@learn2future/ui/components/ui/button"
@@ -43,6 +43,14 @@ export function ThemeSwitcher({
   const Icon = resolvedTheme === "dark" ? Moon : Sun
   const label = `Тема: ${themeLabels[(theme ?? "system") as keyof typeof themeLabels]}`
 
+  function changeTheme(nextTheme: string) {
+    const root = document.documentElement
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    if (!reducedMotion) root.classList.add("theme-transitioning")
+    setTheme(nextTheme)
+    window.setTimeout(() => root.classList.remove("theme-transitioning"), 260)
+  }
+
   return (
     <TooltipProvider delayDuration={300}>
       <DropdownMenu>
@@ -55,7 +63,11 @@ export function ThemeSwitcher({
                 className={className}
                 aria-label={label}
               >
-                <Icon aria-hidden="true" />
+                {showLabel ? (
+                  <Palette className="size-[17px]" aria-hidden="true" />
+                ) : (
+                  <Icon className="size-[18px]" aria-hidden="true" />
+                )}
                 {showLabel ? <span>Оформление</span> : null}
               </Button>
             </DropdownMenuTrigger>
@@ -65,18 +77,18 @@ export function ThemeSwitcher({
         <DropdownMenuContent align="end">
           <DropdownMenuLabel>Оформление</DropdownMenuLabel>
           <DropdownMenuSeparator />
-          <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={setTheme}>
+          <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={changeTheme}>
             <DropdownMenuRadioItem value="light">
               <ThemePreview theme="light" />
-              <Sun aria-hidden="true" /> Светлая
+              <Sun className="size-[17px]" aria-hidden="true" /> Светлая
             </DropdownMenuRadioItem>
             <DropdownMenuRadioItem value="dark">
               <ThemePreview theme="dark" />
-              <Moon aria-hidden="true" /> Тёмная
+              <Moon className="size-[17px]" aria-hidden="true" /> Тёмная
             </DropdownMenuRadioItem>
             <DropdownMenuRadioItem value="system">
               <ThemePreview theme="system" />
-              <Laptop aria-hidden="true" /> Как в системе
+              <Monitor className="size-[17px]" aria-hidden="true" /> Как в системе
             </DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>

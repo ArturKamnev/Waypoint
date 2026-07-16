@@ -139,6 +139,18 @@
     line-height: 1.5;
   }
 
+  html.theme-transitioning,
+  html.theme-transitioning body,
+  html.theme-transitioning body * {
+    transition-property: background-color, color, border-color, fill, stroke, box-shadow;
+    transition-duration: 220ms;
+    transition-timing-function: ease-out;
+  }
+
+  .mentor-route-dot {
+    animation: mentor-route-pulse 1.4s ease-in-out infinite;
+  }
+
   ::selection {
     @apply bg-primary/20 text-foreground;
   }
@@ -156,5 +168,15 @@
       scroll-behavior: auto !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+@keyframes mentor-route-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
   }
 }

@@ -1,14 +1,13 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { ArrowRight, BookOpenCheck, Plus } from "lucide-react"
 
-import { listActiveLearningProjects } from "@learn2future/database"
+import { listLearningProjects } from "@learn2future/database"
 import { createServerSupabaseClient } from "@learn2future/database/server"
 import { Button } from "@learn2future/ui/components/ui/button"
+import { Progress } from "@learn2future/ui/components/ui/progress"
 
 import { getCurrentUserProfile, requireUser } from "@/features/auth/server"
-import { EmptyProjects } from "@/features/projects/components/empty-projects"
-import { ProjectCard } from "@/features/projects/components/project-card"
+import { getProjectNextAction } from "@/features/projects/next-action"
 
 export const metadata: Metadata = { title: "Главная" }
 
@@ -17,90 +16,45 @@ export default async function DashboardPage() {
   const supabase = await createServerSupabaseClient()
   const [profile, { data: projects, error }] = await Promise.all([
     getCurrentUserProfile(),
-    listActiveLearningProjects(supabase, user.id),
+    listLearningProjects(supabase, user.id),
   ])
   const name = profile?.displayName ?? "Пользователь"
-  const activeProject = projects?.[0]
+  const project = projects?.[0]
+  const nextAction = project ? await getProjectNextAction(project.id, user.id) : null
+
+  if (error) return <p className="max-w-3xl text-sm text-destructive" role="alert">Не удалось загрузить данные. Обновите страницу и попробуйте ещё раз.</p>
 
   return (
-    <div className="space-y-12">
-      <section className="border-b border-border/70 pb-9">
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
-          <div className="max-w-2xl space-y-3">
-            <p className="text-sm text-muted-foreground">Главная</p>
-            <h1 className="text-balance text-3xl font-semibold tracking-tight sm:text-[2rem]">
-              Здравствуйте, {name}
-            </h1>
-            <p className="text-pretty text-base leading-7 text-muted-foreground">
-              {activeProject
-                ? "Продолжайте с ближайшего шага — ваш маршрут и прогресс всегда под рукой."
-                : "Начните с учебной цели. Мы поможем превратить её в понятный маршрут."}
-            </p>
+    <div className="mx-auto w-full max-w-[62rem] py-6 sm:py-8 lg:py-10">
+      <h1 className="text-balance text-3xl font-semibold tracking-tight sm:text-[2rem]">Здравствуйте, {name}</h1>
+      {!project || !nextAction ? (
+        <section className="mt-6 max-w-2xl space-y-6">
+          <p className="text-pretty text-base leading-7 text-muted-foreground">
+            Начните с учебной цели. Waypoint поможет превратить её в понятный последовательный маршрут.
+          </p>
+          <Button asChild className="min-h-10"><Link href="/projects/new">Создать направление</Link></Button>
+          <p className="text-sm text-muted-foreground">Уже создавали направление? <Link className="font-medium text-foreground underline-offset-4 hover:underline" href="/projects">Открыть моё обучение</Link></p>
+          <p className="pt-4 text-sm text-muted-foreground">Цель <span aria-hidden="true">→</span> Маршрут <span aria-hidden="true">→</span> Практика</p>
+        </section>
+      ) : (
+        <section className="mt-8 max-w-3xl space-y-5" aria-labelledby="continue-title">
+          <h2 id="continue-title" className="text-xl font-semibold tracking-tight">Продолжите обучение</h2>
+          <div className="space-y-2">
+            <p className="text-lg font-medium">{project.title}</p>
+            {nextAction.stageTitle ? <p className="text-sm text-muted-foreground">{nextAction.stageTitle}</p> : null}
+            {nextAction.totalStages ? (
+              <>
+                <p className="text-sm text-muted-foreground">Этап {Math.min((nextAction.completedStages ?? 0) + 1, nextAction.totalStages)} из {nextAction.totalStages} · Пройдено {project.progress_percent}%</p>
+                <Progress value={project.progress_percent} aria-label={`Пройдено ${project.progress_percent}%`} />
+              </>
+            ) : <p className="text-sm text-muted-foreground">{nextAction.description}</p>}
           </div>
-          <Button asChild className="min-h-11 shrink-0">
-            <Link href={activeProject ? `/projects/${activeProject.id}` : "/projects/new"}>
-              {activeProject ? (
-                <>
-                  Продолжить обучение <ArrowRight aria-hidden="true" />
-                </>
-              ) : (
-                <>
-                  <Plus aria-hidden="true" /> Создать направление
-                </>
-              )}
-            </Link>
-          </Button>
-        </div>
-      </section>
-
-      {error ? (
-        <p
-          className="border-l-2 border-destructive bg-destructive/5 px-4 py-3 text-sm text-destructive"
-          role="alert"
-        >
-          Не удалось загрузить данные. Обновите страницу или попробуйте позже.
-        </p>
-      ) : null}
-
-      <section className="space-y-4" aria-labelledby="learning-title">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-sm text-muted-foreground">Ваш путь</p>
-            <h2 id="learning-title" className="mt-1 text-2xl font-semibold tracking-tight">
-              Моё обучение
-            </h2>
-          </div>
-          {projects?.length ? (
-            <Button asChild variant="ghost">
-              <Link href="/projects">
-                Все направления <ArrowRight aria-hidden="true" />
-              </Link>
-            </Button>
-          ) : null}
-        </div>
-        {error || !projects?.length ? (
-          <EmptyProjects activeOnly />
-        ) : (
-          <div className="border-t border-border/70">
-            {projects.map((project) => (
-              <ProjectCard key={project.id} project={project} />
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section className="border-t border-border/70 pt-7">
-        <div className="flex gap-4">
-          <BookOpenCheck className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
-          <div>
-            <h2 className="font-semibold">Как устроено обучение</h2>
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-              Вы определяете цель, отвечаете на несколько вопросов и подтверждаете маршрут. Новые
-              темы открываются последовательно по мере практики.
-            </p>
-          </div>
-        </div>
-      </section>
+          {nextAction.available ? (
+            <Button asChild className="min-h-10"><Link href={nextAction.url}>{nextAction.label}</Link></Button>
+          ) : <Button className="min-h-10" disabled>{nextAction.label}</Button>}
+          {projects && projects.length > 1 ? <Link className="block text-sm text-muted-foreground underline-offset-4 hover:underline" href="/projects">Все направления</Link> : null}
+        </section>
+      )}
     </div>
   )
 }

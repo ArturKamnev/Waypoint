@@ -32,3 +32,27 @@ test("exposes liveness and readiness endpoints", async ({ request }) => {
   expect(ready.status()).toBe(200)
   await expect(ready.json()).resolves.toEqual({ status: "ready", checks: { configuration: "ok" } })
 })
+
+test("switches and persists light, dark, and system themes without changing geometry", async ({
+  page,
+}) => {
+  await page.goto("/")
+  const themeButton = page.getByRole("button", { name: /Тема:/ })
+  const before = await page.locator("header").boundingBox()
+
+  await themeButton.click()
+  await page.getByRole("menuitemradio", { name: /Тёмная/ }).click()
+  await expect(page.locator("html")).toHaveClass(/dark/)
+  await expect(page.locator("html")).not.toHaveClass(/theme-transitioning/, { timeout: 500 })
+  expect(await page.locator("header").boundingBox()).toEqual(before)
+
+  await page.reload()
+  await expect(page.locator("html")).toHaveClass(/dark/)
+  await themeButton.click()
+  await page.getByRole("menuitemradio", { name: /Светлая/ }).click()
+  await expect(page.locator("html")).not.toHaveClass(/dark/)
+
+  await themeButton.click()
+  await page.getByRole("menuitemradio", { name: /Как в системе/ }).click()
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("theme"))).toBe("system")
+})

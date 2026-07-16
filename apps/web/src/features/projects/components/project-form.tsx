@@ -62,7 +62,7 @@ export function ProjectForm({
     }
     toast.success(result.message)
     onSuccess?.()
-    if (result.projectId && !projectId) router.push(`/projects/${result.projectId}`)
+    if (result.projectId && !projectId) router.push(`/projects/${result.projectId}/setup`)
     else router.refresh()
   }
   return (

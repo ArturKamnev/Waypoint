@@ -18,6 +18,7 @@ import { Progress } from "@learn2future/ui/components/ui/progress"
 
 import { requireUser } from "@/features/auth/server"
 import { ProjectActions } from "@/features/projects/components/project-actions"
+import { getProjectNextAction } from "@/features/projects/next-action"
 import {
   formatProjectDate,
   getProjectDirectionLabel,
@@ -34,7 +35,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const { data: project } = await getLearningProject(supabase, user.id, id)
   if (!project) notFound()
 
-  const hasProgress = project.progress_percent > 0
+  const nextAction = await getProjectNextAction(project.id, user.id)
 
   return (
     <div className="space-y-8">
@@ -79,9 +80,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         <CardHeader>
           <CardTitle>Ваш прогресс</CardTitle>
           <CardDescription>
-            {hasProgress
-              ? "Продолжайте движение по учебному маршруту в удобном темпе."
-              : "Начните с короткой настройки — это поможет подобрать учебный маршрут."}
+            {nextAction?.description ?? "Продолжайте обучение в удобном темпе."}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -98,24 +97,13 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
 
       <Card className="max-w-3xl border-primary/20 bg-primary/[0.03]">
         <CardHeader>
-          <CardTitle>{hasProgress ? "Продолжайте обучение" : "Следующий шаг"}</CardTitle>
+          <CardTitle>Продолжите обучение</CardTitle>
           <CardDescription>
-            {hasProgress
-              ? "Откройте учебный маршрут, чтобы выбрать доступную тему."
-              : "Уточните цель, уровень и удобный формат обучения."}
+            {nextAction?.description ?? "Откройте направление, чтобы продолжить."}
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <Button asChild>
-            <Link
-              href={
-                hasProgress ? `/projects/${project.id}/roadmap` : `/projects/${project.id}/setup`
-              }
-            >
-              {hasProgress ? "Открыть учебный маршрут" : "Настроить обучение"}
-              <ArrowRight className="size-4" aria-hidden="true" />
-            </Link>
-          </Button>
+          {nextAction?.available ? <Button asChild><Link href={nextAction.url}>{nextAction.label}<ArrowRight className="size-4" aria-hidden="true" /></Link></Button> : <Button disabled>{nextAction?.label ?? "Подготавливаем"}</Button>}
         </CardContent>
       </Card>
     </div>
