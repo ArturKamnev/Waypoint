@@ -35,7 +35,11 @@ async function getActionUser() {
 function revalidateProjectPages(projectId?: string) {
   revalidatePath("/dashboard")
   revalidatePath("/projects")
-  if (projectId) revalidatePath(`/projects/${projectId}`)
+  if (projectId) {
+    revalidatePath(`/projects/${projectId}`)
+    revalidatePath(`/projects/${projectId}/setup`)
+    revalidatePath(`/projects/${projectId}/roadmap`)
+  }
 }
 
 export async function createProjectAction(input: unknown): Promise<ProjectActionResult> {

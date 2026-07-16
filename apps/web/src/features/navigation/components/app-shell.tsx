@@ -10,6 +10,9 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Map,
+  BookOpen,
+  ChartNoAxesCombined,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
@@ -58,9 +61,11 @@ interface AppShellProps {
   displayName: string
   email: string
   canOpenAdmin?: boolean | undefined
+  initialCollapsed?: boolean
+  project?: { id: string; nextActionUrl: string; hasAcceptedRoute: boolean } | null
 }
 
-const navigation = [
+const baseNavigation = [
   { href: "/dashboard", label: "Главная", icon: LayoutDashboard },
   { href: "/projects", label: "Моё обучение", icon: FolderKanban },
 ]
@@ -74,10 +79,6 @@ function subscribeToSidebarState(onStoreChange: () => void) {
 
 function getSidebarState() {
   return window.localStorage.getItem("waypoint-sidebar-collapsed") === "true"
-}
-
-function getServerSidebarState() {
-  return false
 }
 
 function CollapsedTooltip({
@@ -99,16 +100,46 @@ function CollapsedTooltip({
   )
 }
 
+function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+  const label = collapsed ? "Развернуть меню" : "Свернуть меню"
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={onToggle}
+          className="size-10 shrink-0 rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground [&_svg]:size-[18px]"
+          aria-label={label}
+        >
+          {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side={collapsed ? "right" : "bottom"}>{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
 function Navigation({
   collapsed = false,
   mobile = false,
   onNavigate,
+  project,
 }: {
   collapsed?: boolean
   mobile?: boolean
   onNavigate?: () => void
+  project?: AppShellProps["project"]
 }) {
   const pathname = usePathname()
+  const navigation = [
+    ...baseNavigation.map((item) => item.href === "/projects" && project ? { ...item, href: `/projects/${project.id}` } : item),
+    ...(project ? [{ href: `/projects/${project.id}/roadmap`, label: "Учебный маршрут", icon: Map }] : []),
+    ...(project?.hasAcceptedRoute ? [
+      { href: project.nextActionUrl, label: "Текущая тема", icon: BookOpen },
+      { href: `/projects/${project.id}/roadmap`, label: "Прогресс", icon: ChartNoAxesCombined },
+    ] : []),
+  ]
 
   return (
     <nav className="space-y-1" aria-label="Основная навигация">
@@ -276,16 +307,17 @@ function SettingsLink({ collapsed }: { collapsed: boolean }) {
   )
 }
 
-export function AppShell({ children, displayName, email, canOpenAdmin }: AppShellProps) {
+export function AppShell({ children, displayName, email, canOpenAdmin, initialCollapsed = false, project }: AppShellProps) {
   const collapsed = useSyncExternalStore(
     subscribeToSidebarState,
     getSidebarState,
-    getServerSidebarState,
+    () => initialCollapsed,
   )
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false)
 
   function toggleSidebar() {
     window.localStorage.setItem("waypoint-sidebar-collapsed", String(!collapsed))
+    document.cookie = `waypoint-sidebar-collapsed=${String(!collapsed)}; path=/; max-age=31536000; samesite=lax`
     window.dispatchEvent(new Event(sidebarStateEvent))
   }
 
@@ -317,12 +349,10 @@ export function AppShell({ children, displayName, email, canOpenAdmin }: AppShel
             collapsed ? "w-[4.5rem]" : "w-[16rem]",
           )}
         >
-          <SidebarHeader
-            className={cn(
-              "h-14 shrink-0",
-              collapsed ? "flex items-center justify-center p-0" : "flex items-center px-4 py-0",
-            )}
-          >
+          <SidebarHeader className={cn("shrink-0", collapsed ? "flex h-[6.5rem] flex-col items-center gap-2 py-3" : "flex h-14 items-center justify-between px-3 py-0")}>
+            {collapsed ? (
+              <SidebarToggle collapsed={collapsed} onToggle={toggleSidebar} />
+            ) : null}
             <Link
               href="/dashboard"
               className="flex min-w-0 items-center gap-3 rounded-md focus-visible:ring-2 focus-visible:ring-ring"
@@ -339,32 +369,13 @@ export function AppShell({ children, displayName, email, canOpenAdmin }: AppShel
                 Waypoint
               </span>
             </Link>
+            {!collapsed ? <SidebarToggle collapsed={collapsed} onToggle={toggleSidebar} /> : null}
           </SidebarHeader>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={toggleSidebar}
-                className="absolute -right-4 top-3 z-30 size-8 rounded-full border border-border/60 bg-sidebar opacity-0 shadow-none transition-opacity duration-150 group-hover/sidebar:opacity-100 focus-visible:opacity-100 [&_svg]:size-4"
-                aria-label={collapsed ? "Развернуть боковую панель" : "Свернуть боковую панель"}
-              >
-                {collapsed ? (
-                  <PanelLeftOpen aria-hidden="true" />
-                ) : (
-                  <PanelLeftClose aria-hidden="true" />
-                )}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="right">
-              {collapsed ? "Развернуть боковую панель" : "Свернуть боковую панель"}
-            </TooltipContent>
-          </Tooltip>
           <SidebarContent className="space-y-4 px-2.5 pt-2">
             <CollapsedTooltip label="Новое направление" enabled={collapsed}>
               {createDirection}
             </CollapsedTooltip>
-            <Navigation collapsed={collapsed} />
+            <Navigation collapsed={collapsed} project={project} />
           </SidebarContent>
           <SidebarFooter className="space-y-1 border-t-0 px-2.5 pb-3 pt-2">
             <SettingsLink collapsed={collapsed} />
@@ -401,7 +412,7 @@ export function AppShell({ children, displayName, email, canOpenAdmin }: AppShel
                       <Plus className="size-[18px]" aria-hidden="true" /> Новое направление
                     </Link>
                   </Button>
-                  <Navigation mobile onNavigate={() => setMobileNavigationOpen(false)} />
+                  <Navigation mobile project={project} onNavigate={() => setMobileNavigationOpen(false)} />
                 </div>
                 <div className="mt-auto border-t border-border/70 p-3">
                   <SettingsLink collapsed={false} />

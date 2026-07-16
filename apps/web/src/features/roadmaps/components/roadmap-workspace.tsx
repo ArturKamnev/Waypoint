@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import type { ReactNode } from "react"
 import { useMemo, useState, useTransition } from "react"
 import { ReactFlow, type Edge, type Node } from "@xyflow/react"
@@ -46,6 +47,7 @@ export function RoadmapWorkspace({
   initialRoadmap: RoadmapView | null
   profileReady: boolean
 }) {
+  const router = useRouter()
   const [confirmGenerate, setConfirmGenerate] = useState(false)
   const [confirmAccept, setConfirmAccept] = useState(false)
   const [flowOpen, setFlowOpen] = useState(false)
@@ -101,7 +103,7 @@ export function RoadmapWorkspace({
       if (result.status === "error") toast.error("Не удалось подготовить учебный маршрут.")
       else {
         if (result.message) toast.success(result.message)
-        window.location.reload()
+        router.refresh()
       }
     })
   }
@@ -113,7 +115,7 @@ export function RoadmapWorkspace({
       if (result.status === "error") toast.error("Не удалось подтвердить учебный маршрут.")
       else {
         if (result.message) toast.success(result.message)
-        window.location.reload()
+        router.refresh()
       }
     })
   }
@@ -371,7 +373,7 @@ function LinearStage({
           {accessible ? (
             <Button asChild variant={current ? "default" : "ghost"} size="sm" className="shrink-0">
               <Link href={`/projects/${projectId}/learn/${node.id}`}>
-                {node.status === "passed" ? "Открыть" : current ? "Начать" : "Открыть"}
+                {node.status === "passed" ? "Открыть" : current ? "Начать обучение" : "Открыть"}
               </Link>
             </Button>
           ) : null}

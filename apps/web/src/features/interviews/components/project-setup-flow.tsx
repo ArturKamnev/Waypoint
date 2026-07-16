@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { useState } from "react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
@@ -34,6 +35,7 @@ import {
   saveProjectInterviewAnswersAction,
   startProjectInterviewAction,
 } from "../actions"
+import { generateRoadmapAction } from "@/features/roadmaps/actions"
 import type { InterviewAnswers, InterviewQuestion } from "../interview.schemas"
 import type { ProjectInterviewView } from "../interview.types"
 
@@ -72,6 +74,7 @@ export function ProjectSetupFlow({
   projectTitle,
   initialInterview,
 }: ProjectSetupFlowProps) {
+  const router = useRouter()
   const [interview, setInterview] = useState(initialInterview)
   const [step, setStep] = useState(0)
   const [pendingAction, setPendingAction] = useState<"starting" | "saving" | "completing" | null>(
@@ -128,6 +131,12 @@ export function ProjectSetupFlow({
     }
     applyInterview(result.interview)
     toast.success(result.message ?? "Профиль обучения готов.")
+    setPendingAction("completing")
+    const roadmapResult = await generateRoadmapAction(projectId)
+    setPendingAction(null)
+    if (roadmapResult.status === "error") toast.error(roadmapResult.message)
+    router.push(`/projects/${projectId}/roadmap`)
+    router.refresh()
   }
 
   if (!interview || interview.status === "pending") {
@@ -408,8 +417,8 @@ function LearningProfileSummary({
         <ProfileList label="Уже знакомые темы" values={profile.knownTopics} />
         <ProfileList label="Что стоит повторить" values={profile.missingPrerequisites} />
         <ProfileList label="Ограничения" values={profile.constraints} />
-        <Button asChild>
-          <Link href={`/projects/${projectId}`}>Открыть направление</Link>
+          <Button asChild>
+            <Link href={`/projects/${projectId}/roadmap`}>Открыть учебный маршрут</Link>
         </Button>
       </CardContent>
     </Card>

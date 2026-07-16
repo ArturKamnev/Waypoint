@@ -52,6 +52,7 @@ async function getOwnedProject(projectId: string) {
 function revalidateInterviewPaths(projectId: string) {
   revalidatePath(`/projects/${projectId}`)
   revalidatePath(`/projects/${projectId}/setup`)
+  revalidatePath(`/projects/${projectId}/roadmap`)
 }
 
 export async function startProjectInterviewAction(
