@@ -109,7 +109,7 @@ function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: 
           variant="ghost"
           size="icon"
           onClick={onToggle}
-          className="size-10 shrink-0 rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground [&_svg]:size-[18px]"
+          className="mx-auto size-10 shrink-0 rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground [&_svg]:size-[18px]"
           aria-label={label}
         >
           {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
@@ -152,7 +152,7 @@ function Navigation({
   ]
 
   return (
-    <nav className="space-y-1" aria-label="Основная навигация">
+    <nav className={cn("space-y-1", collapsed && "mx-auto w-10")} aria-label="Основная навигация">
       {navigation.map(({ href, label, icon: Icon }) => {
         const active =
           pathname === href || (href === "/projects" && pathname.startsWith("/projects/"))
@@ -218,7 +218,7 @@ function UserMenu({
           variant="ghost"
           className={cn(
             "h-10 w-full min-w-0 justify-start gap-2.5 rounded-md px-2 text-left",
-            collapsed && "size-10 justify-center px-0",
+            collapsed && "mx-auto size-10 justify-center px-0",
           )}
           aria-label="Открыть меню пользователя"
         >
@@ -293,7 +293,7 @@ function SettingsLink({ collapsed }: { collapsed: boolean }) {
       href="/settings/profile"
       className={cn(
         "flex min-h-10 items-center gap-2.5 rounded-md px-2.5 text-sm text-muted-foreground transition-colors duration-150 hover:bg-sidebar-accent/60 hover:text-foreground",
-        collapsed && "size-10 justify-center px-0",
+        collapsed && "mx-auto size-10 justify-center px-0",
       )}
       aria-label={collapsed ? "Настройки" : undefined}
     >
@@ -343,7 +343,7 @@ export function AppShell({
       asChild
       className={cn(
         "h-10 w-full justify-start px-3 text-sm",
-        collapsed && "size-10 justify-center rounded-md px-0 [&_span]:sr-only",
+        collapsed && "mx-auto size-10 justify-center rounded-md px-0 [&_span]:sr-only",
       )}
     >
       <Link href="/projects/new">
