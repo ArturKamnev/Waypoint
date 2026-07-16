@@ -31,7 +31,10 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@learn2future/ui/components/ui/dropdown-menu"
-import { Skeleton } from "@learn2future/ui/components/ui/skeleton"
+import {
+  MentorGenerationErrorState,
+  MentorGenerationState,
+} from "@/components/mentor-generation-state"
 
 import { acceptRoadmapAction, generateRoadmapAction } from "../actions"
 import type { RoadmapNodeView, RoadmapView } from "../roadmap.types"
@@ -51,6 +54,7 @@ export function RoadmapWorkspace({
   const [confirmGenerate, setConfirmGenerate] = useState(false)
   const [confirmAccept, setConfirmAccept] = useState(false)
   const [flowOpen, setFlowOpen] = useState(false)
+  const [generationPending, setGenerationPending] = useState(false)
   const [pending, startTransition] = useTransition()
   const roadmap = initialRoadmap
   const editable = roadmap?.status === "draft" || roadmap?.status === "review"
@@ -97,14 +101,20 @@ export function RoadmapWorkspace({
   )
 
   function generate(confirmed = false) {
+    if (generationPending) return
+    setGenerationPending(true)
     startTransition(async () => {
       const result = await generateRoadmapAction(projectId, confirmed)
-      if (result.status === "confirmation_required") return setConfirmGenerate(true)
+      if (result.status === "confirmation_required") {
+        setGenerationPending(false)
+        return setConfirmGenerate(true)
+      }
       if (result.status === "error") toast.error("Не удалось подготовить учебный маршрут.")
       else {
         if (result.message) toast.success(result.message)
         router.refresh()
       }
+      setGenerationPending(false)
     })
   }
 
@@ -133,6 +143,7 @@ export function RoadmapWorkspace({
       />
     )
   }
+  if (generationPending) return <MentorGenerationState operation="roadmap" />
   if (!roadmap)
     return (
       <EmptyState
@@ -145,17 +156,13 @@ export function RoadmapWorkspace({
         }
       />
     )
-  if (roadmap.generationState === "generating") return <RoadmapLoading />
+  if (roadmap.generationState === "generating") return <MentorGenerationState operation="roadmap" />
   if (roadmap.generationState === "error")
     return (
-      <EmptyState
+      <MentorGenerationErrorState
         title="Не удалось подготовить учебный маршрут"
-        description="Ваши данные сохранены. Попробуйте подготовить маршрут ещё раз."
-        action={
-          <Button onClick={() => generate()} disabled={pending}>
-            Повторить попытку
-          </Button>
-        }
+        onRetry={() => generate()}
+        pending={pending}
       />
     )
 
@@ -397,19 +404,6 @@ function EmptyState({
       <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
       <p className="mt-2 leading-7 text-muted-foreground">{description}</p>
       <div className="mt-5">{action}</div>
-    </section>
-  )
-}
-function RoadmapLoading() {
-  return (
-    <section className="max-w-3xl space-y-5" aria-live="polite">
-      <p className="text-sm text-muted-foreground">Подготавливаем учебный маршрут…</p>
-      <Skeleton className="h-9 w-2/3" />
-      <div className="space-y-5 border-t border-border/70 pt-5">
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-        <Skeleton className="h-24 w-full" />
-      </div>
     </section>
   )
 }

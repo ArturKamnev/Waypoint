@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react"
 import { CheckCircle2, FileText, RefreshCw, Send } from "lucide-react"
 import { useForm } from "react-hook-form"
 import { toast } from "sonner"
@@ -26,10 +26,14 @@ import {
 import { Form } from "@learn2future/ui/components/ui/form"
 import { Input } from "@learn2future/ui/components/ui/input"
 import { RadioGroup, RadioGroupItem } from "@learn2future/ui/components/ui/radio-group"
-import { Skeleton } from "@learn2future/ui/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@learn2future/ui/components/ui/tabs"
 import { Textarea } from "@learn2future/ui/components/ui/textarea"
 
+import {
+  MentorGenerationErrorState,
+  MentorGenerationState,
+  type MentorGenerationOperation,
+} from "@/components/mentor-generation-state"
 import { retryPracticeEvaluationAction } from "../../evaluations/actions"
 import {
   ensurePracticeTaskAction,
@@ -86,9 +90,10 @@ export function PracticePanel({ projectId, nodeId }: { projectId: string; nodeId
     load()
   }, [load])
 
-  if (!result || result.status === "generating") return <PracticeLoading />
+  if (!result || result.status === "generating")
+    return <MentorGenerationState operation="practice" />
   if (result.status === "error") {
-    return <PracticeError message={result.message} onRetry={load} pending={pending} />
+    return <PracticeError onRetry={load} pending={pending} />
   }
   if (result.status === "ready") {
     return (
@@ -132,6 +137,10 @@ function PracticeContent({
   const [checked, setChecked] = useState(false)
   const [dialogOpen, setDialogOpen] = useState(false)
   const [pending, startTransition] = useTransition()
+  const [generationOperation, setGenerationOperation] = useState<MentorGenerationOperation | null>(
+    null,
+  )
+  const requestInFlight = useRef(false)
   const form = useForm()
   const isFinal =
     ["submitted", "evaluating", "evaluation_failed"].includes(submission?.status ?? "") ||
@@ -149,47 +158,91 @@ function PracticeContent({
   )
 
   function save(mode: "draft" | "submitted") {
+    if (requestInFlight.current) return
+    requestInFlight.current = true
+    if (mode === "submitted") setGenerationOperation("evaluation")
     startTransition(async () => {
-      const next =
-        mode === "draft"
-          ? await savePracticeDraftAction(projectId, nodeId, task.id, input)
-          : await submitPracticeSubmissionAction(projectId, nodeId, task.id, input)
-      if (next.status === "saved" || next.status === "submitted") {
-        setSubmission(next.submission)
-        toast.success(next.message)
-      } else if (next.status === "ready") {
-        onResult(next)
-        toast.success(next.evaluation?.status === "passed" ? "Тема пройдена." : "Проверка готова.")
-      } else if (next.status === "error") toast.error(next.message)
-      else onResult(next)
+      try {
+        const next =
+          mode === "draft"
+            ? await savePracticeDraftAction(projectId, nodeId, task.id, input)
+            : await submitPracticeSubmissionAction(projectId, nodeId, task.id, input)
+        if (next.status === "saved" || next.status === "submitted") {
+          setSubmission(next.submission)
+          toast.success(next.message)
+        } else if (next.status === "ready") {
+          onResult(next)
+          toast.success(
+            next.evaluation?.status === "passed" ? "Тема пройдена." : "Проверка готова.",
+          )
+        } else if (next.status === "error") toast.error(next.message)
+        else onResult(next)
+      } finally {
+        requestInFlight.current = false
+        setGenerationOperation(null)
+      }
     })
   }
 
   function regenerate() {
+    if (requestInFlight.current) return
+    requestInFlight.current = true
+    setGenerationOperation("practice")
     startTransition(async () => {
-      const next = await regeneratePracticeTaskAction(projectId, nodeId, true)
-      setDialogOpen(false)
-      if (next.status === "ready") {
-        setTask(next.task)
-        setSubmission(next.submission)
-        setSubmissionType(next.task.submissionTypes[0] ?? "text")
-        setTextContent("")
-        setCodeContent("")
-        setStructuredText("")
-        setExternalLink("")
-        toast.success("Новое задание готово.")
-      } else if (next.status === "error") toast.error(next.message)
-      else onResult(next)
+      try {
+        const next = await regeneratePracticeTaskAction(projectId, nodeId, true)
+        setDialogOpen(false)
+        if (next.status === "ready") {
+          setTask(next.task)
+          setSubmission(next.submission)
+          setSubmissionType(next.task.submissionTypes[0] ?? "text")
+          setTextContent("")
+          setCodeContent("")
+          setStructuredText("")
+          setExternalLink("")
+          toast.success("Новое задание готово.")
+        } else if (next.status === "error") toast.error(next.message)
+        else onResult(next)
+      } finally {
+        requestInFlight.current = false
+        setGenerationOperation(null)
+      }
     })
   }
 
   function retryEvaluation() {
-    if (!submission) return
+    if (!submission || requestInFlight.current) return
+    requestInFlight.current = true
+    setGenerationOperation("review")
     startTransition(async () => {
-      const result = await retryPracticeEvaluationAction(projectId, nodeId, task.id, submission.id)
-      if (result.status === "error") toast.error(result.message)
-      else onResult(await ensurePracticeTaskAction(projectId, nodeId))
+      try {
+        const result = await retryPracticeEvaluationAction(
+          projectId,
+          nodeId,
+          task.id,
+          submission.id,
+        )
+        if (result.status === "error") toast.error(result.message)
+        else onResult(await ensurePracticeTaskAction(projectId, nodeId))
+      } finally {
+        requestInFlight.current = false
+        setGenerationOperation(null)
+      }
     })
+  }
+
+  if (generationOperation) return <MentorGenerationState operation={generationOperation} />
+  if (submission?.status === "evaluating" && !evaluation) {
+    return <MentorGenerationState operation="evaluation" />
+  }
+  if (submission?.status === "evaluation_failed") {
+    return (
+      <MentorGenerationErrorState
+        title="Не удалось проверить ответ"
+        onRetry={retryEvaluation}
+        pending={pending}
+      />
+    )
   }
 
   return (
@@ -216,18 +269,6 @@ function PracticeContent({
             {submission?.status === "evaluating"
               ? "Результат появится здесь после завершения проверки."
               : "Ответ сохранён и ожидает проверки."}
-          </AlertDescription>
-        </Alert>
-      ) : null}
-
-      {submission?.status === "evaluation_failed" ? (
-        <Alert variant="destructive">
-          <AlertTitle>Проверка временно недоступна</AlertTitle>
-          <AlertDescription className="mt-2 space-y-3">
-            <p>Ваш ответ сохранён. Это не считается неверной попыткой.</p>
-            <Button variant="outline" disabled={pending} onClick={retryEvaluation}>
-              Повторить проверку
-            </Button>
           </AlertDescription>
         </Alert>
       ) : null}
@@ -464,36 +505,12 @@ function parseStructuredAnswers(value: string): Record<string, string> | null {
   }
 }
 
-function PracticeLoading() {
+function PracticeError({ onRetry, pending }: { onRetry: () => void; pending: boolean }) {
   return (
-    <section className="space-y-4" aria-live="polite" aria-label="Подбираем практическое задание">
-      <p className="text-sm text-muted-foreground">Подбираем практическое задание…</p>
-      <Skeleton className="h-8 w-44" />
-      <Skeleton className="h-48 w-full" />
-      <Skeleton className="h-52 w-full" />
-    </section>
-  )
-}
-
-function PracticeError({
-  message,
-  onRetry,
-  pending,
-}: {
-  message: string
-  onRetry: () => void
-  pending: boolean
-}) {
-  return (
-    <Alert variant="destructive">
-      <AlertTitle>Не удалось подготовить задание</AlertTitle>
-      <AlertDescription className="mt-2 space-y-3">
-        <p>{message}</p>
-        <p>Можно повторить попытку позже.</p>
-        <Button variant="outline" disabled={pending} onClick={onRetry}>
-          Повторить попытку
-        </Button>
-      </AlertDescription>
-    </Alert>
+    <MentorGenerationErrorState
+      title="Не удалось подготовить задание"
+      onRetry={onRetry}
+      pending={pending}
+    />
   )
 }

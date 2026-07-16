@@ -5,20 +5,20 @@ import { usePathname } from "next/navigation"
 import type { ReactNode } from "react"
 import { useState, useSyncExternalStore } from "react"
 import {
+  BookOpen,
+  ChartNoAxesColumnIncreasing,
   Ellipsis,
-  FolderKanban,
-  LayoutDashboard,
+  GraduationCap,
+  House,
   LogOut,
   Menu,
-  Map,
-  BookOpen,
-  ChartNoAxesCombined,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  Route,
   Settings,
   Shield,
-  UserCircle,
+  UserRound,
 } from "lucide-react"
 
 import { Button } from "@learn2future/ui/components/ui/button"
@@ -66,8 +66,8 @@ interface AppShellProps {
 }
 
 const baseNavigation = [
-  { href: "/dashboard", label: "Главная", icon: LayoutDashboard },
-  { href: "/projects", label: "Моё обучение", icon: FolderKanban },
+  { href: "/dashboard", label: "Главная", icon: House },
+  { href: "/projects", label: "Моё обучение", icon: GraduationCap },
 ]
 
 const sidebarStateEvent = "waypoint-sidebar-state"
@@ -133,12 +133,22 @@ function Navigation({
 }) {
   const pathname = usePathname()
   const navigation = [
-    ...baseNavigation.map((item) => item.href === "/projects" && project ? { ...item, href: `/projects/${project.id}` } : item),
-    ...(project ? [{ href: `/projects/${project.id}/roadmap`, label: "Учебный маршрут", icon: Map }] : []),
-    ...(project?.hasAcceptedRoute ? [
-      { href: project.nextActionUrl, label: "Текущая тема", icon: BookOpen },
-      { href: `/projects/${project.id}/roadmap`, label: "Прогресс", icon: ChartNoAxesCombined },
-    ] : []),
+    ...baseNavigation.map((item) =>
+      item.href === "/projects" && project ? { ...item, href: `/projects/${project.id}` } : item,
+    ),
+    ...(project
+      ? [{ href: `/projects/${project.id}/roadmap`, label: "Учебный маршрут", icon: Route }]
+      : []),
+    ...(project?.hasAcceptedRoute
+      ? [
+          { href: project.nextActionUrl, label: "Текущая тема", icon: BookOpen },
+          {
+            href: `/projects/${project.id}/roadmap`,
+            label: "Прогресс",
+            icon: ChartNoAxesColumnIncreasing,
+          },
+        ]
+      : []),
   ]
 
   return (
@@ -242,13 +252,13 @@ function UserMenu({
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link href="/settings/profile">
-            <UserCircle aria-hidden="true" />
+            <UserRound className="size-[17px]" aria-hidden="true" />
             Профиль
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
           <Link href="/settings/profile">
-            <Settings aria-hidden="true" />
+            <Settings className="size-[17px]" aria-hidden="true" />
             Настройки
           </Link>
         </DropdownMenuItem>
@@ -258,7 +268,7 @@ function UserMenu({
         {canOpenAdmin ? (
           <DropdownMenuItem asChild>
             <Link href="/admin">
-              <Shield aria-hidden="true" />
+              <Shield className="size-[17px]" aria-hidden="true" />
               Административная панель
             </Link>
           </DropdownMenuItem>
@@ -267,7 +277,7 @@ function UserMenu({
         <form action={signOutAction}>
           <DropdownMenuItem asChild>
             <button type="submit" className="w-full">
-              <LogOut aria-hidden="true" />
+              <LogOut className="size-[17px]" aria-hidden="true" />
               Выйти
             </button>
           </DropdownMenuItem>
@@ -307,7 +317,14 @@ function SettingsLink({ collapsed }: { collapsed: boolean }) {
   )
 }
 
-export function AppShell({ children, displayName, email, canOpenAdmin, initialCollapsed = false, project }: AppShellProps) {
+export function AppShell({
+  children,
+  displayName,
+  email,
+  canOpenAdmin,
+  initialCollapsed = false,
+  project,
+}: AppShellProps) {
   const collapsed = useSyncExternalStore(
     subscribeToSidebarState,
     getSidebarState,
@@ -344,18 +361,28 @@ export function AppShell({ children, displayName, email, canOpenAdmin, initialCo
         )}
       >
         <Sidebar
+          data-testid="desktop-sidebar"
+          data-collapsed={collapsed ? "true" : "false"}
           className={cn(
             "group/sidebar relative sticky top-0 hidden border-sidebar bg-sidebar text-sidebar-foreground motion-safe:transition-[width] motion-safe:duration-200 motion-reduce:transition-none md:flex",
             collapsed ? "w-[4.5rem]" : "w-[16rem]",
           )}
         >
-          <SidebarHeader className={cn("shrink-0", collapsed ? "flex h-[6.5rem] flex-col items-center gap-2 py-3" : "flex h-14 items-center justify-between px-3 py-0")}>
-            {collapsed ? (
-              <SidebarToggle collapsed={collapsed} onToggle={toggleSidebar} />
-            ) : null}
+          <SidebarHeader
+            className={cn(
+              "shrink-0",
+              collapsed
+                ? "flex h-[6.5rem] flex-col items-center gap-2 px-0 py-3"
+                : "flex h-14 items-center justify-between px-3 py-0",
+            )}
+          >
+            {collapsed ? <SidebarToggle collapsed={collapsed} onToggle={toggleSidebar} /> : null}
             <Link
               href="/dashboard"
-              className="flex min-w-0 items-center gap-3 rounded-md focus-visible:ring-2 focus-visible:ring-ring"
+              className={cn(
+                "flex min-w-0 items-center gap-3 rounded-md focus-visible:ring-2 focus-visible:ring-ring",
+                collapsed && "mx-auto size-10 justify-center",
+              )}
               aria-label="Waypoint: перейти на главную"
             >
               <WaypointLogo size="sidebar" markOnly priority />
@@ -371,13 +398,23 @@ export function AppShell({ children, displayName, email, canOpenAdmin, initialCo
             </Link>
             {!collapsed ? <SidebarToggle collapsed={collapsed} onToggle={toggleSidebar} /> : null}
           </SidebarHeader>
-          <SidebarContent className="space-y-4 px-2.5 pt-2">
+          <SidebarContent
+            className={cn(
+              "space-y-4 pt-2",
+              collapsed ? "px-0 [&>*]:mx-auto [&_nav]:w-10" : "px-2.5",
+            )}
+          >
             <CollapsedTooltip label="Новое направление" enabled={collapsed}>
               {createDirection}
             </CollapsedTooltip>
             <Navigation collapsed={collapsed} project={project} />
           </SidebarContent>
-          <SidebarFooter className="space-y-1 border-t-0 px-2.5 pb-3 pt-2">
+          <SidebarFooter
+            className={cn(
+              "space-y-1 border-t-0 pb-3 pt-2",
+              collapsed ? "px-0 [&>*]:mx-auto [&>*]:w-10" : "px-2.5",
+            )}
+          >
             <SettingsLink collapsed={collapsed} />
             <UserMenu
               displayName={displayName}
@@ -412,7 +449,11 @@ export function AppShell({ children, displayName, email, canOpenAdmin, initialCo
                       <Plus className="size-[18px]" aria-hidden="true" /> Новое направление
                     </Link>
                   </Button>
-                  <Navigation mobile project={project} onNavigate={() => setMobileNavigationOpen(false)} />
+                  <Navigation
+                    mobile
+                    project={project}
+                    onNavigate={() => setMobileNavigationOpen(false)}
+                  />
                 </div>
                 <div className="mt-auto border-t border-border/70 p-3">
                   <SettingsLink collapsed={false} />

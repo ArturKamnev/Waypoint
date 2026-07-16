@@ -3,7 +3,17 @@
 import Link from "next/link"
 import { usePathname, useRouter } from "next/navigation"
 import { useState } from "react"
-import { LayoutDashboard, Menu, Search, Settings2, ShieldCheck, Users } from "lucide-react"
+import {
+  BookOpen,
+  GraduationCap,
+  House,
+  Menu,
+  ScrollText,
+  Search,
+  ServerCog,
+  Settings,
+  Users,
+} from "lucide-react"
 import { Button } from "@learn2future/ui/components/ui/button"
 import {
   Command,
@@ -30,14 +40,14 @@ import { ThemeSwitcher } from "@/features/navigation/components/theme-switcher"
 import { WaypointLogo } from "@/features/navigation/components/waypoint-logo"
 
 const items = [
-  ["Обзор", "/admin", LayoutDashboard],
+  ["Обзор", "/admin", House],
   ["Пользователи", "/admin/users", Users],
-  ["Направления обучения", "/admin/projects", ShieldCheck],
-  ["Наставник и настройки", "/admin/ai", Settings2],
+  ["Направления обучения", "/admin/projects", GraduationCap],
+  ["Наставник и настройки", "/admin/ai", Settings],
   ["История обращений", "/admin/ai/requests", Search],
-  ["Учебные материалы", "/admin/content", ShieldCheck],
-  ["Журнал действий", "/admin/audit", ShieldCheck],
-  ["Система", "/admin/system", Settings2],
+  ["Учебные материалы", "/admin/content", BookOpen],
+  ["Журнал действий", "/admin/audit", ScrollText],
+  ["Система", "/admin/system", ServerCog],
 ] as const
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
@@ -54,7 +64,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
             aria-current={active ? "page" : undefined}
             className={`flex min-h-10 items-center gap-3 rounded-md px-3 text-sm font-medium transition-colors ${active ? "bg-sidebar-accent text-foreground" : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"}`}
           >
-            <Icon className="size-5" aria-hidden="true" />
+            <Icon className="size-[18px]" aria-hidden="true" />
             {label}
           </Link>
         )

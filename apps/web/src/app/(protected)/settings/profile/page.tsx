@@ -1,5 +1,5 @@
 import type { Metadata } from "next"
-import { Bell, BookOpen, LockKeyhole, Palette, UserCircle } from "lucide-react"
+import { Bell, BookOpen, LockKeyhole, Palette, UserRound } from "lucide-react"
 
 import { Alert, AlertDescription } from "@learn2future/ui/components/ui/alert"
 
@@ -40,7 +40,7 @@ export default async function ProfileSettingsPage() {
     <div className="grid gap-8 lg:grid-cols-[12rem_minmax(0,42rem)]">
       <aside className="h-fit space-y-1 lg:sticky lg:top-8">
         <p className="mb-3 text-sm font-medium text-muted-foreground">Настройки</p>
-        <SettingLink icon={UserCircle} label="Профиль" href="#profile" active />
+        <SettingLink icon={UserRound} label="Профиль" href="#profile" active />
         <SettingLink icon={Palette} label="Внешний вид" href="#appearance" />
         <SettingLink icon={BookOpen} label="Обучение" href="#learning" />
         <SettingLink icon={Bell} label="Уведомления" href="#notifications" />
@@ -121,7 +121,7 @@ function SettingLink({
   href,
   active = false,
 }: {
-  icon: typeof UserCircle
+  icon: typeof UserRound
   label: string
   href: string
   active?: boolean

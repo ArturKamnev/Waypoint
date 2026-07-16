@@ -27,9 +27,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@learn2future/ui/components/ui/select"
-import { Skeleton } from "@learn2future/ui/components/ui/skeleton"
 import { Textarea } from "@learn2future/ui/components/ui/textarea"
 
+import { MentorGenerationState } from "@/components/mentor-generation-state"
 import {
   completeProjectInterviewAction,
   saveProjectInterviewAnswersAction,
@@ -77,9 +77,9 @@ export function ProjectSetupFlow({
   const router = useRouter()
   const [interview, setInterview] = useState(initialInterview)
   const [step, setStep] = useState(0)
-  const [pendingAction, setPendingAction] = useState<"starting" | "saving" | "completing" | null>(
-    null,
-  )
+  const [pendingAction, setPendingAction] = useState<
+    "starting" | "questions" | "saving" | "completing" | "roadmap" | null
+  >(null)
   const form = useForm<AnswerFormValues>({
     defaultValues: { answers: initialInterview?.answers ?? {} },
   })
@@ -98,7 +98,9 @@ export function ProjectSetupFlow({
 
   async function startInterview() {
     setPendingAction("starting")
+    const questionPhase = window.setTimeout(() => setPendingAction("questions"), 1_200)
     const result = await startProjectInterviewAction(projectId)
+    window.clearTimeout(questionPhase)
     setPendingAction(null)
     if (result.status === "error") {
       toast.error(result.message)
@@ -122,7 +124,7 @@ export function ProjectSetupFlow({
   }
 
   async function completeInterview() {
-    setPendingAction("completing")
+    setPendingAction("roadmap")
     const result = await completeProjectInterviewAction(projectId, form.getValues().answers)
     setPendingAction(null)
     if (result.status === "error") {
@@ -139,6 +141,11 @@ export function ProjectSetupFlow({
     router.refresh()
   }
 
+  if (pendingAction === "starting") return <MentorGenerationState operation="goal" />
+  if (pendingAction === "questions") return <MentorGenerationState operation="interview" />
+  if (pendingAction === "completing") return <MentorGenerationState operation="profile" />
+  if (pendingAction === "roadmap") return <MentorGenerationState operation="roadmap" />
+
   if (!interview || interview.status === "pending") {
     return (
       <Card className="max-w-2xl">
@@ -149,7 +156,6 @@ export function ProjectSetupFlow({
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {isWorking ? <SetupSkeleton /> : null}
           <Button onClick={() => void startInterview()} disabled={isWorking}>
             {isWorking ? "Изучаем цель…" : "Начать настройку"}
           </Button>
@@ -271,11 +277,7 @@ export function ProjectSetupFlow({
                     {pendingAction === "saving" ? "Сохраняем…" : "Сохранить"}
                   </Button>
                   <Button type="submit" disabled={isWorking}>
-                    {pendingAction === "completing"
-                      ? "Завершаем…"
-                      : step === questions.length - 1
-                        ? "Завершить настройку"
-                        : "Продолжить"}
+                    {step === questions.length - 1 ? "Завершить настройку" : "Продолжить"}
                   </Button>
                 </div>
               </div>
@@ -417,8 +419,8 @@ function LearningProfileSummary({
         <ProfileList label="Уже знакомые темы" values={profile.knownTopics} />
         <ProfileList label="Что стоит повторить" values={profile.missingPrerequisites} />
         <ProfileList label="Ограничения" values={profile.constraints} />
-          <Button asChild>
-            <Link href={`/projects/${projectId}/roadmap`}>Открыть учебный маршрут</Link>
+        <Button asChild>
+          <Link href={`/projects/${projectId}/roadmap`}>Открыть учебный маршрут</Link>
         </Button>
       </CardContent>
     </Card>
@@ -444,16 +446,6 @@ function ProfileList({ label, values }: { label: string; values: string[] }) {
           <li key={value}>{value}</li>
         ))}
       </ul>
-    </div>
-  )
-}
-
-function SetupSkeleton() {
-  return (
-    <div className="space-y-3" aria-label="Подготавливаем вопросы">
-      <Skeleton className="h-4 w-4/5" />
-      <Skeleton className="h-4 w-3/5" />
-      <Skeleton className="h-10 w-36" />
     </div>
   )
 }

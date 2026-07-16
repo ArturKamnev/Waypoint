@@ -2,10 +2,9 @@
 
 import Link from "next/link"
 import { useCallback, useEffect, useState, useTransition } from "react"
-import { AlertCircle, ArrowLeft, BookOpenCheck, Clipboard, List, RefreshCw } from "lucide-react"
+import { ArrowLeft, BookOpenCheck, Clipboard, List, RefreshCw } from "lucide-react"
 import { toast } from "sonner"
 
-import { Alert, AlertDescription, AlertTitle } from "@learn2future/ui/components/ui/alert"
 import { Button } from "@learn2future/ui/components/ui/button"
 import {
   Dialog,
@@ -32,7 +31,10 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@learn2future/ui/components/ui/sheet"
-import { Skeleton } from "@learn2future/ui/components/ui/skeleton"
+import {
+  MentorGenerationErrorState,
+  MentorGenerationState,
+} from "@/components/mentor-generation-state"
 
 import { PracticePanel } from "../../practice/components/practice-panel"
 import { ensureLessonAction, regenerateLessonAction } from "../actions"
@@ -101,9 +103,9 @@ export function LessonWorkspace({
       </div>
 
       {!result || result.status === "generating" ? (
-        <LessonLoading />
+        <MentorGenerationState operation="lesson" />
       ) : result.status === "error" ? (
-        <LessonError message={result.message} onRetry={load} pending={pending} />
+        <LessonError onRetry={load} pending={pending} />
       ) : lesson ? (
         <LessonContent
           lesson={lesson}
@@ -374,38 +376,12 @@ function CodeBlock({ code }: { code: string }) {
   )
 }
 
-function LessonLoading() {
+function LessonError({ onRetry, pending }: { onRetry: () => void; pending: boolean }) {
   return (
-    <section className="space-y-5" aria-live="polite" aria-label="Подготавливаем материал по теме">
-      <p className="text-sm text-muted-foreground">Создаём материал по теме…</p>
-      <Skeleton className="h-8 w-2/3" />
-      <Skeleton className="h-20 w-full" />
-      <Skeleton className="h-36 w-full" />
-      <Skeleton className="h-56 w-full" />
-    </section>
-  )
-}
-
-function LessonError({
-  message,
-  onRetry,
-  pending,
-}: {
-  message: string
-  onRetry: () => void
-  pending: boolean
-}) {
-  return (
-    <Alert variant="destructive">
-      <AlertCircle className="size-4" />
-      <AlertTitle>Не удалось подготовить урок</AlertTitle>
-      <AlertDescription className="mt-2 space-y-3">
-        <p>{message}</p>
-        <p>Можно повторить попытку или открыть другой доступный этап.</p>
-        <Button variant="outline" onClick={onRetry} disabled={pending}>
-          Повторить попытку
-        </Button>
-      </AlertDescription>
-    </Alert>
+    <MentorGenerationErrorState
+      title="Не удалось подготовить урок"
+      onRetry={onRetry}
+      pending={pending}
+    />
   )
 }
