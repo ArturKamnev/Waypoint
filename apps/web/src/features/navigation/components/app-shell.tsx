@@ -404,9 +404,11 @@ export function AppShell({
               collapsed ? "px-0 [&>*]:mx-auto [&_nav]:w-10" : "px-2.5",
             )}
           >
-            <CollapsedTooltip label="Новое направление" enabled={collapsed}>
-              {createDirection}
-            </CollapsedTooltip>
+            <div className={cn(collapsed && "mx-auto w-10")}>
+              <CollapsedTooltip label="Новое направление" enabled={collapsed}>
+                {createDirection}
+              </CollapsedTooltip>
+            </div>
             <Navigation collapsed={collapsed} project={project} />
           </SidebarContent>
           <SidebarFooter
