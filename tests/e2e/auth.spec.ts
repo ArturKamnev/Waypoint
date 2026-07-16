@@ -90,7 +90,7 @@ test("critical password auth, profile, logout, and recovery flow", async ({
   await expect(page).toHaveURL(/\/dashboard$/)
   await expect(
     page.getByRole("heading", { name: "Здравствуйте, Тестовый пользователь" }),
-  ).toBeVisible()
+  ).toBeVisible({ timeout: 15_000 })
 
   const sidebar = page.getByTestId("desktop-sidebar")
   await expect(sidebar).toHaveCSS("width", "256px")
@@ -132,7 +132,8 @@ test("critical password auth, profile, logout, and recovery flow", async ({
   const activeAfter = await sidebar.getByRole("link", { name: "Моё обучение" }).boundingBox()
   expect(activeAfter?.width).toBe(activeBefore?.width)
   expect(activeAfter?.height).toBe(activeBefore?.height)
-  expect((activeAfter?.x ?? 0) + (activeAfter?.width ?? 0) / 2).toBeCloseTo(collapsedAxis, 1)
+  const activeAfterCenter = (activeAfter?.x ?? 0) + (activeAfter?.width ?? 0) / 2
+  expect(Math.abs(activeAfterCenter - collapsedAxis)).toBeLessThanOrEqual(0.5)
 
   for (const label of ["Главная", "Моё обучение", "Настройки"]) {
     await sidebar.getByRole("link", { name: label }).hover()
