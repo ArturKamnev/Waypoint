@@ -418,12 +418,14 @@ export function AppShell({
             )}
           >
             <SettingsLink collapsed={collapsed} />
-            <UserMenu
-              displayName={displayName}
-              email={email}
-              canOpenAdmin={canOpenAdmin}
-              collapsed={collapsed}
-            />
+            <div className={cn(collapsed ? "mx-auto w-10" : "w-full")}>
+              <UserMenu
+                displayName={displayName}
+                email={email}
+                canOpenAdmin={canOpenAdmin}
+                collapsed={collapsed}
+              />
+            </div>
           </SidebarFooter>
         </Sidebar>
         <div className="min-w-0">
