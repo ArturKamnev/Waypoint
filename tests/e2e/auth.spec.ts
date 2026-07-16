@@ -102,6 +102,9 @@ test("critical password auth, profile, logout, and recovery flow", async ({
   await page.keyboard.press("Enter")
   await expect(sidebar).toHaveAttribute("data-collapsed", "true")
   await expect(sidebar).toHaveCSS("width", "72px")
+  await expect.poll(async () => (await sidebar.boundingBox())?.width).toBe(72)
+  const collapsedBox = await sidebar.boundingBox()
+  const collapsedAxis = (collapsedBox?.x ?? 0) + (collapsedBox?.width ?? 0) / 2
 
   const collapsedTargets = [
     sidebar.getByRole("button", { name: "Развернуть меню" }),
@@ -119,7 +122,9 @@ test("critical password auth, profile, logout, and recovery flow", async ({
       return (box?.x ?? 0) + (box?.width ?? 0) / 2
     }),
   )
-  for (const center of centers) expect(Math.abs(center - 36)).toBeLessThanOrEqual(0.5)
+  for (const center of centers) {
+    expect(Math.abs(center - collapsedAxis)).toBeLessThanOrEqual(0.5)
+  }
 
   const activeBefore = await sidebar.getByRole("link", { name: "Главная" }).boundingBox()
   await sidebar.getByRole("link", { name: "Моё обучение" }).click()
@@ -127,7 +132,7 @@ test("critical password auth, profile, logout, and recovery flow", async ({
   const activeAfter = await sidebar.getByRole("link", { name: "Моё обучение" }).boundingBox()
   expect(activeAfter?.width).toBe(activeBefore?.width)
   expect(activeAfter?.height).toBe(activeBefore?.height)
-  expect((activeAfter?.x ?? 0) + (activeAfter?.width ?? 0) / 2).toBeCloseTo(36, 1)
+  expect((activeAfter?.x ?? 0) + (activeAfter?.width ?? 0) / 2).toBeCloseTo(collapsedAxis, 1)
 
   for (const label of ["Главная", "Моё обучение", "Настройки"]) {
     await sidebar.getByRole("link", { name: label }).hover()
