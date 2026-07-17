@@ -3,7 +3,8 @@
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import type { ReactNode } from "react"
-import { useState, useSyncExternalStore } from "react"
+import { useState } from "react"
+import type { LucideIcon } from "lucide-react"
 import {
   BookOpen,
   ChartNoAxesColumnIncreasing,
@@ -38,12 +39,6 @@ import {
   SheetTrigger,
 } from "@learn2future/ui/components/ui/sheet"
 import {
-  Sidebar,
-  SidebarContent,
-  SidebarFooter,
-  SidebarHeader,
-} from "@learn2future/ui/components/ui/sidebar"
-import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -65,21 +60,12 @@ interface AppShellProps {
   project?: { id: string; nextActionUrl: string; hasAcceptedRoute: boolean } | null
 }
 
-const baseNavigation = [
+type NavigationItem = { href: string; label: string; icon: LucideIcon }
+
+const baseNavigation: NavigationItem[] = [
   { href: "/dashboard", label: "Главная", icon: House },
   { href: "/projects", label: "Моё обучение", icon: GraduationCap },
 ]
-
-const sidebarStateEvent = "waypoint-sidebar-state"
-
-function subscribeToSidebarState(onStoreChange: () => void) {
-  window.addEventListener(sidebarStateEvent, onStoreChange)
-  return () => window.removeEventListener(sidebarStateEvent, onStoreChange)
-}
-
-function getSidebarState() {
-  return window.localStorage.getItem("waypoint-sidebar-collapsed") === "true"
-}
 
 function CollapsedTooltip({
   label,
@@ -100,6 +86,91 @@ function CollapsedTooltip({
   )
 }
 
+/** A fixed 40px geometry slot: it centers the icon, never the SVG itself. */
+function SidebarIconSlot({ icon: Icon, children }: { icon?: LucideIcon; children?: ReactNode }) {
+  return (
+    <span
+      data-sidebar-icon-slot
+      className="flex size-10 shrink-0 items-center justify-center"
+      aria-hidden="true"
+    >
+      {Icon ? <Icon className="block size-[18px]" strokeWidth={1.8} /> : children}
+    </span>
+  )
+}
+
+function SidebarItem({
+  icon,
+  label,
+  href,
+  active = false,
+  collapsed = false,
+  disabled = false,
+  onClick,
+  variant = "default",
+  testId,
+}: {
+  icon: LucideIcon
+  label: string
+  href?: string
+  active?: boolean
+  collapsed?: boolean
+  disabled?: boolean
+  onClick?: (() => void) | undefined
+  variant?: "default" | "primary"
+  testId?: string
+}) {
+  const className = cn(
+    "flex h-10 w-full items-center rounded-md text-sm font-medium transition-colors duration-200",
+    collapsed ? "mx-auto w-10 justify-center p-0" : "justify-start gap-2 px-0",
+    variant === "primary"
+      ? "bg-primary/12 text-primary hover:bg-primary/18"
+      : active
+        ? "bg-sidebar-accent text-foreground"
+        : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
+    disabled && "pointer-events-none opacity-50",
+  )
+  const content = (
+    <>
+      <SidebarIconSlot icon={icon} />
+      {!collapsed ? <span className="min-w-0 truncate">{label}</span> : null}
+    </>
+  )
+
+  const element =
+    href && !disabled ? (
+      <Link
+        href={href}
+        className={className}
+        {...(onClick ? { onClick } : {})}
+        aria-current={active ? "page" : undefined}
+        aria-label={collapsed ? label : undefined}
+        data-sidebar-item
+        data-testid={testId}
+      >
+        {content}
+      </Link>
+    ) : (
+      <button
+        type="button"
+        className={className}
+        onClick={onClick}
+        disabled={disabled}
+        aria-label={collapsed ? label : undefined}
+        data-sidebar-item
+        data-testid={testId}
+      >
+        {content}
+      </button>
+    )
+
+  return (
+    <CollapsedTooltip label={label} enabled={collapsed}>
+      {element}
+    </CollapsedTooltip>
+  )
+}
+
 function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
   const label = collapsed ? "Развернуть меню" : "Свернуть меню"
   return (
@@ -109,10 +180,11 @@ function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: 
           variant="ghost"
           size="icon"
           onClick={onToggle}
-          className="mx-auto size-10 shrink-0 rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground [&_svg]:size-[18px]"
+          className="size-10 shrink-0 rounded-md text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
           aria-label={label}
+          data-testid="sidebar-toggle"
         >
-          {collapsed ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+          <SidebarIconSlot icon={collapsed ? PanelLeftOpen : PanelLeftClose} />
         </Button>
       </TooltipTrigger>
       <TooltipContent side={collapsed ? "right" : "bottom"}>{label}</TooltipContent>
@@ -122,17 +194,15 @@ function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: 
 
 function Navigation({
   collapsed = false,
-  mobile = false,
   onNavigate,
   project,
 }: {
   collapsed?: boolean
-  mobile?: boolean
   onNavigate?: () => void
   project?: AppShellProps["project"]
 }) {
   const pathname = usePathname()
-  const navigation = [
+  const navigation: NavigationItem[] = [
     ...baseNavigation.map((item) =>
       item.href === "/projects" && project ? { ...item, href: `/projects/${project.id}` } : item,
     ),
@@ -152,44 +222,18 @@ function Navigation({
   ]
 
   return (
-    <nav className={cn("space-y-1", collapsed && "mx-auto w-10")} aria-label="Основная навигация">
-      {navigation.map(({ href, label, icon: Icon }) => {
-        const active =
-          pathname === href || (href === "/projects" && pathname.startsWith("/projects/"))
-        const link = (
-          <Link
-            href={href}
-            {...(onNavigate ? { onClick: onNavigate } : {})}
-            className={cn(
-              "flex min-h-10 items-center gap-2.5 rounded-md px-2.5 text-sm font-medium transition-colors duration-150",
-              active
-                ? "bg-sidebar-accent text-foreground"
-                : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
-              mobile && "min-h-11 px-3 text-base",
-              collapsed && "size-10 justify-center px-0",
-            )}
-            aria-current={active ? "page" : undefined}
-            aria-label={collapsed ? label : undefined}
-          >
-            <Icon className="size-[18px] shrink-0" aria-hidden="true" />
-            <span
-              className={cn(
-                "min-w-0 max-w-44 truncate transition-[max-width,opacity] duration-150",
-                collapsed && "max-w-0 opacity-0",
-              )}
-              aria-hidden={collapsed}
-            >
-              {label}
-            </span>
-          </Link>
-        )
-
-        return (
-          <CollapsedTooltip key={href} label={label} enabled={collapsed}>
-            {link}
-          </CollapsedTooltip>
-        )
-      })}
+    <nav className="flex flex-col gap-1" aria-label="Основная навигация">
+      {navigation.map(({ href, label, icon }) => (
+        <SidebarItem
+          key={`${href}-${label}`}
+          icon={icon}
+          label={label}
+          href={href}
+          active={pathname === href || (href === "/projects" && pathname.startsWith("/projects/"))}
+          collapsed={collapsed}
+          onClick={onNavigate}
+        />
+      ))}
     </nav>
   )
 }
@@ -217,28 +261,22 @@ function UserMenu({
         <Button
           variant="ghost"
           className={cn(
-            "h-10 w-full min-w-0 justify-start gap-2.5 rounded-md px-2 text-left",
-            collapsed && "mx-auto size-10 justify-center px-0",
+            "flex h-10 w-full items-center rounded-md text-left transition-colors duration-200 hover:bg-sidebar-accent",
+            collapsed ? "mx-auto w-10 justify-center p-0" : "justify-start gap-2 p-0",
           )}
           aria-label="Открыть меню пользователя"
+          data-testid="sidebar-user-menu"
         >
-          <span
-            className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-[11px] font-medium text-muted-foreground"
-            aria-hidden="true"
-          >
-            {initials(displayName)}
-          </span>
-          <span
-            className={cn(
-              "min-w-0 flex-1 max-w-40 truncate text-sm transition-[max-width,opacity] duration-150",
-              collapsed && "max-w-0 opacity-0",
-            )}
-            aria-hidden={collapsed}
-          >
-            {displayName}
-          </span>
+          <SidebarIconSlot>
+            <span className="grid size-8 place-items-center rounded-full bg-muted text-[11px] font-medium text-muted-foreground">
+              {initials(displayName)}
+            </span>
+          </SidebarIconSlot>
           {!collapsed ? (
-            <Ellipsis className="size-4 text-muted-foreground" aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate text-sm">{displayName}</span>
+          ) : null}
+          {!collapsed ? (
+            <Ellipsis className="mr-2 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
           ) : null}
         </Button>
       </DropdownMenuTrigger>
@@ -250,23 +288,26 @@ function UserMenu({
           </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
+        <DropdownMenuItem asChild className="h-[38px] px-2">
           <Link href="/settings/profile">
             <UserRound className="size-[17px]" aria-hidden="true" />
             Профиль
           </Link>
         </DropdownMenuItem>
-        <DropdownMenuItem asChild>
+        <DropdownMenuItem asChild className="h-[38px] px-2">
           <Link href="/settings/profile">
             <Settings className="size-[17px]" aria-hidden="true" />
             Настройки
           </Link>
         </DropdownMenuItem>
         <div className="px-1 py-1">
-          <ThemeSwitcher className="h-9 w-full justify-start px-2" showLabel />
+          <ThemeSwitcher
+            className="h-[38px] w-full justify-start px-2 [&_svg]:size-[17px]"
+            showLabel
+          />
         </div>
         {canOpenAdmin ? (
-          <DropdownMenuItem asChild>
+          <DropdownMenuItem asChild className="h-[38px] px-2">
             <Link href="/admin">
               <Shield className="size-[17px]" aria-hidden="true" />
               Административная панель
@@ -275,7 +316,7 @@ function UserMenu({
         ) : null}
         <DropdownMenuSeparator />
         <form action={signOutAction}>
-          <DropdownMenuItem asChild>
+          <DropdownMenuItem asChild className="h-[38px] px-2">
             <button type="submit" className="w-full">
               <LogOut className="size-[17px]" aria-hidden="true" />
               Выйти
@@ -287,36 +328,6 @@ function UserMenu({
   )
 }
 
-function SettingsLink({ collapsed }: { collapsed: boolean }) {
-  const link = (
-    <Link
-      href="/settings/profile"
-      className={cn(
-        "flex min-h-10 items-center gap-2.5 rounded-md px-2.5 text-sm text-muted-foreground transition-colors duration-150 hover:bg-sidebar-accent/60 hover:text-foreground",
-        collapsed && "mx-auto size-10 justify-center px-0",
-      )}
-      aria-label={collapsed ? "Настройки" : undefined}
-    >
-      <Settings className="size-[18px] shrink-0" aria-hidden="true" />
-      <span
-        className={cn(
-          "min-w-0 max-w-40 truncate transition-[max-width,opacity] duration-150",
-          collapsed && "max-w-0 opacity-0",
-        )}
-        aria-hidden={collapsed}
-      >
-        Настройки
-      </span>
-    </Link>
-  )
-
-  return (
-    <CollapsedTooltip label="Настройки" enabled={collapsed}>
-      {link}
-    </CollapsedTooltip>
-  )
-}
-
 export function AppShell({
   children,
   displayName,
@@ -325,109 +336,90 @@ export function AppShell({
   initialCollapsed = false,
   project,
 }: AppShellProps) {
-  const collapsed = useSyncExternalStore(
-    subscribeToSidebarState,
-    getSidebarState,
-    () => initialCollapsed,
-  )
+  const [collapsed, setCollapsed] = useState(initialCollapsed)
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false)
 
   function toggleSidebar() {
-    window.localStorage.setItem("waypoint-sidebar-collapsed", String(!collapsed))
-    document.cookie = `waypoint-sidebar-collapsed=${String(!collapsed)}; path=/; max-age=31536000; samesite=lax`
-    window.dispatchEvent(new Event(sidebarStateEvent))
+    const nextCollapsed = !collapsed
+    document.cookie = `waypoint-sidebar-collapsed=${String(nextCollapsed)}; path=/; max-age=31536000; samesite=lax`
+    setCollapsed(nextCollapsed)
   }
-
-  const createDirection = (
-    <Button
-      asChild
-      className={cn(
-        "h-10 w-full justify-start px-3 text-sm",
-        collapsed && "mx-auto size-10 justify-center rounded-md px-0 [&_span]:sr-only",
-      )}
-    >
-      <Link href="/projects/new">
-        <Plus className="size-[18px]" aria-hidden="true" /> <span>Новое направление</span>
-      </Link>
-    </Button>
-  )
 
   return (
     <TooltipProvider delayDuration={280}>
       <div
         className={cn(
           "min-h-dvh bg-background md:grid motion-safe:transition-[grid-template-columns] motion-safe:duration-200 motion-reduce:transition-none",
-          collapsed ? "md:grid-cols-[4.5rem_1fr]" : "md:grid-cols-[16rem_1fr]",
+          collapsed ? "md:grid-cols-[72px_minmax(0,1fr)]" : "md:grid-cols-[256px_minmax(0,1fr)]",
         )}
       >
-        <Sidebar
+        <aside
           data-testid="desktop-sidebar"
           data-collapsed={collapsed ? "true" : "false"}
-          className={cn(
-            "group/sidebar relative sticky top-0 hidden border-sidebar bg-sidebar text-sidebar-foreground motion-safe:transition-[width] motion-safe:duration-200 motion-reduce:transition-none md:flex",
-            collapsed ? "w-[4.5rem]" : "w-[16rem]",
-          )}
+          className="hidden h-dvh flex-col border-r border-border/70 bg-sidebar text-sidebar-foreground md:flex"
         >
-          <SidebarHeader
+          <header
             className={cn(
               "shrink-0",
               collapsed
-                ? "flex h-[6.5rem] flex-col items-center gap-2 px-0 py-3"
-                : "flex h-14 items-center justify-between px-3 py-0",
+                ? "flex flex-col items-center gap-2 py-2"
+                : "flex h-14 items-center justify-between px-2",
             )}
           >
             {collapsed ? <SidebarToggle collapsed={collapsed} onToggle={toggleSidebar} /> : null}
             <Link
               href="/dashboard"
               className={cn(
-                "flex min-w-0 items-center gap-3 rounded-md focus-visible:ring-2 focus-visible:ring-ring",
-                collapsed && "mx-auto size-10 justify-center",
+                "flex items-center rounded-md focus-visible:ring-2 focus-visible:ring-ring",
+                collapsed ? "size-10 justify-center" : "gap-2",
               )}
               aria-label="Waypoint: перейти на главную"
+              data-testid="sidebar-logo"
             >
               <WaypointLogo size="sidebar" markOnly priority />
-              <span
-                className={cn(
-                  "max-w-28 overflow-hidden text-[15px] font-semibold tracking-tight transition-[max-width,opacity] duration-150",
-                  collapsed && "max-w-0 opacity-0",
-                )}
-                aria-hidden={collapsed}
-              >
-                Waypoint
-              </span>
+              {!collapsed ? (
+                <span className="text-[15px] font-semibold tracking-tight">Waypoint</span>
+              ) : null}
             </Link>
             {!collapsed ? <SidebarToggle collapsed={collapsed} onToggle={toggleSidebar} /> : null}
-          </SidebarHeader>
-          <SidebarContent
-            className={cn(
-              "space-y-4 pt-2",
-              collapsed ? "px-0 [&>*]:mx-auto [&_nav]:w-10" : "px-2.5",
-            )}
-          >
-            <div className={cn(collapsed && "mx-auto w-10")}>
-              <CollapsedTooltip label="Новое направление" enabled={collapsed}>
-                {createDirection}
-              </CollapsedTooltip>
-            </div>
+          </header>
+          <div className={cn("shrink-0", collapsed ? "px-0" : "px-2")}>
+            <SidebarItem
+              icon={Plus}
+              label="Новое направление"
+              href="/projects/new"
+              collapsed={collapsed}
+              variant="primary"
+              testId="sidebar-primary-action"
+            />
+          </div>
+          <div className={cn("shrink-0 pt-4", collapsed ? "px-0" : "px-2")}>
             <Navigation collapsed={collapsed} project={project} />
-          </SidebarContent>
-          <SidebarFooter
-            className={cn(
-              "space-y-1 border-t-0 pb-3 pt-2",
-              collapsed ? "px-0 [&>*]:mx-auto [&>*]:w-10" : "px-2.5",
-            )}
+          </div>
+          <div className="flex-1" aria-hidden="true" />
+          <nav
+            className={cn("shrink-0", collapsed ? "px-0" : "px-2")}
+            aria-label="Дополнительная навигация"
           >
-            <SettingsLink collapsed={collapsed} />
-            <div className={cn(collapsed ? "mx-auto w-10" : "w-full")}>
+            <SidebarItem
+              icon={Settings}
+              label="Настройки"
+              href="/settings/profile"
+              active={usePathname() === "/settings/profile"}
+              collapsed={collapsed}
+            />
+          </nav>
+          <footer className={cn("shrink-0 pb-3 pt-1", collapsed ? "px-0" : "px-2")}>
+            <CollapsedTooltip label="Меню пользователя" enabled={collapsed}>
               <UserMenu
                 displayName={displayName}
                 email={email}
                 canOpenAdmin={canOpenAdmin}
                 collapsed={collapsed}
               />
-            </div>
-          </SidebarFooter>
-        </Sidebar>
+            </CollapsedTooltip>
+          </footer>
+        </aside>
         <div className="min-w-0">
           <a
             href="#main-content"
@@ -442,25 +434,31 @@ export function AppShell({
                   <Menu className="size-[18px]" aria-hidden="true" />
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="w-[min(20rem,calc(100vw-2rem))] bg-sidebar p-0">
+              <SheetContent
+                side="left"
+                className="flex w-[min(20rem,calc(100vw-2rem))] flex-col bg-sidebar p-0"
+              >
                 <SheetHeader className="h-14 flex-row items-center gap-3 border-b border-border/70 px-4 py-0">
                   <WaypointLogo size="sidebar" markOnly />
                   <SheetTitle className="text-left text-[15px] font-semibold">Waypoint</SheetTitle>
                 </SheetHeader>
                 <div className="space-y-4 px-3 pt-3">
-                  <Button asChild className="h-10 w-full justify-start px-3">
-                    <Link href="/projects/new" onClick={() => setMobileNavigationOpen(false)}>
-                      <Plus className="size-[18px]" aria-hidden="true" /> Новое направление
-                    </Link>
-                  </Button>
-                  <Navigation
-                    mobile
-                    project={project}
-                    onNavigate={() => setMobileNavigationOpen(false)}
+                  <SidebarItem
+                    icon={Plus}
+                    label="Новое направление"
+                    href="/projects/new"
+                    variant="primary"
+                    onClick={() => setMobileNavigationOpen(false)}
                   />
+                  <Navigation project={project} onNavigate={() => setMobileNavigationOpen(false)} />
                 </div>
                 <div className="mt-auto border-t border-border/70 p-3">
-                  <SettingsLink collapsed={false} />
+                  <SidebarItem
+                    icon={Settings}
+                    label="Настройки"
+                    href="/settings/profile"
+                    onClick={() => setMobileNavigationOpen(false)}
+                  />
                   <UserMenu displayName={displayName} email={email} canOpenAdmin={canOpenAdmin} />
                 </div>
               </SheetContent>
