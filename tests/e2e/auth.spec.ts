@@ -136,7 +136,6 @@ test("critical password auth, profile, logout, and recovery flow", async ({
   expect(Math.abs(activeAfterCenter - collapsedAxis)).toBeLessThanOrEqual(0.5)
 
   for (const label of ["Главная", "Моё обучение", "Настройки"]) {
-    await page.mouse.move(0, 0)
     await sidebar.getByRole("link", { name: label }).hover()
     await expect(page.getByRole("tooltip", { name: label })).toBeVisible()
   }
