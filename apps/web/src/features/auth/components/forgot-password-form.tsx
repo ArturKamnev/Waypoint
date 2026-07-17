@@ -16,6 +16,7 @@ import { forgotPasswordAction } from "../actions"
 import { forgotPasswordSchema, type ForgotPasswordValues } from "../schemas"
 import { FormFeedback } from "./form-feedback"
 import { SubmitButton } from "./submit-button"
+import { setAuthVisualState } from "./cosmic-scene/auth-visual-state"
 
 export function ForgotPasswordForm() {
   const [pending, startTransition] = useTransition()
@@ -28,14 +29,16 @@ export function ForgotPasswordForm() {
   })
   function onSubmit(values: ForgotPasswordValues) {
     setFeedback(null)
+    setAuthVisualState("submitting")
     startTransition(async () => {
       const result = await forgotPasswordAction(values)
       setFeedback({ status: result.status, message: result.message })
+      setAuthVisualState(result.status === "success" ? "success" : "error")
     })
   }
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5" noValidate>
+      <form onSubmit={form.handleSubmit(onSubmit)} onFocusCapture={() => setAuthVisualState("formFocused")} onBlurCapture={() => setAuthVisualState("idle")} className="space-y-5" noValidate>
         {feedback ? <FormFeedback {...feedback} /> : null}
         <FormField
           control={form.control}
@@ -56,7 +59,7 @@ export function ForgotPasswordForm() {
             </FormItem>
           )}
         />
-        <SubmitButton pending={pending}>Отправить ссылку</SubmitButton>
+        <SubmitButton pending={pending} pendingText="Отправляем письмо">Отправить ссылку</SubmitButton>
       </form>
     </Form>
   )

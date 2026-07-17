@@ -21,6 +21,7 @@ import { signInSchema, type SignInValues } from "../schemas"
 import { FormFeedback } from "./form-feedback"
 import { PasswordInput } from "./password-input"
 import { SubmitButton } from "./submit-button"
+import { setAuthVisualState } from "./cosmic-scene/auth-visual-state"
 
 export function SignInForm({ nextPath }: { nextPath?: string }) {
   const router = useRouter()
@@ -32,12 +33,15 @@ export function SignInForm({ nextPath }: { nextPath?: string }) {
   })
   function onSubmit(values: SignInValues) {
     setError(null)
+    setAuthVisualState("submitting")
     startTransition(async () => {
       const result = await signInAction(values, nextPath)
       if (result.status === "error") {
         setError(result.message)
+        setAuthVisualState("error")
         return
       }
+      setAuthVisualState("success")
       toast.success(result.message)
       router.replace(result.redirectTo ?? "/dashboard")
       router.refresh()
@@ -45,7 +49,7 @@ export function SignInForm({ nextPath }: { nextPath?: string }) {
   }
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5" noValidate>
+      <form onSubmit={form.handleSubmit(onSubmit)} onFocusCapture={() => setAuthVisualState("formFocused")} onBlurCapture={() => setAuthVisualState("idle")} className="space-y-5" noValidate>
         {error ? <FormFeedback status="error" message={error} /> : null}
         <FormField
           control={form.control}
@@ -79,7 +83,7 @@ export function SignInForm({ nextPath }: { nextPath?: string }) {
             </FormItem>
           )}
         />
-        <SubmitButton pending={pending}>Войти</SubmitButton>
+        <SubmitButton pending={pending} pendingText="Входим в аккаунт">Войти</SubmitButton>
       </form>
     </Form>
   )

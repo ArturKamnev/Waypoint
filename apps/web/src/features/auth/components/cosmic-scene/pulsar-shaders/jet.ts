@@ -1,0 +1,2 @@
+export const jetVertexShader = /* glsl */ `varying vec2 vUv; void main(){vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`
+export const jetFragmentShader = /* glsl */ `uniform float uTime; uniform float uPulse; varying vec2 vUv; void main(){ float edge=1.0-smoothstep(0.16,0.5,abs(vUv.x-0.5)); float fade=pow(1.0-vUv.y,1.5); float flow=0.7+0.3*sin(vUv.y*18.0-uTime*2.2); vec3 c=mix(vec3(0.19,0.42,1.0),vec3(0.84,0.96,1.0),vUv.y); gl_FragColor=vec4(c,edge*fade*flow*(0.18+uPulse*0.32));}`

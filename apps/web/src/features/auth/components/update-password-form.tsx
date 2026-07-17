@@ -19,6 +19,7 @@ import { updatePasswordSchema, type UpdatePasswordValues } from "../schemas"
 import { FormFeedback } from "./form-feedback"
 import { PasswordInput } from "./password-input"
 import { SubmitButton } from "./submit-button"
+import { setAuthVisualState } from "./cosmic-scene/auth-visual-state"
 
 export function UpdatePasswordForm() {
   const router = useRouter()
@@ -30,12 +31,15 @@ export function UpdatePasswordForm() {
   })
   function onSubmit(values: UpdatePasswordValues) {
     setError(null)
+    setAuthVisualState("submitting")
     startTransition(async () => {
       const result = await updatePasswordAction(values)
       if (result.status === "error") {
         setError(result.message)
+        setAuthVisualState("error")
         return
       }
+      setAuthVisualState("success")
       toast.success(result.message)
       router.replace(result.redirectTo ?? "/dashboard")
       router.refresh()
@@ -43,7 +47,7 @@ export function UpdatePasswordForm() {
   }
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5" noValidate>
+      <form onSubmit={form.handleSubmit(onSubmit)} onFocusCapture={() => setAuthVisualState("formFocused")} onBlurCapture={() => setAuthVisualState("idle")} className="space-y-5" noValidate>
         {error ? <FormFeedback status="error" message={error} /> : null}
         <FormField
           control={form.control}
@@ -72,7 +76,7 @@ export function UpdatePasswordForm() {
             </FormItem>
           )}
         />
-        <SubmitButton pending={pending}>Сохранить пароль</SubmitButton>
+        <SubmitButton pending={pending} pendingText="Сохраняем пароль">Сохранить пароль</SubmitButton>
       </form>
     </Form>
   )

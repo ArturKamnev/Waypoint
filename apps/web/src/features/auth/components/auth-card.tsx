@@ -12,7 +12,7 @@ export function AuthCard({
   footer?: ReactNode
 }) {
   return (
-    <section>
+    <section className="auth-card">
       <header className="space-y-2">
         <h1 className="text-balance text-2xl font-semibold leading-tight tracking-tight">
           {title}

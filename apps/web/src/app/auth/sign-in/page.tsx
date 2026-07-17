@@ -2,7 +2,6 @@ import type { Metadata } from "next"
 import Link from "next/link"
 import { Button } from "@learn2future/ui/components/ui/button"
 import { AuthCard } from "@/features/auth/components/auth-card"
-import { AuthShell } from "@/features/auth/components/auth-shell"
 import { SignInForm } from "@/features/auth/components/sign-in-form"
 import { getSafeRedirectPath } from "@/features/auth/result"
 import { redirectAuthenticatedUser } from "@/features/auth/server"
@@ -15,10 +14,10 @@ export default async function SignInPage({
   await redirectAuthenticatedUser()
   const { next } = await searchParams
   return (
-    <AuthShell>
+    <>
       <AuthCard
-        title="Войти"
-        description="Продолжите обучение с того места, где остановились."
+        title="Добро пожаловать"
+        description="Войдите, чтобы продолжить обучение."
         footer={
           <div className="flex flex-wrap items-center justify-center gap-1 text-sm">
             <span className="text-muted-foreground">Нет аккаунта?</span>
@@ -35,6 +34,6 @@ export default async function SignInPage({
           </Button>
         </div>
       </AuthCard>
-    </AuthShell>
+    </>
   )
 }
