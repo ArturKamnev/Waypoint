@@ -1,10 +1,11 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useEffect, useState, useTransition } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { useRouter } from "next/navigation"
 import { toast } from "sonner"
+
 import {
   Form,
   FormControl,
@@ -15,40 +16,69 @@ import {
   FormMessage,
 } from "@learn2future/ui/components/ui/form"
 import { Input } from "@learn2future/ui/components/ui/input"
+
 import { signUpAction } from "../actions"
 import { signUpSchema, type SignUpValues } from "../schemas"
 import { FormFeedback } from "./form-feedback"
 import { PasswordInput } from "./password-input"
 import { SubmitButton } from "./submit-button"
-import { setAuthVisualState } from "./cosmic-scene/auth-visual-state"
 
-export function SignUpForm() {
+export function SignUpForm({
+  initialEmail,
+  initialDisplayName,
+  onEmailChange,
+  onDisplayNameChange,
+  onConfirmation,
+}: {
+  initialEmail: string
+  initialDisplayName: string
+  onEmailChange: (email: string) => void
+  onDisplayNameChange: (name: string) => void
+  onConfirmation: () => void
+}) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const form = useForm<SignUpValues>({
     resolver: zodResolver(signUpSchema),
-    defaultValues: { displayName: "", email: "", password: "", confirmPassword: "" },
+    defaultValues: {
+      displayName: initialDisplayName,
+      email: initialEmail,
+      password: "",
+      confirmPassword: "",
+    },
   })
+
+  useEffect(() => {
+    form.setFocus("displayName")
+  }, [form])
+
   function onSubmit(values: SignUpValues) {
     setError(null)
-    setAuthVisualState("submitting")
     startTransition(async () => {
       const result = await signUpAction(values)
       if (result.status === "error") {
         setError(result.message)
-        setAuthVisualState("error")
         return
       }
-      setAuthVisualState("success")
       toast.success(result.message)
+      if (result.redirectTo?.startsWith("/auth/confirm")) {
+        onConfirmation()
+        return
+      }
       router.replace(result.redirectTo ?? "/dashboard")
       router.refresh()
     })
   }
+
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} onFocusCapture={() => setAuthVisualState("formFocused")} onBlurCapture={() => setAuthVisualState("idle")} className="space-y-5" noValidate>
+      <form
+        aria-label="Регистрация аккаунта"
+        onSubmit={form.handleSubmit(onSubmit)}
+        className="space-y-5"
+        noValidate
+      >
         {error ? <FormFeedback status="error" message={error} /> : null}
         <FormField
           control={form.control}
@@ -57,7 +87,16 @@ export function SignUpForm() {
             <FormItem>
               <FormLabel>Как к вам обращаться</FormLabel>
               <FormControl>
-                <Input autoComplete="name" placeholder="Ваше имя" {...field} />
+                <Input
+                  autoComplete="name"
+                  autoFocus
+                  placeholder="Ваше имя"
+                  {...field}
+                  onChange={(event) => {
+                    field.onChange(event)
+                    onDisplayNameChange(event.target.value)
+                  }}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -76,6 +115,10 @@ export function SignUpForm() {
                   inputMode="email"
                   placeholder="you@example.com"
                   {...field}
+                  onChange={(event) => {
+                    field.onChange(event)
+                    onEmailChange(event.target.value)
+                  }}
                 />
               </FormControl>
               <FormMessage />
@@ -109,7 +152,9 @@ export function SignUpForm() {
             </FormItem>
           )}
         />
-        <SubmitButton pending={pending} pendingText="Создаём аккаунт">Создать аккаунт</SubmitButton>
+        <SubmitButton pending={pending} pendingText="Создаём аккаунт">
+          Создать аккаунт
+        </SubmitButton>
       </form>
     </Form>
   )

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useEffect, useState, useTransition } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 import { useRouter } from "next/navigation"
@@ -21,35 +21,50 @@ import { signInSchema, type SignInValues } from "../schemas"
 import { FormFeedback } from "./form-feedback"
 import { PasswordInput } from "./password-input"
 import { SubmitButton } from "./submit-button"
-import { setAuthVisualState } from "./cosmic-scene/auth-visual-state"
 
-export function SignInForm({ nextPath }: { nextPath?: string }) {
+export function SignInForm({
+  nextPath,
+  initialEmail,
+  onEmailChange,
+}: {
+  nextPath?: string | undefined
+  initialEmail: string
+  onEmailChange: (email: string) => void
+}) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const form = useForm<SignInValues>({
     resolver: zodResolver(signInSchema),
-    defaultValues: { email: "", password: "" },
+    defaultValues: { email: initialEmail, password: "" },
   })
+
+  useEffect(() => {
+    form.setFocus("email")
+  }, [form])
+
   function onSubmit(values: SignInValues) {
     setError(null)
-    setAuthVisualState("submitting")
     startTransition(async () => {
       const result = await signInAction(values, nextPath)
       if (result.status === "error") {
         setError(result.message)
-        setAuthVisualState("error")
         return
       }
-      setAuthVisualState("success")
       toast.success(result.message)
       router.replace(result.redirectTo ?? "/dashboard")
       router.refresh()
     })
   }
+
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} onFocusCapture={() => setAuthVisualState("formFocused")} onBlurCapture={() => setAuthVisualState("idle")} className="space-y-5" noValidate>
+      <form
+        aria-label="Вход в аккаунт"
+        onSubmit={form.handleSubmit(onSubmit)}
+        className="space-y-5"
+        noValidate
+      >
         {error ? <FormFeedback status="error" message={error} /> : null}
         <FormField
           control={form.control}
@@ -61,9 +76,14 @@ export function SignInForm({ nextPath }: { nextPath?: string }) {
                 <Input
                   type="email"
                   autoComplete="email"
+                  autoFocus
                   inputMode="email"
                   placeholder="you@example.com"
                   {...field}
+                  onChange={(event) => {
+                    field.onChange(event)
+                    onEmailChange(event.target.value)
+                  }}
                 />
               </FormControl>
               <FormMessage />
@@ -83,7 +103,9 @@ export function SignInForm({ nextPath }: { nextPath?: string }) {
             </FormItem>
           )}
         />
-        <SubmitButton pending={pending} pendingText="Входим в аккаунт">Войти</SubmitButton>
+        <SubmitButton pending={pending} pendingText="Входим в аккаунт">
+          Войти
+        </SubmitButton>
       </form>
     </Form>
   )

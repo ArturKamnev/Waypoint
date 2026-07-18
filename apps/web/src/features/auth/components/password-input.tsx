@@ -19,7 +19,7 @@ export const PasswordInput = forwardRef<
         type="button"
         variant="ghost"
         size="icon"
-        className="absolute right-0 top-0"
+        className="absolute right-0 top-0 h-11 w-11"
         onClick={() => setVisible((current) => !current)}
         aria-label={visible ? "Скрыть пароль" : "Показать пароль"}
       >

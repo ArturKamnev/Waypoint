@@ -1,7 +1,13 @@
 import type { ReactNode } from "react"
 import { cn } from "@learn2future/ui/lib/utils"
 
-export function AuthGlassPanel({ children, className }: { children: ReactNode; className?: string }) {
+export function AuthGlassPanel({
+  children,
+  className,
+}: {
+  children: ReactNode
+  className?: string
+}) {
   return (
     <section
       className={cn(
@@ -9,7 +15,10 @@ export function AuthGlassPanel({ children, className }: { children: ReactNode; c
         className,
       )}
     >
-      {children}
+      <span className="auth-glass-inner-highlight" aria-hidden="true" />
+      <div className="auth-glass-content relative z-[1]" data-auth-form-panel>
+        {children}
+      </div>
     </section>
   )
 }

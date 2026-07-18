@@ -1,8 +1,9 @@
 "use client"
 
-import { useState, useTransition } from "react"
+import { useEffect, useState, useTransition } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
+
 import {
   Form,
   FormControl,
@@ -16,30 +17,48 @@ import { forgotPasswordAction } from "../actions"
 import { forgotPasswordSchema, type ForgotPasswordValues } from "../schemas"
 import { FormFeedback } from "./form-feedback"
 import { SubmitButton } from "./submit-button"
-import { setAuthVisualState } from "./cosmic-scene/auth-visual-state"
 
-export function ForgotPasswordForm() {
+export function ForgotPasswordForm({
+  initialEmail,
+  onEmailChange,
+  onSent,
+}: {
+  initialEmail: string
+  onEmailChange: (email: string) => void
+  onSent: () => void
+}) {
   const [pending, startTransition] = useTransition()
-  const [feedback, setFeedback] = useState<{ status: "error" | "success"; message: string } | null>(
-    null,
-  )
+  const [error, setError] = useState<string | null>(null)
   const form = useForm<ForgotPasswordValues>({
     resolver: zodResolver(forgotPasswordSchema),
-    defaultValues: { email: "" },
+    defaultValues: { email: initialEmail },
   })
+
+  useEffect(() => {
+    form.setFocus("email")
+  }, [form])
+
   function onSubmit(values: ForgotPasswordValues) {
-    setFeedback(null)
-    setAuthVisualState("submitting")
+    setError(null)
     startTransition(async () => {
       const result = await forgotPasswordAction(values)
-      setFeedback({ status: result.status, message: result.message })
-      setAuthVisualState(result.status === "success" ? "success" : "error")
+      if (result.status === "error") {
+        setError(result.message)
+        return
+      }
+      onSent()
     })
   }
+
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} onFocusCapture={() => setAuthVisualState("formFocused")} onBlurCapture={() => setAuthVisualState("idle")} className="space-y-5" noValidate>
-        {feedback ? <FormFeedback {...feedback} /> : null}
+      <form
+        aria-label="Восстановление доступа"
+        onSubmit={form.handleSubmit(onSubmit)}
+        className="space-y-5"
+        noValidate
+      >
+        {error ? <FormFeedback status="error" message={error} /> : null}
         <FormField
           control={form.control}
           name="email"
@@ -50,16 +69,23 @@ export function ForgotPasswordForm() {
                 <Input
                   type="email"
                   autoComplete="email"
+                  autoFocus
                   inputMode="email"
                   placeholder="you@example.com"
                   {...field}
+                  onChange={(event) => {
+                    field.onChange(event)
+                    onEmailChange(event.target.value)
+                  }}
                 />
               </FormControl>
               <FormMessage />
             </FormItem>
           )}
         />
-        <SubmitButton pending={pending} pendingText="Отправляем письмо">Отправить ссылку</SubmitButton>
+        <SubmitButton pending={pending} pendingText="Отправляем письмо">
+          Отправить ссылку
+        </SubmitButton>
       </form>
     </Form>
   )

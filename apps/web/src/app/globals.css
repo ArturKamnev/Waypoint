@@ -139,65 +139,146 @@
     line-height: 1.5;
   }
 
-  .auth-glass-panel {
-    max-height: min(760px, calc(100dvh - 8rem));
-    background: color-mix(in oklch, var(--card) 88%, transparent);
-    border: 1px solid color-mix(in oklch, white 42%, var(--border));
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.28),
-      0 24px 70px rgb(0 0 0 / 0.28);
-    backdrop-filter: blur(20px) saturate(1.08);
-    -webkit-backdrop-filter: blur(20px) saturate(1.08);
-    transition: max-height 220ms ease, padding 220ms ease;
+  .auth-cosmic-shell {
+    color-scheme: dark;
   }
 
-  .auth-route-content { animation: auth-route-enter 220ms ease-out both; }
+  .auth-background-media {
+    background:
+      radial-gradient(ellipse 46% 60% at 76% 46%, rgb(65 22 6 / 0.22), transparent 66%),
+      linear-gradient(112deg, #05070b 0%, #070a10 54%, #040406 100%);
+  }
 
-  .dark .auth-glass-panel {
-    background: rgb(9 16 31 / 0.76);
-    border-color: rgb(202 220 255 / 0.18);
+  .auth-background-layer,
+  .auth-background-layer img {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .auth-background-layer {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transform: scale(1.015);
+    transition:
+      opacity 780ms ease-in-out,
+      transform 780ms ease-in-out;
+  }
+
+  .auth-background-layer.is-active {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  .auth-background-layer img {
+    object-fit: cover;
+    object-position: 76% center;
+  }
+
+  .auth-background-readability {
+    background:
+      radial-gradient(ellipse 48% 86% at 15% 50%, rgb(4 6 10 / 0.64), transparent 75%),
+      linear-gradient(90deg, rgb(4 6 10 / 0.72) 0%, rgb(5 7 11 / 0.48) 36%, transparent 59%);
+  }
+
+  .auth-background-vignette {
+    background: radial-gradient(ellipse at center, transparent 42%, rgb(0 0 0 / 0.3) 100%);
+  }
+
+  .auth-glass-panel {
+    max-height: min(760px, calc(100dvh - 8rem));
+    isolation: isolate;
+    overflow: hidden;
+    color: rgb(245 248 255);
+    background: linear-gradient(145deg, rgb(18 20 25 / 0.7), rgb(8 10 14 / 0.58));
+    border: 1px solid rgb(255 255 255 / 0.16);
     box-shadow:
-      inset 0 1px 0 rgb(231 240 255 / 0.12),
-      0 24px 70px rgb(0 0 0 / 0.44);
+      inset 0 1px 0 rgb(255 255 255 / 0.18),
+      inset 0 -1px 0 rgb(2 5 10 / 0.34),
+      0 28px 80px rgb(0 0 0 / 0.48);
+    backdrop-filter: blur(24px) saturate(1.2);
+    -webkit-backdrop-filter: blur(24px) saturate(1.2);
+    transition:
+      max-height 220ms ease,
+      padding 220ms ease;
+  }
+
+  .auth-glass-inner-highlight {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    background: radial-gradient(
+      ellipse 82% 38% at 18% -8%,
+      rgb(255 255 255 / 0.1),
+      transparent 72%
+    );
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
+  }
+
+  .auth-mode-frame {
+    width: 100%;
+    transition: height 280ms ease-in-out;
+  }
+
+  .auth-mode-content {
+    animation: auth-mode-enter 240ms ease-out both;
+    transition:
+      opacity 150ms ease-out,
+      transform 150ms ease-out;
+  }
+
+  .auth-mode-content.is-leaving {
+    pointer-events: none;
+    opacity: 0;
+    transform: translateY(-8px);
   }
 
   .auth-glass-panel input {
-    background-color: color-mix(in oklch, var(--background) 92%, white 8%);
+    color: rgb(248 250 255);
+    background: linear-gradient(180deg, rgb(25 29 37 / 0.86), rgb(12 15 21 / 0.8));
+    border-color: rgb(255 255 255 / 0.18);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      0 1px 8px rgb(0 0 0 / 0.16);
   }
 
-  .dark .auth-glass-panel input {
-    background-color: rgb(11 20 39 / 0.9);
-    border-color: rgb(193 214 255 / 0.22);
+  .auth-glass-panel input:focus-visible {
+    border-color: rgb(114 171 255 / 0.9);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.12),
+      0 0 0 3px rgb(81 145 255 / 0.28);
+  }
+  .auth-glass-panel input[aria-invalid="true"] {
+    border-color: rgb(255 159 165 / 0.82);
+    box-shadow: 0 0 0 3px rgb(235 81 94 / 0.14);
+  }
+  .auth-glass-panel input::placeholder {
+    color: rgb(203 211 225 / 0.54);
+  }
+  .auth-glass-panel input:disabled {
+    cursor: not-allowed;
+    opacity: 0.58;
+  }
+  .auth-glass-panel button[type="button"] {
+    color: rgb(201 211 228 / 0.8);
+  }
+  .auth-glass-panel button[type="button"]:hover {
+    background: rgb(130 177 255 / 0.12);
+    color: rgb(247 250 255);
   }
 
-  .auth-cosmic-poster {
-    background:
-      radial-gradient(circle at 78% 42%, rgb(210 235 255 / 0.66) 0 0.45rem, rgb(86 126 255 / 0.38) 0.8rem, transparent 4rem),
-      conic-gradient(from 76deg at 78% 42%, transparent 0 38%, rgb(82 132 255 / 0.12) 42%, transparent 47% 53%, rgb(82 132 255 / 0.1) 57%, transparent 62%),
-      radial-gradient(ellipse at 90% 26%, rgb(54 117 216 / 0.13), transparent 29rem),
-      radial-gradient(circle at 72% 68%, rgb(162 196 255 / 0.08) 0 1px, transparent 2px),
-      linear-gradient(112deg, #030612 0%, #071120 42%, #050a19 70%, #03050d 100%);
-  }
-
-  .auth-cosmic-poster::after {
-    position: absolute;
-    inset: 0;
-    content: "";
-    opacity: 0.6;
-    background-image:
-      radial-gradient(circle at 10% 12%, rgb(234 242 255 / 0.8) 0 1px, transparent 1.5px),
-      radial-gradient(circle at 46% 27%, rgb(181 204 255 / 0.72) 0 1px, transparent 1.5px),
-      radial-gradient(circle at 64% 77%, rgb(235 241 255 / 0.62) 0 1px, transparent 1.5px),
-      radial-gradient(circle at 92% 60%, rgb(169 202 255 / 0.68) 0 1px, transparent 1.5px);
-    background-size: 273px 211px, 337px 281px, 419px 353px, 487px 317px;
-  }
-
-  .auth-cosmic-readability {
-    background: linear-gradient(90deg, rgb(3 7 17 / 0.64) 0%, rgb(4 9 20 / 0.55) 31%, transparent 66%);
-  }
-
-  .auth-cosmic-vignette {
-    background: radial-gradient(ellipse at center, transparent 34%, rgb(0 2 8 / 0.36) 100%);
+  .auth-glass-panel input:-webkit-autofill,
+  .auth-glass-panel input:-webkit-autofill:hover,
+  .auth-glass-panel input:-webkit-autofill:focus {
+    -webkit-text-fill-color: rgb(248 250 255);
+    box-shadow:
+      inset 0 0 0 1000px rgb(14 17 24 / 0.96),
+      inset 0 1px 0 rgb(255 255 255 / 0.08);
+    transition: background-color 9999s ease-out 0s;
   }
 
   html.theme-transitioning,
@@ -229,22 +310,50 @@
       scroll-behavior: auto !important;
       transition-duration: 0.01ms !important;
     }
+
+    .auth-background-layer {
+      transform: scale(1) !important;
+    }
   }
 
   @media (max-width: 767px) {
     .auth-glass-panel {
       max-height: min(760px, calc(100dvh - 6.5rem));
-      backdrop-filter: blur(12px) saturate(1.04);
-      -webkit-backdrop-filter: blur(12px) saturate(1.04);
+      backdrop-filter: blur(22px) saturate(1.16);
+      -webkit-backdrop-filter: blur(22px) saturate(1.16);
     }
 
-    .auth-cosmic-readability {
-      background: linear-gradient(180deg, rgb(3 7 17 / 0.32), rgb(3 7 17 / 0.68) 50%, rgb(3 7 17 / 0.76));
+    .auth-background-layer {
+      display: block;
+      height: min(64svh, 560px);
+    }
+
+    .auth-background-layer img {
+      object-position: 50% top;
+    }
+
+    .auth-background-readability {
+      background: linear-gradient(
+        180deg,
+        rgb(4 6 10 / 0.18),
+        rgb(4 6 10 / 0.56) 48%,
+        rgb(4 6 10 / 0.86) 74%,
+        rgb(4 6 10 / 0.96)
+      );
     }
   }
 }
 
-@keyframes auth-route-enter { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes auth-mode-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
 
 @keyframes mentor-route-pulse {
   0%,
@@ -254,4 +363,45 @@
   50% {
     opacity: 1;
   }
+}
+
+/* Auth remains a neutral dark surface in both application themes. */
+.auth-cosmic-shell .auth-glass-panel a {
+  color: rgb(150 193 255);
+  font-weight: 600;
+}
+
+.auth-cosmic-shell .auth-glass-panel .text-muted-foreground {
+  color: rgb(205 214 229 / 0.76);
+}
+
+html:not(.dark) .auth-cosmic-shell .auth-glass-panel {
+  color: rgb(252 253 255);
+  background: linear-gradient(145deg, rgb(29 33 42 / 0.72), rgb(13 16 22 / 0.6));
+  border-color: rgb(255 255 255 / 0.2);
+}
+
+html:not(.dark) .auth-cosmic-shell .auth-glass-panel input {
+  background: linear-gradient(180deg, rgb(34 39 50 / 0.88), rgb(16 20 28 / 0.84));
+}
+
+html:not(.dark) .auth-cosmic-shell .auth-glass-panel .text-muted-foreground {
+  color: rgb(221 228 241 / 0.84);
+}
+
+.auth-glass-panel button[type="submit"] {
+  border-radius: 0.8rem;
+  color: white;
+  background: linear-gradient(135deg, rgb(78 133 219), rgb(50 94 169));
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.24),
+    0 8px 18px rgb(10 28 59 / 0.24);
+}
+
+.auth-glass-panel button[type="submit"]:hover {
+  background: linear-gradient(135deg, rgb(94 151 237), rgb(60 107 187));
+}
+
+html:not(.dark) .auth-glass-panel button[type="submit"] {
+  background: linear-gradient(135deg, rgb(92 150 239), rgb(58 106 187));
 }

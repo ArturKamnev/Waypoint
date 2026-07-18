@@ -92,5 +92,5 @@ export async function updatePasswordAction(input: unknown): Promise<AuthActionRe
 export async function signOutAction() {
   const supabase = await createServerSupabaseClient()
   await supabase.auth.signOut({ scope: "local" })
-  redirect("/auth/sign-in")
+  redirect("/auth?mode=login")
 }
