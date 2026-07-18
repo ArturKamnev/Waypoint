@@ -31,7 +31,7 @@ export async function requireAdmin(nextPath = "/admin"): Promise<AdminActor> {
     data: { user },
     error,
   } = await sessionClient.auth.getUser()
-  if (error || !user?.email) redirect(`/auth/sign-in?next=${encodeURIComponent(nextPath)}`)
+  if (error || !user?.email) redirect(`/auth?mode=login&next=${encodeURIComponent(nextPath)}`)
 
   const role = await getAdminRoleForUser(user.id)
   if (!role) redirect("/dashboard?admin=forbidden")

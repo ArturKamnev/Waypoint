@@ -72,7 +72,7 @@ export function UpdatePasswordForm() {
             </FormItem>
           )}
         />
-        <SubmitButton pending={pending}>Сохранить пароль</SubmitButton>
+        <SubmitButton pending={pending} pendingText="Сохраняем пароль">Сохранить пароль</SubmitButton>
       </form>
     </Form>
   )

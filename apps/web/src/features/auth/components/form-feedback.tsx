@@ -15,6 +15,7 @@ export function FormFeedback({
     <Alert
       variant={status === "error" ? "destructive" : "default"}
       className={status === "success" ? "border-primary/30 bg-primary/5" : undefined}
+      aria-live="polite"
     >
       <Icon aria-hidden="true" />
       <AlertDescription>{message}</AlertDescription>

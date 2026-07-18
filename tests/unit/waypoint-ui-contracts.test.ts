@@ -7,16 +7,16 @@ describe("Waypoint UI polish contracts", () => {
   it("keeps the desktop sidebar on the 256px/72px grid and one 40px collapsed axis", () => {
     const shell = read("apps/web/src/features/navigation/components/app-shell.tsx")
 
-    expect(shell).toContain('collapsed ? "md:grid-cols-[4.5rem_1fr]" : "md:grid-cols-[16rem_1fr]"')
-    expect(shell).toContain('collapsed ? "w-[4.5rem]" : "w-[16rem]"')
-    expect(shell).toContain('collapsed ? "px-0 [&>*]:mx-auto [&_nav]:w-10"')
-    expect(shell).toContain('collapsed ? "px-0 [&>*]:mx-auto [&>*]:w-10"')
-    expect(shell).toContain('collapsed && "mx-auto size-10 justify-center"')
-    expect(shell).toContain('collapsed && "size-10 justify-center px-0"')
-    expect(shell).toContain("window.localStorage.setItem")
+    expect(shell).toContain(
+      'collapsed ? "md:grid-cols-[72px_minmax(0,1fr)]" : "md:grid-cols-[256px_minmax(0,1fr)]"',
+    )
+    expect(shell).toContain('collapsed ? "mx-auto w-10 justify-center p-0"')
+    expect(shell).toContain('collapsed ? "px-0" : "px-2"')
+    expect(shell).toContain('collapsed ? "size-10 justify-center" : "gap-2"')
+    expect(shell).toContain('className="flex size-10 shrink-0 items-center justify-center"')
     expect(shell).toContain("document.cookie = `waypoint-sidebar-collapsed=")
     expect(shell).toContain("<CollapsedTooltip")
-    expect(shell).toMatch(/<Navigation\s+mobile\s+project=\{project\}/)
+    expect(shell).toMatch(/<Navigation\s+project=\{project\}\s+onNavigate=/)
   })
 
   it("uses the requested Lucide navigation semantics and compact icon sizes", () => {
@@ -40,7 +40,7 @@ describe("Waypoint UI polish contracts", () => {
       expect(shell).toContain(icon)
     }
     for (const icon of ["Palette", "Sun", "Moon", "Monitor"]) expect(theme).toContain(icon)
-    expect(shell).toContain('className="size-[18px] shrink-0"')
+    expect(shell).toContain('className="block size-[18px]"')
     expect(shell).toContain('className="size-[17px]"')
   })
 

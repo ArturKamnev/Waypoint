@@ -15,7 +15,7 @@ test("renders the Waypoint shell without browser errors", async ({ page }, testI
   await expect(page.getByText("Ранний доступ")).toBeVisible()
   await expect(page.getByRole("link", { name: "Перейти к обучению" })).toHaveAttribute(
     "href",
-    "/auth/sign-in",
+    "/auth?mode=login",
   )
 
   const bodyWidth = await page.locator("body").evaluate((element) => element.scrollWidth)

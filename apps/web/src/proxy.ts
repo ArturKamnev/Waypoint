@@ -6,7 +6,7 @@ import { refreshAuthSession } from "@learn2future/database/middleware"
 import { getSafeRedirectPath } from "@/features/auth/result"
 
 const protectedPaths = ["/dashboard", "/projects", "/settings", "/admin"]
-const guestOnlyPaths = ["/auth/sign-in", "/auth/sign-up", "/auth/forgot-password"]
+const guestOnlyPaths = ["/auth", "/auth/sign-in", "/auth/sign-up", "/auth/forgot-password"]
 
 function copySessionCookies(source: NextResponse, target: NextResponse) {
   source.cookies.getAll().forEach((cookie) => target.cookies.set(cookie))
@@ -34,7 +34,8 @@ export async function proxy(request: NextRequest) {
     }
 
     if (isProtected && !user) {
-      const signInUrl = new URL("/auth/sign-in", request.url)
+      const signInUrl = new URL("/auth", request.url)
+      signInUrl.searchParams.set("mode", "login")
       signInUrl.searchParams.set("next", getSafeRedirectPath(pathname))
       return copySessionCookies(response, NextResponse.redirect(signInUrl))
     }
@@ -46,7 +47,8 @@ export async function proxy(request: NextRequest) {
     return response
   } catch {
     if (isProtected) {
-      const signInUrl = new URL("/auth/sign-in", request.url)
+      const signInUrl = new URL("/auth", request.url)
+      signInUrl.searchParams.set("mode", "login")
       signInUrl.searchParams.set("next", getSafeRedirectPath(pathname))
       return NextResponse.redirect(signInUrl)
     }
