@@ -129,6 +129,14 @@ describe("OpenRouter structured-output adapter", () => {
       openRouterErrorCode: "unsupported_response_format_schema",
     } satisfies Partial<AiRouterError>)
   })
+
+  it("distinguishes an unauthorized credential from a missing provider connection", async () => {
+    const { provider } = providerWithBody({ error: { code: "invalid_api_key" } }, 401)
+    await expect(provider.complete(request())).rejects.toMatchObject({
+      code: "AI_PROVIDER_UNAUTHORIZED",
+      providerStatus: 401,
+    } satisfies Partial<AiRouterError>)
+  })
 })
 
 describe("OpenAI Responses adapter", () => {

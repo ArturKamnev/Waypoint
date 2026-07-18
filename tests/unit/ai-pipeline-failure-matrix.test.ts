@@ -88,7 +88,8 @@ describe("AI Pipeline failure matrix", () => {
     ["daily user limit", "AI_USER_DAILY_REQUEST_LIMIT", false],
     ["global budget", "AI_GLOBAL_DAILY_BUDGET_EXCEEDED", false],
     ["duplicate request", "AI_DUPLICATE_REQUEST_ID", false],
-    ["authentication", "AI_PROVIDER_AUTHENTICATION", false],
+    ["provider not configured", "AI_PROVIDER_NOT_CONFIGURED", false],
+    ["unauthorized provider", "AI_PROVIDER_UNAUTHORIZED", false],
     ["persistence", "AI_PERSISTENCE_FAILED", false],
   ] as const)("routes %s to deterministic fallback only when permitted", (_name, code, expected) => {
     expect(shouldUseDeterministicFallback(new AiRouterError(code))).toBe(expected)

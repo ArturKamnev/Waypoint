@@ -112,6 +112,12 @@ function jsonEnvironmentValue<TSchema extends z.ZodType>(schema: TSchema) {
     .pipe(schema)
 }
 
+/** Deployment platforms can retain an empty secret entry; treat it as absent, not as a key. */
+const optionalSecretSchema = z.preprocess(
+  (value) => (typeof value === "string" && !value.trim() ? undefined : value),
+  z.string().min(1).optional(),
+)
+
 const aiEnvironmentSchema = z
   .object({
     /** V2 is opt-in; its published snapshot is read only after migration and preview smoke. */
@@ -142,11 +148,16 @@ const aiEnvironmentSchema = z
     AI_TIMEOUT_MS: z.coerce.number().int().positive().max(120_000).default(30_000),
     AI_ROUTING_RULES: jsonEnvironmentValue(routingRulesSchema).optional(),
     AI_MODEL_PRICING: jsonEnvironmentValue(pricingSchema).optional(),
-    OPENAI_API_KEY: z.string().min(1).optional(),
-    OPENROUTER_API_KEY: z.string().min(1).optional(),
-    OPENROUTER_ENABLED: z
+    OPENAI_API_KEY: optionalSecretSchema,
+    /** Official OpenAI is a supplemental connection; OpenRouter remains independent. */
+    OPENAI_DIRECT_ENABLED: z
       .enum(["true", "false"])
       .default("false")
+      .transform((value) => value === "true"),
+    OPENROUTER_API_KEY: optionalSecretSchema,
+    OPENROUTER_ENABLED: z
+      .enum(["true", "false"])
+      .default("true")
       .transform((value) => value === "true"),
   })
   .superRefine((environment, context) => {

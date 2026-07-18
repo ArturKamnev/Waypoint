@@ -175,7 +175,7 @@ export class OpenAiProvider implements AiProvider, AiProviderAdapter {
     if (response.status === 429)
       throw new AiRouterError("AI_PROVIDER_RATE_LIMITED", { retryable: true, providerStatus: 429 })
     if (response.status === 401 || response.status === 403)
-      throw new AiRouterError("AI_PROVIDER_AUTHENTICATION", { providerStatus: response.status })
+      throw new AiRouterError("AI_PROVIDER_UNAUTHORIZED", { providerStatus: response.status })
     if (!response.ok)
       throw new AiRouterError("AI_PROVIDER_UNAVAILABLE", {
         retryable: response.status >= 500,
