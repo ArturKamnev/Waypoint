@@ -22,6 +22,11 @@ export class OpenRouterProvider implements AiProvider, AiProviderAdapter {
     private readonly fetchImplementation: FetchImplementation = fetch,
   ) {}
 
+  static invalidateModelCatalogue() {
+    OpenRouterProvider.catalogueCache = null
+    OpenRouterProvider.lastSuccessfulCatalogue = null
+  }
+
   complete(request: AiProviderRequest): Promise<AiProviderResponse> {
     return request.input.structuredOutput
       ? this.generateStructured(request)

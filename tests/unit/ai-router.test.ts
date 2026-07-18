@@ -14,6 +14,7 @@ import {
   type AiRouterConfig,
   type AiUsageStore,
   type AiUsageSummary,
+  normalizeAiModelCapabilities,
 } from "@learn2future/ai/server"
 
 const outputSchema = z.object({ answer: z.string().min(1) })
@@ -108,6 +109,66 @@ function successProvider(name: string, modelAnswer = "Valid goal") {
 }
 
 describe("AI Router", () => {
+  it("normalizes structured capability aliases to the canonical registry vocabulary", () => {
+    expect(normalizeAiModelCapabilities(["text", "json_schema", "structuredOutput"])).toEqual([
+      "text",
+      "structured_output",
+    ])
+  })
+
+  it("accepts a healthy registered Hy3 structured model without a stale catalogue lookup", async () => {
+    const config = createConfig()
+    config.routingRules.goal_validation = {
+      primary: {
+        provider: "openrouter",
+        model: "tencent/hy3",
+        modelDatabaseId: "ad9c027a-31e4-4087-870a-e2e86b8078ac",
+        registeredCapabilities: ["text", "structured_output", "production_allowed"],
+        supportsStructuredOutput: true,
+        healthStatus: "healthy",
+        usageScope: "production",
+      },
+    }
+    const provider = successProvider("openrouter")
+    const router = new AiRouter(config, { providers: [provider], usageStore: new MemoryUsageStore() })
+
+    await expect(router.execute({
+      ...createRequest("registered-hy3"),
+      input: {
+        messages: [{ role: "user", content: "safe prompt" }],
+        structuredOutput: { name: "answer", strict: true, schema: { type: "object" } },
+      },
+    })).resolves.toMatchObject({ model: "tencent/hy3" })
+    expect(provider.calls).toHaveLength(1)
+  })
+
+  it("rejects a registered text-only model and continues to a compatible fallback", async () => {
+    const config = createConfig()
+    config.routingRules.goal_validation = {
+      primary: {
+        provider: "openrouter",
+        model: "nvidia/nemotron-3-super-120b-a12b",
+        registeredCapabilities: ["text", "production_allowed"],
+        supportsStructuredOutput: false,
+        healthStatus: "healthy",
+        usageScope: "production",
+      },
+      fallback: { provider: "openai", model: "fallback-model" },
+    }
+    const primary = successProvider("openrouter")
+    const fallback = successProvider("openai")
+    const router = new AiRouter(config, { providers: [primary, fallback], usageStore: new MemoryUsageStore() })
+
+    await expect(router.execute({
+      ...createRequest("nemotron-fallback"),
+      input: {
+        messages: [{ role: "user", content: "safe prompt" }],
+        structuredOutput: { name: "answer", strict: true, schema: { type: "object" } },
+      },
+    })).resolves.toMatchObject({ provider: "openai" })
+    expect(primary.calls).toHaveLength(0)
+    expect(fallback.calls).toHaveLength(1)
+  })
   it("selects the configured model for a task", async () => {
     const store = new MemoryUsageStore()
     const provider = successProvider("openrouter")

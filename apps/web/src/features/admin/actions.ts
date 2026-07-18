@@ -18,6 +18,15 @@ import { invalidateAiRuntimeConfigCache } from "@/features/ai/runtime-config"
 
 type AuditData = { [key: string]: Json | undefined } | null
 
+function aiConfigStore() {
+  const v2 = parseAiEnvironment(process.env).AI_CONTROL_PLANE_V2
+  return {
+    table: v2 ? "ai_config_versions" : "ai_runtime_config",
+    publishedStatus: v2 ? "published" : "active",
+    publishedAt: v2 ? "published_at" : "activated_at",
+  } as const
+}
+
 function redactAuditData(value: AuditData): AuditData {
   if (!value) return null
   return Object.fromEntries(
@@ -233,8 +242,9 @@ export async function createAiRuntimeDraft(input: {
   assertRuntimeEnvironmentBounds(config)
   const reason = z.string().trim().min(3).max(500).parse(input.reason)
   const db = createServiceSupabaseClient()
+  const store = aiConfigStore()
   const { data: latest, error: latestError } = await db
-    .from("ai_runtime_config")
+    .from(store.table)
     .select("version")
     .order("version", { ascending: false })
     .limit(1)
@@ -244,7 +254,7 @@ export async function createAiRuntimeDraft(input: {
     throw new Error("Конфигурация изменилась другим администратором. Обновите страницу.")
   const version = (latest?.version ?? 0) + 1
   const { data, error } = await db
-    .from("ai_runtime_config")
+    .from(store.table)
     .insert({
       version,
       status: "draft",
@@ -292,15 +302,16 @@ export async function saveAiRuntimeDraft(input: {
   const config = aiRuntimeConfigSchema.parse(values.config)
   assertRuntimeEnvironmentBounds(config)
   const db = createServiceSupabaseClient()
+  const store = aiConfigStore()
   const { data: before, error: readError } = await db
-    .from("ai_runtime_config")
+    .from(store.table)
     .select("config, status")
     .eq("id", values.configId)
     .single()
   if (readError || before.status !== "draft")
     throw new Error("Редактировать можно только черновик.")
   const { error } = await db
-    .from("ai_runtime_config")
+    .from(store.table)
     .update({ config: config as unknown as Json, change_reason: values.reason })
     .eq("id", values.configId)
     .eq("status", "draft")
@@ -321,8 +332,9 @@ export async function validateAiRuntimeDraft(input: { configId: string }) {
   const actor = await requireSuperAdmin("/admin/ai")
   const configId = z.uuid().parse(input.configId)
   const db = createServiceSupabaseClient()
+  const store = aiConfigStore()
   const { data, error } = await db
-    .from("ai_runtime_config")
+    .from(store.table)
     .select("config, status")
     .eq("id", configId)
     .single()
@@ -347,8 +359,9 @@ export async function discardAiRuntimeDraft(input: {
   const values = adminDangerConfirmationSchema.extend({ configId: z.uuid() }).parse(input)
   if (values.confirmation !== "ОТМЕНИТЬ") throw new Error("Введите «ОТМЕНИТЬ» для подтверждения.")
   const db = createServiceSupabaseClient()
+  const store = aiConfigStore()
   const { error } = await db
-    .from("ai_runtime_config")
+    .from(store.table)
     .update({ status: "archived", archived_at: new Date().toISOString() })
     .eq("id", values.configId)
     .eq("status", "draft")
@@ -373,8 +386,9 @@ export async function activateAiRuntimeConfig(input: {
   if (values.confirmation !== "АКТИВИРОВАТЬ")
     throw new Error("Введите «АКТИВИРОВАТЬ» для подтверждения.")
   const db = createServiceSupabaseClient()
+  const store = aiConfigStore()
   const { data: draft, error: draftError } = await db
-    .from("ai_runtime_config")
+    .from(store.table)
     .select("id, version, config, status")
     .eq("id", values.configId)
     .single()
@@ -383,15 +397,23 @@ export async function activateAiRuntimeConfig(input: {
   aiRuntimeConfigSchema.parse(draft.config)
   const now = new Date().toISOString()
   const { error: archiveError } = await db
-    .from("ai_runtime_config")
+    .from(store.table)
     .update({ status: "archived", archived_at: now })
-    .eq("status", "active")
+    .eq("status", store.publishedStatus)
   if (archiveError) throw archiveError
-  const { error } = await db
-    .from("ai_runtime_config")
-    .update({ status: "active", activated_at: now })
-    .eq("id", values.configId)
-    .eq("status", "draft")
+  const publication =
+    store.publishedStatus === "published"
+      ? await db
+          .from("ai_config_versions")
+          .update({ status: "published", published_at: now })
+          .eq("id", values.configId)
+          .eq("status", "draft")
+      : await db
+          .from("ai_runtime_config")
+          .update({ status: "active", activated_at: now })
+          .eq("id", values.configId)
+          .eq("status", "draft")
+  const { error } = publication
   if (error) throw error
   await writeAudit({
     actor,
@@ -415,8 +437,9 @@ export async function rollbackAiRuntimeConfig(input: {
   const values = adminDangerConfirmationSchema.extend({ configId: z.uuid() }).parse(input)
   if (values.confirmation !== "ОТКАТИТЬ") throw new Error("Введите «ОТКАТИТЬ» для подтверждения.")
   const db = createServiceSupabaseClient()
+  const store = aiConfigStore()
   const { data: source, error: sourceError } = await db
-    .from("ai_runtime_config")
+    .from(store.table)
     .select("config")
     .eq("id", values.configId)
     .eq("status", "archived")
