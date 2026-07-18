@@ -3,6 +3,7 @@ import "server-only"
 import {
   createAiRouterConfig,
   executeStructuredAiTaskWithConfig,
+  OpenRouterProvider,
   parseAiEnvironment,
   type AiRouterConfig,
   type AiRouterExecuteInput,
@@ -13,27 +14,63 @@ import type { z } from "zod"
 
 import { aiRuntimeConfigSchema } from "@/features/admin/schemas"
 
-let cached: { expiresAt: number; config: AiRouterConfig; version: string } | null = null
+let cached: { expiresAt: number; config: AiRouterConfig; version: string; invalidatedAt: string | null } | null = null
 const RUNTIME_CONFIG_TTL_MS = 30_000
 
 async function getRuntimeAiRouterConfig(): Promise<AiRouterConfig> {
   const fallback = createAiRouterConfig(parseAiEnvironment(process.env))
-  if (cached && cached.expiresAt > Date.now()) return cached.config
+  const useControlPlaneV2 = parseAiEnvironment(process.env).AI_CONTROL_PLANE_V2
+  // A published V2 version is an operational boundary. Read it on every new
+  // request so publishing is effective immediately across serverless instances.
+  if (cached && !useControlPlaneV2 && cached.expiresAt > Date.now()) {
+    console.info("learn2future.ai.runtime_config", {
+      configVersion: cached.version,
+      cacheHit: true,
+      cacheInvalidatedAt: cached.invalidatedAt,
+    })
+    return cached.config
+  }
   try {
     const db = createServiceSupabaseClient()
-    const useControlPlaneV2 = parseAiEnvironment(process.env).AI_CONTROL_PLANE_V2
     const result = useControlPlaneV2
       ? await db
           .from("ai_config_versions")
-          .select("id, config")
+          .select("id, version, config")
           .eq("status", "published")
           .maybeSingle()
       : await db.from("ai_runtime_config").select("id, config").eq("status", "active").maybeSingle()
     const { data, error } = result
     if (error || !data) return fallback
     const runtime = aiRuntimeConfigSchema.parse(data.config)
+    const registry = new Map(runtime.modelRegistry.map((model) => [model.model, model]))
+    const hydrateCandidate = (candidate: { provider: string; model: string }) => {
+      const registered = registry.get(candidate.model)
+      return {
+        ...candidate,
+        ...(registered
+          ? {
+              modelDatabaseId: registered.databaseId,
+              registeredCapabilities: registered.capabilities,
+              supportsStructuredOutput: registered.supportsStructuredOutput,
+              healthStatus: registered.healthStatus,
+              usageScope: registered.usageScope,
+            }
+          : {}),
+      }
+    }
+    const routingRules = Object.fromEntries(
+      Object.entries(runtime.routingRules).map(([task, rule]) => [
+        task,
+        {
+          primary: hydrateCandidate(rule.primary),
+          ...(rule.fallback ? { fallback: hydrateCandidate(rule.fallback) } : {}),
+          ...(rule.fallbacks ? { fallbacks: rule.fallbacks.map(hydrateCandidate) } : {}),
+        },
+      ]),
+    ) as unknown as AiRouterConfig["routingRules"]
+    const structuredModelPool = runtime.structuredModelPool.map(hydrateCandidate)
     const config: AiRouterConfig = {
-      routingRules: runtime.routingRules as AiRouterConfig["routingRules"],
+      routingRules,
       pricing: fallback.pricing,
       limits: {
         ...fallback.limits,
@@ -55,8 +92,23 @@ async function getRuntimeAiRouterConfig(): Promise<AiRouterConfig> {
         ) as AiRouterConfig["limits"]["taskTimeoutMs"],
       },
       reliabilityMode: runtime.mode,
+      configVersion: String("version" in data ? data.version : data.id),
+      structuredModelPool,
     }
-    cached = { config, version: data.id, expiresAt: Date.now() + RUNTIME_CONFIG_TTL_MS }
+    const previousVersion = cached?.version
+    const invalidatedAt = runtime.cacheInvalidatedAt ?? null
+    if (previousVersion && previousVersion !== data.id) OpenRouterProvider.invalidateModelCatalogue()
+    cached = {
+      config,
+      version: data.id,
+      invalidatedAt,
+      expiresAt: Date.now() + RUNTIME_CONFIG_TTL_MS,
+    }
+    console.info("learn2future.ai.runtime_config", {
+      configVersion: config.configVersion,
+      cacheHit: false,
+      cacheInvalidatedAt: invalidatedAt,
+    })
     return config
   } catch {
     return fallback

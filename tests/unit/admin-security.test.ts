@@ -139,4 +139,18 @@ describe("admin security contracts", () => {
       "revoke all on public.ai_provider_connections, public.ai_models, public.ai_task_policies, public.ai_config_versions, public.ai_request_attempts from anon, authenticated",
     )
   })
+
+  it("derives published V2 pools from the registry and rejects an empty structured pool", () => {
+    const migration = readFileSync(
+      resolve(
+        import.meta.dirname,
+        "../../supabase/migrations/20260718150000_unify_ai_control_plane_v2_snapshot.sql",
+      ),
+      "utf8",
+    )
+    expect(migration).toContain("build_ai_control_plane_v2_snapshot")
+    expect(migration).toContain("'structuredModelPool'")
+    expect(migration).toContain("supports_structured_output")
+    expect(migration).toContain("publication requires a non-empty structured model pool")
+  })
 })

@@ -4,6 +4,7 @@ import type { Lesson, PracticeTask, ProjectInterview } from "@learn2future/datab
 import { validateRoadmapGraph } from "@learn2future/core"
 
 import { LearningProfileFallbackFactory } from "../../apps/web/src/features/interviews/learning-profile-fallback.factory"
+import { GoalValidationFallbackFactory } from "../../apps/web/src/features/interviews/goal-validation-fallback.factory"
 import { toInterviewView } from "../../apps/web/src/features/interviews/interview.view"
 import { LessonFallbackFactory } from "../../apps/web/src/features/lessons/lesson-fallback.factory"
 import { toLessonView } from "../../apps/web/src/features/lessons/lesson.types"
@@ -32,6 +33,17 @@ const node = {
 }
 
 describe("Deterministic fallback factories", () => {
+  it("unit: creates valid interview questions when goal validation has no model fallback", () => {
+    const fallback = GoalValidationFallbackFactory.create({
+      raw_goal: "Освоить Python для автоматизации повторяющихся задач",
+      direction: "python",
+    })
+
+    expect(fallback.isValid).toBe(true)
+    expect(fallback.questions).toHaveLength(4)
+    expect(fallback.questions.every((question) => question.text.length >= 10)).toBe(true)
+  })
+
   it("unit: creates a Russian learning profile without an AI call", () => {
     expect(profile.goal).toContain("Python")
     expect(profile.currentLevel).toBe("beginner")

@@ -74,11 +74,13 @@ export function AiControlCenter({
   initialConfig,
   versions,
   activeId,
+  controlPlaneV2 = false,
 }: {
   canEdit: boolean
   initialConfig: AiRuntimeConfigInput
   versions: ConfigVersion[]
   activeId: string | null
+  controlPlaneV2?: boolean
 }) {
   const router = useRouter()
   const [config, setConfig] = useState(initialConfig)
@@ -160,6 +162,7 @@ export function AiControlCenter({
       }
     })
   const readonly = !canEdit || pending
+  const routingReadonly = readonly || controlPlaneV2
   const summary = useMemo(
     () =>
       `${config.mode === "free_alpha" ? "Бесплатный альфа-режим" : "Стабильный режим"} · ${config.enabled ? "Наставник включён" : "Наставник выключен"}`,
@@ -208,6 +211,15 @@ export function AiControlCenter({
           <TabsTrigger value="versions">История версий</TabsTrigger>
         </TabsList>
         <TabsContent value="models" className="space-y-4">
+          {controlPlaneV2 ? (
+            <Card>
+              <CardContent className="pt-6 text-sm text-muted-foreground">
+                Маршруты и пулы публикуются из реестра Control Plane V2. Произвольные slug
+                в snapshot отключены: совместимость определяется probe, health и capabilities
+                зарегистрированной модели.
+              </CardContent>
+            </Card>
+          ) : null}
           <Card>
             <CardHeader>
               <CardTitle>Модели по типам задач</CardTitle>
@@ -248,20 +260,20 @@ export function AiControlCenter({
                         <TableCell>
                           <Switch
                             checked={setting.enabled}
-                            disabled={readonly}
+                            disabled={routingReadonly}
                             onCheckedChange={(value) => changeTask(task, "enabled", value)}
                           />
                         </TableCell>
                         <TableCell>
                           <Input
-                            disabled={readonly}
+                            disabled={routingReadonly}
                             value={rule.primary.provider}
                             onChange={(event) => changeTask(task, "provider", event.target.value)}
                           />
                         </TableCell>
                         <TableCell>
                           <Input
-                            disabled={readonly}
+                            disabled={routingReadonly}
                             value={rule.primary.model}
                             onChange={(event) => changeTask(task, "model", event.target.value)}
                           />

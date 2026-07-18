@@ -1,6 +1,7 @@
 import type { z } from "zod"
 
 import { AiRouterError, normalizeAiError } from "../errors/ai-error"
+import { normalizeAiModelCapabilities, type AiModelCapability } from "../capabilities"
 import type { AiProvider } from "../providers/provider"
 import { calculateEstimatedCostUsd, modelPricingKey } from "../usage/pricing"
 import type { AiOperationLogEntry, AiOperationLogger } from "../logging/ai-operation-logger"
@@ -93,6 +94,7 @@ export class AiRouter {
                 provider: candidate.provider, model: candidate.model, attempt: ++attemptSequence,
                 errorCode: lastError.code, normalizedErrorCode: lastError.code, latencyMs: 0,
                 willTryNextModel: candidateIndex < candidates.length - 1,
+                ...this.capabilityDiagnostics(input.taskType, candidate, "capability_circuit_open"),
               })
               break
             }
@@ -131,6 +133,7 @@ export class AiRouter {
                 errorCode: "AI_MODEL_CAPABILITY_MISMATCH", normalizedErrorCode: "AI_MODEL_CAPABILITY_MISMATCH",
                 latencyMs: Math.max(0, this.now().getTime() - attemptStartedAt.getTime()),
                 willTryNextModel: candidateIndex < candidates.length - 1,
+                ...this.capabilityDiagnostics(input.taskType, candidate, this.capabilityRejectionReason(candidate)),
               })
               break
             }
@@ -494,6 +497,16 @@ export class AiRouter {
     taskInput: AiRouterExecuteInput<z.ZodType>["input"],
   ) {
     if (!provider) return false
+    const required = this.requiredCapabilities(taskInput)
+    if (candidate.registeredCapabilities) {
+      const registered = new Set(normalizeAiModelCapabilities(candidate.registeredCapabilities))
+      return Boolean(
+        candidate.supportsStructuredOutput &&
+          candidate.healthStatus === "healthy" &&
+          candidate.usageScope === "production" &&
+          required.every((capability) => registered.has(capability)),
+      )
+    }
     // This endpoint returned OpenRouter schema errors in production and is text-only by policy.
     if (candidate.model === "tencent/hunyuan-a13b-instruct:free") return false
     const signal = new AbortController().signal
@@ -516,6 +529,36 @@ export class AiRouter {
       // Test-only providers are deliberately in-process and have no external catalogue.
       // All production providers registered by the server factory implement a capability check.
       : true
+  }
+
+  private requiredCapabilities(taskInput: AiRouterExecuteInput<z.ZodType>["input"]): AiModelCapability[] {
+    return taskInput.structuredOutput
+      ? ["text", "structured_output", "production_allowed"]
+      : ["text", "production_allowed"]
+  }
+
+  private capabilityRejectionReason(candidate: AiRouteCandidate) {
+    if (!candidate.registeredCapabilities) return "provider_catalogue_rejected"
+    if (!candidate.supportsStructuredOutput) return "registry_structured_output_disabled"
+    if (candidate.healthStatus !== "healthy") return "registry_model_not_healthy"
+    if (candidate.usageScope !== "production") return "registry_usage_scope_not_production"
+    return "registry_missing_required_capability"
+  }
+
+  private capabilityDiagnostics(taskType: string, candidate: AiRouteCandidate, rejectionReason: string) {
+    return {
+      capabilityTaskType: taskType,
+      modelId: candidate.model,
+      ...(candidate.modelDatabaseId ? { modelDatabaseId: candidate.modelDatabaseId } : {}),
+      requiredCapabilities: this.requiredCapabilities({ structuredOutput: { name: "diagnostic", schema: {}, strict: true }, messages: [] }),
+      registeredCapabilities: candidate.registeredCapabilities ?? [],
+      supportsStructuredOutput: candidate.supportsStructuredOutput ?? false,
+      modelHealthStatus: candidate.healthStatus ?? "unknown",
+      usageScope: candidate.usageScope ?? "unknown",
+      structuredModelPool: this.config.structuredModelPool?.map((item) => item.model) ?? [],
+      rejectionReason,
+      configVersion: this.config.configVersion ?? "environment",
+    }
   }
 
   private circuitKey(candidate: AiRouteCandidate) {

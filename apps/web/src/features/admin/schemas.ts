@@ -23,6 +23,13 @@ const routeCandidateSchema = z.object({
   provider: z.string().trim().min(1),
   model: z.string().trim().min(1),
 })
+const registeredModelSchema = routeCandidateSchema.extend({
+  databaseId: z.uuid(),
+  capabilities: z.array(z.enum(["text", "structured_output", "tools", "reasoning", "russian", "production_allowed"])),
+  supportsStructuredOutput: z.boolean(),
+  healthStatus: z.string(),
+  usageScope: z.string(),
+})
 const routingRuleSchema = z.object({
   primary: routeCandidateSchema,
   fallback: routeCandidateSchema.optional(),
@@ -49,6 +56,8 @@ export const aiRuntimeConfigSchema = z
     ),
     textModelPool: z.array(routeCandidateSchema).max(10).default([]),
     structuredModelPool: z.array(routeCandidateSchema).max(10).default([]),
+    modelRegistry: z.array(registeredModelSchema).max(100).default([]),
+    cacheInvalidatedAt: z.string().min(1).max(80).optional(),
     maxAttempts: z.number().int().min(1).max(3),
     repairEnabled: z.boolean(),
     deterministicFallbackEnabled: z.boolean(),

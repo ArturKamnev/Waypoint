@@ -1,4 +1,5 @@
 import type { z } from "zod"
+import type { AiModelCapability } from "../capabilities"
 
 export const AI_TASK_TYPES = [
   "goal_validation",
@@ -47,6 +48,12 @@ export interface AiDomainValidator<TSchema extends z.ZodType> {
 export interface AiRouteCandidate {
   provider: AiProviderName
   model: string
+  /** Immutable metadata from a published Control Plane V2 snapshot. */
+  modelDatabaseId?: string
+  registeredCapabilities?: readonly AiModelCapability[]
+  supportsStructuredOutput?: boolean
+  healthStatus?: string
+  usageScope?: string
 }
 
 export interface AiRoutingRule {
@@ -84,6 +91,8 @@ export interface AiRouterConfig {
   pricing: AiPricingConfig
   limits: AiRouterLimits
   reliabilityMode: "stable" | "free_alpha"
+  configVersion?: string
+  structuredModelPool?: readonly AiRouteCandidate[]
 }
 
 export type AiModelPool = "structured" | "text"

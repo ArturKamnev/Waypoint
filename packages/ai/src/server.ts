@@ -135,6 +135,7 @@ export { AiRouter } from "./router/ai-router"
 export { AiRouterError, type AiErrorCode } from "./errors/ai-error"
 export { OpenAiProvider, OpenAIAdapter } from "./providers/openai-provider"
 export { OpenRouterProvider, OpenRouterAdapter } from "./providers/openrouter-provider"
+export { AI_MODEL_CAPABILITIES, normalizeAiModelCapabilities, type AiModelCapability } from "./capabilities"
 export type { AiProviderAdapter, AiProviderProbeResult } from "./providers/provider"
 export {
   createConsoleAiOperationLogger,
