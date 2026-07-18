@@ -28,7 +28,7 @@ export class LearningProfileFallbackFactory {
         500,
       ),
       weeklyHours: input.project.weekly_hours ?? 5,
-      preferredFormat: isPreferredFormat(preferredFormat) ? preferredFormat : "mixed",
+      preferredFormat: normalizePreferredFormat(preferredFormat),
       knownTopics,
       missingPrerequisites:
         input.project.current_level === "beginner"
@@ -54,6 +54,16 @@ function readTopics(answers: InterviewAnswers, id: string) {
 
 function isPreferredFormat(value: string): value is "text" | "video" | "interactive" | "mixed" {
   return ["text", "video", "interactive", "mixed"].includes(value)
+}
+
+function normalizePreferredFormat(value: string): "text" | "video" | "interactive" | "mixed" {
+  const formats: Record<string, "text" | "video" | "interactive" | "mixed"> = {
+    "Текст": "text",
+    "Видео": "video",
+    "Практика": "interactive",
+    "Смешанный формат": "mixed",
+  }
+  return isPreferredFormat(value) ? value : (formats[value] ?? "mixed")
 }
 
 function toCurrentLevel(value: string | null): "beginner" | "foundations" | "small_projects" {

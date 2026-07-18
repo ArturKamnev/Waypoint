@@ -21,6 +21,7 @@ import { executeConfiguredStructuredAiTask } from "@/features/ai/runtime-config"
 
 import { fallbackFailureCode, shouldUseDeterministicFallback } from "../ai/deterministic-fallback"
 import { projectIdSchema } from "../projects/project.schema"
+import { GoalValidationFallbackFactory } from "./goal-validation-fallback.factory"
 import { LearningProfileFallbackFactory } from "./learning-profile-fallback.factory"
 import { buildGoalValidationInput, buildInterviewSummaryInput } from "./interview.prompts"
 import {
@@ -96,13 +97,14 @@ export async function startProjectInterviewAction(
       interview = data
     }
 
+    const requestId = crypto.randomUUID()
     const result = await executeConfiguredStructuredAiTask(createSupabaseAiUsageStore(trustedClient), {
       userId: user.id,
       projectId: project.id,
       taskType: "goal_validation",
       input: buildGoalValidationInput(project),
       outputSchema: goalValidationOutputSchema,
-      requestId: crypto.randomUUID(),
+      requestId,
       promptVersion: INTERVIEW_PROMPT_VERSION,
       schemaVersion: "goal-validation-v1",
     })
@@ -138,6 +140,47 @@ export async function startProjectInterviewAction(
     revalidateInterviewPaths(project.id)
     return { status: "success", interview: toInterviewView(data) }
   } catch (error) {
+    if (shouldUseDeterministicFallback(error)) {
+      try {
+        const trustedClient = createServiceSupabaseClient()
+        const { data: pendingInterview } = await getProjectInterview(supabase, user.id, project.id)
+        if (pendingInterview?.status === "pending") {
+          const fallback = GoalValidationFallbackFactory.create(project)
+          const { data, error: fallbackSaveError } = await updateProjectInterviewFromServer(
+            trustedClient,
+            pendingInterview.id,
+            {
+              status: "questions_ready",
+              validatorResult: fallback,
+              questions: fallback.questions,
+              completedAt: null,
+              generationCompletedAt: new Date().toISOString(),
+              failureCode: fallbackFailureCode(error),
+              actualModel: "deterministic_fallback",
+            },
+          )
+          if (!fallbackSaveError && data) {
+            await updateLearningProjectState(supabase, user.id, project.id, {
+              status: "interview",
+              archived_at: null,
+              deleted_at: null,
+            })
+            console.info("learn2future.ai.deterministic_fallback", {
+              taskType: "goal_validation",
+              failureCode: fallbackFailureCode(error),
+            })
+            revalidateInterviewPaths(project.id)
+            return {
+              status: "success",
+              interview: toInterviewView(data),
+              message: "AI временно недоступен, поэтому подготовлены базовые вопросы для старта.",
+            }
+          }
+        }
+      } catch {
+        // Continue to the safe error response when the fallback cannot be persisted.
+      }
+    }
     try {
       const trustedClient = createServiceSupabaseClient()
       const { data } = await getProjectInterview(supabase, user.id, project.id)
