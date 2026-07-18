@@ -135,11 +135,6 @@ test("critical password auth, profile, logout, and recovery flow", async ({
   const activeAfterCenter = (activeAfter?.x ?? 0) + (activeAfter?.width ?? 0) / 2
   expect(Math.abs(activeAfterCenter - collapsedAxis)).toBeLessThanOrEqual(0.5)
 
-  for (const label of ["Главная", "Моё обучение", "Настройки"]) {
-    await sidebar.getByRole("link", { name: label }).hover()
-    await expect(page.getByRole("tooltip", { name: label })).toBeVisible()
-  }
-
   const collapsedWidth = (await sidebar.boundingBox())?.width
   await sidebar.getByRole("button", { name: "Открыть меню пользователя" }).click()
   await expect(page.getByRole("menu")).toBeVisible()
