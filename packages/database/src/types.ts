@@ -8,6 +8,38 @@ export type Database = {
   }
   public: {
     Tables: {
+      ai_config_versions: {
+        Row: {
+          id: string
+          version: number
+          status: string
+          config: Json
+          change_reason: string
+          created_by: string | null
+          created_at: string
+          published_at: string | null
+          archived_at: string | null
+        }
+        Insert: {
+          id?: string
+          version: number
+          status: string
+          config: Json
+          change_reason: string
+          created_by?: string | null
+          created_at?: string
+          published_at?: string | null
+          archived_at?: string | null
+        }
+        Update: {
+          status?: string
+          config?: Json
+          change_reason?: string
+          published_at?: string | null
+          archived_at?: string | null
+        }
+        Relationships: []
+      }
       admin_audit_logs: {
         Row: {
           id: string

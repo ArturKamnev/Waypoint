@@ -42,6 +42,36 @@ export interface AiModelCapabilities {
   maxOutputTokens?: number
 }
 
+export interface AiProviderProbeResult {
+  modelId: string
+  healthy: boolean
+  capabilities: readonly string[]
+  actualModel?: string
+  errorCode?: string
+}
+
+/**
+ * Provider-neutral Control Plane contract. Credentials stay in server
+ * environment variables; model and policy data never carry a secret.
+ */
+export interface AiProviderAdapter {
+  readonly name: AiProviderName
+  listModels(signal: AbortSignal): Promise<readonly AiModelCapabilities[]>
+  probeModel(
+    modelId: string,
+    requiredCapabilities: readonly string[],
+    signal: AbortSignal,
+  ): Promise<AiProviderProbeResult>
+  generateText(request: AiProviderRequest): Promise<AiProviderResponse>
+  generateStructured(request: AiProviderRequest): Promise<AiProviderResponse>
+  healthCheck(signal: AbortSignal): Promise<boolean>
+  normalizeError(error: unknown): Error
+  estimateCost(usage: AiProviderUsage, model: string): number | null
+  getRequestMetadata(
+    response: AiProviderResponse,
+  ): Pick<AiProviderResponse, "actualModel" | "finishReason">
+}
+
 export interface AiProvider {
   readonly name: AiProviderName
   complete(request: AiProviderRequest): Promise<AiProviderResponse>

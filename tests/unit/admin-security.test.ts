@@ -9,6 +9,7 @@ import {
   adminRoleSchema,
   aiRuntimeConfigSchema,
 } from "../../apps/web/src/features/admin/schemas"
+import { safeParseAiEnvironment } from "@learn2future/ai/server"
 
 const taskTypes = [
   "goal_validation",
@@ -108,5 +109,34 @@ describe("admin security contracts", () => {
       "utf8",
     )
     expect(browserClient).not.toContain("SUPABASE_SERVICE_ROLE_KEY")
+  })
+
+  it("keeps Control Plane V2 off until an explicit environment rollout", () => {
+    expect(
+      safeParseAiEnvironment({ AI_PROVIDER_MODE: "openrouter_free", AI_CONTROL_PLANE_V2: "false" })
+        .data?.AI_CONTROL_PLANE_V2,
+    ).toBe(false)
+    expect(
+      safeParseAiEnvironment({ AI_PROVIDER_MODE: "openrouter_free", AI_CONTROL_PLANE_V2: "true" })
+        .data?.AI_CONTROL_PLANE_V2,
+    ).toBe(true)
+  })
+
+  it("adds V2 control-plane tables as service-only RLS resources", () => {
+    const migration = readFileSync(
+      resolve(
+        import.meta.dirname,
+        "../../supabase/migrations/20260718114933_ai_control_plane_v2.sql",
+      ),
+      "utf8",
+    )
+    expect(migration).toContain("create table public.ai_provider_connections")
+    expect(migration).toContain("create table public.ai_models")
+    expect(migration).toContain("create table public.ai_task_policies")
+    expect(migration).toContain("create table public.ai_config_versions")
+    expect(migration).toContain("create table public.ai_request_attempts")
+    expect(migration).toContain(
+      "revoke all on public.ai_provider_connections, public.ai_models, public.ai_task_policies, public.ai_config_versions, public.ai_request_attempts from anon, authenticated",
+    )
   })
 })

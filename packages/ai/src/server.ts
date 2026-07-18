@@ -32,12 +32,34 @@ export function createAiRouterFromConfig(
     environment.AI_RELIABILITY_MODE === "free_alpha" ||
     environment.AI_PROVIDER_MODE === "openrouter_free" ||
     config.reliabilityMode === "free_alpha"
+  const environmentName = process.env.VERCEL_ENV ?? process.env.NODE_ENV ?? "unknown"
+  const openRouterApiKey = environment.OPENROUTER_API_KEY
+  const directOpenAiApiKey = environment.OPENAI_API_KEY
+  const openRouterConfigured = Boolean(openRouterApiKey)
+  const directOpenAiConfigured = Boolean(directOpenAiApiKey)
+  logProviderConnectionState({
+    provider: "openrouter",
+    secretRef: "OPENROUTER_API_KEY",
+    secretConfigured: openRouterConfigured,
+    environment: environmentName,
+    normalizedErrorCode: openRouterConfigured ? undefined : "AI_PROVIDER_NOT_CONFIGURED",
+  })
+  logProviderConnectionState({
+    provider: "openai_direct",
+    secretRef: "OPENAI_API_KEY",
+    secretConfigured: directOpenAiConfigured,
+    environment: environmentName,
+    normalizedErrorCode:
+      environment.OPENAI_DIRECT_ENABLED && !directOpenAiConfigured
+        ? "AI_PROVIDER_NOT_CONFIGURED"
+        : undefined,
+  })
   const providers = [
-    ...(!isOpenRouterFreeMode && environment.OPENAI_API_KEY
-      ? [new OpenAiProvider(environment.OPENAI_API_KEY)]
+    ...(!isOpenRouterFreeMode && environment.OPENAI_DIRECT_ENABLED && directOpenAiApiKey
+      ? [new OpenAiProvider(directOpenAiApiKey)]
       : []),
-    ...((isOpenRouterFreeMode || environment.OPENROUTER_ENABLED) && environment.OPENROUTER_API_KEY
-      ? [new OpenRouterProvider(environment.OPENROUTER_API_KEY)]
+    ...((isOpenRouterFreeMode || environment.OPENROUTER_ENABLED) && openRouterApiKey
+      ? [new OpenRouterProvider(openRouterApiKey)]
       : []),
   ]
 
@@ -46,6 +68,21 @@ export function createAiRouterFromConfig(
     providers,
     usageStore,
     logger: createConsoleAiOperationLogger(),
+  })
+}
+
+/** Metadata-only diagnostics: never add credentials, authorization headers, or response bodies here. */
+function logProviderConnectionState(input: {
+  provider: "openrouter" | "openai_direct"
+  secretRef: "OPENROUTER_API_KEY" | "OPENAI_API_KEY"
+  secretConfigured: boolean
+  environment: string
+  normalizedErrorCode: "AI_PROVIDER_NOT_CONFIGURED" | undefined
+}) {
+  console.info("learn2future.ai.provider_connection", {
+    ...input,
+    responseStatus: null,
+    requestId: "startup",
   })
 }
 
@@ -96,8 +133,9 @@ export {
 } from "./config/environment"
 export { AiRouter } from "./router/ai-router"
 export { AiRouterError, type AiErrorCode } from "./errors/ai-error"
-export { OpenAiProvider } from "./providers/openai-provider"
-export { OpenRouterProvider } from "./providers/openrouter-provider"
+export { OpenAiProvider, OpenAIAdapter } from "./providers/openai-provider"
+export { OpenRouterProvider, OpenRouterAdapter } from "./providers/openrouter-provider"
+export type { AiProviderAdapter, AiProviderProbeResult } from "./providers/provider"
 export {
   createConsoleAiOperationLogger,
   type AiOperationLogger,

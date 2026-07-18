@@ -56,7 +56,7 @@ export function AuthExperienceShell({ children }: { children: ReactNode }) {
         <AuthBackgroundMedia mode={mode} />
         <div className="auth-background-readability absolute inset-0 z-[1]" aria-hidden="true" />
         <div className="auth-background-vignette absolute inset-0 z-[1]" aria-hidden="true" />
-        <div className="relative z-10 mx-auto flex min-h-dvh w-full flex-col px-4 py-4 sm:px-8 sm:py-7 lg:px-12 xl:px-[clamp(3rem,10vw,12rem)]">
+        <div className="relative z-10 mx-auto flex min-h-dvh w-full flex-col box-border px-4 py-4 sm:px-8 sm:py-7 lg:px-12 xl:px-[clamp(3rem,10vw,12rem)]">
           <header className="flex items-center justify-between">
             <Link
               href="/"
@@ -68,7 +68,7 @@ export function AuthExperienceShell({ children }: { children: ReactNode }) {
             </Link>
             <ThemeSwitcher />
           </header>
-          <section className="flex flex-1 items-center py-8 sm:py-10 lg:py-14">
+          <section className="flex min-h-0 flex-1 items-center py-8 sm:py-10 lg:py-14">
             <AuthGlassPanel>{children}</AuthGlassPanel>
           </section>
         </div>

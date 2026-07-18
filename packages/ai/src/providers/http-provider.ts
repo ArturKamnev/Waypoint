@@ -75,7 +75,7 @@ export async function requestChatCompletion(
     throw new AiRouterError("AI_PROVIDER_RATE_LIMITED", { retryable: true, providerStatus: 429, openRouterErrorCode: await errorCode(response) })
   }
   if (response.status === 401 || response.status === 403) {
-    throw new AiRouterError("AI_PROVIDER_AUTHENTICATION", { providerStatus: response.status, openRouterErrorCode: await errorCode(response) })
+    throw new AiRouterError("AI_PROVIDER_UNAUTHORIZED", { providerStatus: response.status, openRouterErrorCode: await errorCode(response) })
   }
   if (response.status === 402) {
     throw new AiRouterError("AI_PROVIDER_PAYMENT_REQUIRED", { providerStatus: 402, openRouterErrorCode: await errorCode(response) })

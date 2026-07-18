@@ -141,9 +141,11 @@
 
   .auth-cosmic-shell {
     color-scheme: dark;
+    height: 100dvh;
   }
 
   .auth-background-media {
+    overflow: clip;
     background:
       radial-gradient(ellipse 46% 60% at 76% 46%, rgb(65 22 6 / 0.22), transparent 66%),
       linear-gradient(112deg, #05070b 0%, #070a10 54%, #040406 100%);

@@ -354,6 +354,7 @@ export class AiRouter {
               continue
             }
             if (
+              normalized.code === "AI_PROVIDER_UNAUTHORIZED" ||
               normalized.code === "AI_PROVIDER_AUTHENTICATION" ||
               normalized.code === "AI_PROVIDER_PAYMENT_REQUIRED"
             ) {
@@ -438,7 +439,7 @@ export class AiRouter {
     input: AiRouterExecuteInput<TSchema>,
   ): Promise<ProviderAttempt & { content?: string; structuredOutput?: unknown }> {
     const provider = this.providers.get(candidate.provider)
-    if (!provider) throw new AiRouterError("AI_PROVIDER_UNAVAILABLE")
+    if (!provider) throw new AiRouterError("AI_PROVIDER_NOT_CONFIGURED")
 
     const response = await withTimeout(
       (signal) =>
