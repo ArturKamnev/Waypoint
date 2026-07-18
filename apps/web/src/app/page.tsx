@@ -42,7 +42,7 @@ export default function HomePage() {
             </div>
             <div className="mt-8 flex flex-col items-stretch gap-3 px-6 sm:flex-row sm:items-center sm:px-10">
               <Button asChild className="sm:w-auto">
-                <Link href="/auth/sign-in">Перейти к обучению</Link>
+                <Link href="/auth?mode=login">Перейти к обучению</Link>
               </Button>
               <span className="text-sm text-muted-foreground">
                 Доступ сейчас открыт участникам раннего тестирования.

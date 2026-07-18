@@ -22,7 +22,7 @@ export default async function ConfirmPage({
         }
         footer={
           <Button asChild variant="link" className="h-auto py-0">
-            <Link href={isPending ? "/auth/sign-in" : "/auth/forgot-password"}>
+            <Link href={isPending ? "/auth?mode=login" : "/auth?mode=recovery"}>
               {isPending ? "Перейти ко входу" : "Запросить новую ссылку"}
             </Link>
           </Button>

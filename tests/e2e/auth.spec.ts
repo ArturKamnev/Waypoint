@@ -64,9 +64,9 @@ test("critical password auth, profile, logout, and recovery flow", async ({
   const newPassword = "Updated12345"
 
   await page.goto("/dashboard")
-  await expect(page).toHaveURL(/\/auth\/sign-in\?next=%2Fdashboard/)
+  await expect(page).toHaveURL(/\/auth\?mode=login&next=%2Fdashboard/)
 
-  await page.goto("/auth/sign-up")
+  await page.goto("/auth?mode=register")
   await page.getByLabel("Как к вам обращаться").fill("Тестовый пользователь")
   await page.getByLabel("Эл. почта").fill(email)
   await page.getByLabel("Пароль", { exact: true }).fill(password)
@@ -75,7 +75,7 @@ test("critical password auth, profile, logout, and recovery flow", async ({
   await expect(page.getByLabel("Пароль", { exact: true })).toHaveAttribute("type", "text")
   await page.getByRole("button", { name: "Скрыть пароль" }).click()
   await page.getByRole("button", { name: "Создать аккаунт" }).click()
-  await expect(page).toHaveURL(/\/auth\/confirm\?status=pending/)
+  await expect(page).toHaveURL(/\/auth\?mode=register/)
 
   let confirmation: Awaited<ReturnType<typeof findAuthEmail>> = null
   await expect
@@ -162,7 +162,7 @@ test("critical password auth, profile, logout, and recovery flow", async ({
   await page.getByRole("button", { name: "Сохранить изменения" }).click()
   await expect(page.getByText("Профиль сохранён.")).toBeVisible()
   await page.getByRole("button", { name: "Выйти из аккаунта" }).click()
-  await expect(page).toHaveURL(/\/auth\/sign-in$/)
+  await expect(page).toHaveURL(/\/auth\?mode=login$/)
 
   await page.getByLabel("Эл. почта").fill(email)
   await page.getByLabel("Пароль", { exact: true }).fill("Wrong12345")
@@ -215,8 +215,8 @@ test("critical password auth, profile, logout, and recovery flow", async ({
 
   await page.goto("/settings/profile")
   await page.getByRole("button", { name: "Выйти из аккаунта" }).click()
-  await expect(page).toHaveURL(/\/auth\/sign-in$/)
-  await page.goto("/auth/forgot-password")
+  await expect(page).toHaveURL(/\/auth\?mode=login$/)
+  await page.goto("/auth?mode=recovery")
   await page.getByLabel("Эл. почта").fill(email)
   await page.getByRole("button", { name: "Отправить ссылку" }).click()
   await expect(page.getByText(/Если аккаунт существует/)).toBeVisible()
