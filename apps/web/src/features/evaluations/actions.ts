@@ -1,10 +1,10 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { finalizeAssessment, normalizeAssessment, shouldRunSecondary } from "./evaluation.service"
-import { buildEvaluationInput, buildEvaluationRepairInput } from "./evaluation.prompts"
+import { finalizeAssessment, normalizeAssessment } from "./evaluation.service"
+import { buildEvaluationInput } from "./evaluation.prompts"
 import { EVALUATION_PROMPT_VERSION } from "./evaluation.prompts"
-import { evaluatorAssessmentSchema, objectiveEvaluationConfigSchema } from "./evaluation.schemas"
+import { evaluatorAiResponseSchema, objectiveEvaluationConfigSchema } from "./evaluation.schemas"
 import { EvaluationToolRegistry, type EvaluationToolResult } from "./evaluation.tools"
 import {
   applyEvaluationUnlockFromServer,
@@ -45,7 +45,7 @@ export async function evaluatePracticeSubmissionAction(
   nodeId: string,
   taskId: string,
   submissionId: string,
-  userRequestedReview = false,
+  _userRequestedReview = false,
 ): Promise<EvaluationActionResult> {
   const context = await evaluationContext(projectId, nodeId, taskId, submissionId)
   if (!context) return { status: "error", message: "Проверка недоступна для этого ответа." }
@@ -64,25 +64,16 @@ export async function evaluatePracticeSubmissionAction(
     const toolResults = await runTools(context)
     const objectiveRun = toolResults.find((result) => result.tool === "objective_answer")
     if (objectiveRun) await persistToolRun(context, objectiveRun)
-    const primary = await runEvaluator(context, toolResults, false)
+    const primary = objectiveRun?.status === "completed"
+      ? objectiveAssessment(context, objectiveRun)
+      : await runEvaluator(context, toolResults)
     const primaryRun = await persistEvaluatorRun(context, primary, "primary", toolResults)
-    const needsSecondary = shouldRunSecondary({
-      task: context.task,
-      primary: primary.assessment,
-      tools: toolResults,
-      userRequested: userRequestedReview,
-    })
-    const secondary = needsSecondary
-      ? await runEvaluator(context, toolResults, true, primary.assessment)
-      : null
-    const secondaryRun = secondary
-      ? await persistEvaluatorRun(context, secondary, "secondary", toolResults)
-      : null
-    const final = finalizeAssessment(primary.assessment, secondary?.assessment ?? null)
+    // Low confidence is retained for review, but never triggers a second AI call.
+    const final = finalizeAssessment(primary.assessment, null)
     const { data: evaluation, error } = await createEvaluationFromServer(context.trusted, {
       submissionId: context.submission.id,
       primaryRunId: primaryRun.id,
-      secondaryRunId: secondaryRun?.id ?? null,
+      secondaryRunId: null,
       finalStatus: final.status,
       finalScore: final.score,
       finalFeedback: practiceJson(final.feedback),
@@ -235,19 +226,16 @@ async function runTools(context: NonNullable<Awaited<ReturnType<typeof evaluatio
 async function runEvaluator(
   context: NonNullable<Awaited<ReturnType<typeof evaluationContext>>>,
   tools: EvaluationToolResult[],
-  secondary: boolean,
-  primary?: ReturnType<typeof normalizeAssessment>,
 ) {
   const requestId = crypto.randomUUID()
   const result = await executeConfiguredStructuredAiTask(createSupabaseAiUsageStore(context.trusted), {
     userId: context.user.id,
     projectId: context.project.id,
-    taskType: secondary ? "evaluation_review" : "answer_evaluation",
+    taskType: "answer_evaluation",
     requestId,
-    outputSchema: evaluatorAssessmentSchema,
+    outputSchema: evaluatorAiResponseSchema,
     promptVersion: EVALUATION_PROMPT_VERSION,
     schemaVersion: "evaluation-v1",
-    repair: { buildInput: buildEvaluationRepairInput },
     input: buildEvaluationInput(
       {
         projectGoal: context.project.raw_goal,
@@ -263,16 +251,81 @@ async function runEvaluator(
         submission: submissionForPrompt(context.submission),
         priorAttempts: context.submission.attempt_number,
         toolResults: tools,
-        primary,
       },
-      secondary,
+      false,
     ),
   })
-  const normalized = normalizeAssessment(context.task, result.data)
+  const normalized = assessmentFromAiResponse(context.task, result.data)
   const assessment = tools.some((tool) => tool.status === "tool_unavailable")
     ? { ...normalized, confidence: Math.min(normalized.confidence, 0.6) }
     : normalized
   return { assessment, provider: result.provider, model: result.model, requestId: result.requestId }
+}
+
+function objectiveAssessment(
+  context: NonNullable<Awaited<ReturnType<typeof evaluationContext>>>,
+  result: EvaluationToolResult,
+) {
+  const score = typeof result.evidence.score === "number" ? result.evidence.score : 0
+  const passed = result.evidence.passed === true
+  const criteriaResults = context.task.rubric.criteria.map((criterion) => ({
+    criterionId: criterion.id,
+    score: Math.round((criterion.weight * score) / 100),
+    maxScore: criterion.weight,
+    passed,
+    evidence: passed ? "Ответ соответствует проверяемому формату." : "Ответ не совпал с ожидаемым значением.",
+    feedback: passed ? "Критерий выполнен." : "Проверьте ответ и повторите попытку.",
+  }))
+  const assessment = normalizeAssessment(context.task, {
+    status: passed ? "passed" : "needs_revision",
+    score,
+    confidence: result.confidence,
+    criteriaResults,
+    strengths: passed ? ["Ответ прошёл автоматическую проверку."] : [],
+    mistakes: passed ? [] : ["Ответ не прошёл автоматическую проверку."],
+    missingConcepts: [],
+    feedback: passed ? "Ответ проверен автоматически." : "Ответ сохранён. Скорректируйте его и отправьте снова.",
+    nextAction: passed ? "Переходите к следующему шагу." : "Уточните ответ по критериям задания.",
+    requiresSecondaryReview: false,
+  })
+  return { assessment, provider: "system", model: result.tool, requestId: null }
+}
+
+function assessmentFromAiResponse(
+  task: NonNullable<Awaited<ReturnType<typeof evaluationContext>>>["task"],
+  response: import("./evaluation.schemas").EvaluatorAiResponse,
+) {
+  const byId = new Map(response.criterionResults.map((result) => [result.criterionId, result]))
+  const criteriaResults = task.rubric.criteria.map((criterion) => {
+    const result = byId.get(criterion.id)
+    const score = Math.round((criterion.weight * Math.max(0, Math.min(100, result?.score ?? 0))) / 100)
+    return {
+      criterionId: criterion.id,
+      score,
+      maxScore: criterion.weight,
+      passed: score >= Math.ceil(criterion.weight * 0.7),
+      evidence: result?.evidence ?? "В ответе нет достаточного подтверждения по этому критерию.",
+      feedback: result?.feedback ?? "Доработайте этот критерий в следующей попытке.",
+    }
+  })
+  const score = criteriaResults.reduce((total, criterion) => total + criterion.score, 0)
+  const requiredPassed = task.rubric.criteria
+    .filter((criterion) => criterion.required)
+    .every((criterion) => criteriaResults.find((result) => result.criterionId === criterion.id)?.passed)
+  return {
+    status: score >= task.passingScore && requiredPassed ? "passed" as const : "needs_revision" as const,
+    score,
+    confidence: response.confidence,
+    criteriaResults,
+    strengths: [],
+    mistakes: [],
+    missingConcepts: [],
+    feedback: response.summary,
+    nextAction: score >= task.passingScore && requiredPassed
+      ? "Переходите к следующему шагу."
+      : "Уточните ответ по критериям задания.",
+    requiresSecondaryReview: false,
+  }
 }
 
 async function persistToolRun(
@@ -297,8 +350,8 @@ async function persistToolRun(
 }
 async function persistEvaluatorRun(
   context: NonNullable<Awaited<ReturnType<typeof evaluationContext>>>,
-  result: Awaited<ReturnType<typeof runEvaluator>>,
-  evaluatorType: "primary" | "secondary",
+  result: Awaited<ReturnType<typeof runEvaluator>> | ReturnType<typeof objectiveAssessment>,
+  evaluatorType: "primary",
   tools: EvaluationToolResult[],
 ) {
   const { data, error } = await createEvaluationRunFromServer(context.trusted, {

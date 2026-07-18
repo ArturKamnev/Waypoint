@@ -34,7 +34,7 @@ import { lessonOutputSchema } from "../lessons/lesson.schemas"
 import { projectIdSchema } from "../projects/project.schema"
 import { evaluatePracticeSubmissionAction } from "../evaluations/actions"
 import { PracticeFallbackFactory } from "./practice-fallback.factory"
-import { buildPracticeGenerationInput, buildPracticeRepairInput, PRACTICE_PROMPT_VERSION } from "./practice.prompts"
+import { buildPracticeGenerationInput, PRACTICE_PROMPT_VERSION } from "./practice.prompts"
 import {
   practiceNodeIdSchema,
   practiceSubmissionInputSchema,
@@ -221,7 +221,6 @@ async function generatePracticeTask(
       requestId,
       promptVersion: PRACTICE_PROMPT_VERSION,
       schemaVersion: "practice-task-v1",
-      repair: { buildInput: buildPracticeRepairInput },
       validationDiagnostics: practiceRubricDiagnostics,
     })
     const { data: saved, error: saveError } = await updatePracticeTaskFromServer(

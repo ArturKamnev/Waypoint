@@ -2,6 +2,8 @@ import type { AiProviderName, AiTaskInput } from "../router/types"
 
 export interface AiProviderRequest {
   model: string
+  /** OpenRouter resolves these candidates server-side within the same HTTP request. */
+  models?: readonly string[]
   input: AiTaskInput
   maxOutputTokens: number
   signal: AbortSignal

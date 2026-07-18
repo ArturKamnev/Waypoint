@@ -43,9 +43,6 @@ import { projectIdSchema } from "../projects/project.schema"
 import { RoadmapFallbackFactory } from "./roadmap-fallback.factory"
 import {
   buildRoadmapGenerationInput,
-  buildCompactRoadmapGenerationInput,
-  buildRoadmapRepairInput,
-  buildRoadmapReviewInput,
   ROADMAP_PROMPT_VERSION,
   ROADMAP_SCHEMA_VERSION,
 } from "./roadmap.prompts"
@@ -59,8 +56,6 @@ import {
   validateGeneratedRoadmap,
 } from "./roadmap.schemas"
 import type { RoadmapActionResult } from "./roadmap.types"
-
-const paidReviewEnabled = () => process.env.ROADMAP_REVIEW_ENABLED === "true"
 
 async function getOwnedProject(projectId: string) {
   const parsedProjectId = projectIdSchema.safeParse(projectId)
@@ -170,27 +165,14 @@ export async function generateRoadmapAction(
       projectId: project.id,
       taskType: "roadmap_generation",
       input: buildRoadmapGenerationInput(project, interview, profile.data),
-      compactRetryInput: buildCompactRoadmapGenerationInput(project, interview, profile.data),
-      repair: { buildInput: buildRoadmapRepairInput },
       outputSchema: roadmapGenerationOutputSchema,
       requestId,
       domainValidator: { validate: validateGeneratedRoadmap },
       promptVersion: ROADMAP_PROMPT_VERSION,
       schemaVersion: ROADMAP_SCHEMA_VERSION,
     })
-    const reviewed = paidReviewEnabled()
-      ? await executeConfiguredStructuredAiTask(createSupabaseAiUsageStore(trustedClient), {
-          userId: user.id,
-          projectId: project.id,
-          taskType: "roadmap_review",
-          input: buildRoadmapReviewInput(project, profile.data, generated.data),
-          outputSchema: roadmapGenerationOutputSchema,
-          requestId: crypto.randomUUID(),
-          promptVersion: ROADMAP_PROMPT_VERSION,
-          schemaVersion: ROADMAP_SCHEMA_VERSION,
-        })
-      : null
-    const finalRoadmap = reviewed?.data ?? generated.data
+    const reviewed = false
+    const finalRoadmap = generated.data
     const temporaryIdToIndex = new Map(
       finalRoadmap.nodes.map((node, index) => [node.temporaryId, index]),
     )
@@ -229,8 +211,8 @@ export async function generateRoadmapAction(
         schemaVersion: ROADMAP_SCHEMA_VERSION,
         generationRequestId: generated.requestId,
         actualModel: generated.model,
-        reviewRequestId: reviewed?.requestId ?? null,
-        reviewApplied: reviewed !== null,
+        reviewRequestId: null,
+        reviewApplied: false,
         repairUsed: generated.repairAttempted,
         nodeCount: finalRoadmap.nodes.length,
         edgeCount: finalRoadmap.edges.length,

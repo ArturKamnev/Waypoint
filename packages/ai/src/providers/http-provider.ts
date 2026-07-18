@@ -47,6 +47,7 @@ export async function requestChatCompletion(
       },
       body: JSON.stringify({
         model: request.model,
+        ...(request.models?.length ? { models: request.models } : {}),
         messages: request.input.messages,
         max_tokens: request.maxOutputTokens,
         temperature: 0,
@@ -61,7 +62,9 @@ export async function requestChatCompletion(
               },
             }
           : undefined,
-        ...(request.input.requireParameters ? { provider: { require_parameters: true } } : {}),
+        ...(request.input.requireParameters
+          ? { provider: { require_parameters: true, allow_fallbacks: true } }
+          : {}),
         ...(request.input.responseHealing ? { plugins: [{ id: "response-healing" }] } : {}),
       }),
       signal: request.signal,
