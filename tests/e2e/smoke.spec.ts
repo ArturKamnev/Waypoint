@@ -56,3 +56,32 @@ test("switches and persists light, dark, and system themes without changing geom
   await page.getByRole("menuitemradio", { name: /Как в системе/ }).click()
   await expect.poll(() => page.evaluate(() => localStorage.getItem("theme"))).toBe("system")
 })
+
+test("keeps fitting desktop auth forms free of document scroll while mobile remains usable", async ({
+  page,
+}, testInfo) => {
+  const isDesktop = (testInfo.project.use.viewport?.width ?? 0) >= 1024
+  await page.goto("/auth?mode=login")
+  await expect(page.locator("main.auth-cosmic-shell")).toBeVisible()
+  const loginMetrics = await page.evaluate(() => ({
+    documentHeight: document.documentElement.scrollHeight,
+    viewportHeight: document.documentElement.clientHeight,
+    bodyHeight: document.body.scrollHeight,
+    shell: document.querySelector("main.auth-cosmic-shell")?.getBoundingClientRect().height,
+  }))
+  if (isDesktop) {
+    expect(loginMetrics.documentHeight).toBeLessThanOrEqual(loginMetrics.viewportHeight)
+    expect(loginMetrics.bodyHeight).toBeLessThanOrEqual(loginMetrics.viewportHeight)
+    expect(loginMetrics.shell).toBeLessThanOrEqual(loginMetrics.viewportHeight)
+  }
+
+  await page.goto("/auth?mode=register")
+  await expect(page.locator("form")).toBeVisible()
+  const registerMetrics = await page.evaluate(() => ({
+    documentHeight: document.documentElement.scrollHeight,
+    viewportHeight: document.documentElement.clientHeight,
+  }))
+  if (isDesktop)
+    expect(registerMetrics.documentHeight).toBeLessThanOrEqual(registerMetrics.viewportHeight)
+  else expect(registerMetrics.documentHeight).toBeGreaterThanOrEqual(registerMetrics.viewportHeight)
+})

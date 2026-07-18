@@ -96,8 +96,9 @@ export {
 } from "./config/environment"
 export { AiRouter } from "./router/ai-router"
 export { AiRouterError, type AiErrorCode } from "./errors/ai-error"
-export { OpenAiProvider } from "./providers/openai-provider"
-export { OpenRouterProvider } from "./providers/openrouter-provider"
+export { OpenAiProvider, OpenAIAdapter } from "./providers/openai-provider"
+export { OpenRouterProvider, OpenRouterAdapter } from "./providers/openrouter-provider"
+export type { AiProviderAdapter, AiProviderProbeResult } from "./providers/provider"
 export {
   createConsoleAiOperationLogger,
   type AiOperationLogger,

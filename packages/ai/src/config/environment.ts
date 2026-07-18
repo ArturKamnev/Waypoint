@@ -33,8 +33,15 @@ function createFreeAlphaRoutingRules(
   freeRouterModel: string,
 ): AiRoutingRules {
   const structuredTaskTypes = new Set<AiTaskType>([
-    "goal_validation", "interview_generation", "interview_summary", "roadmap_generation", "roadmap_review",
-    "lesson_generation", "practice_generation", "answer_evaluation", "evaluation_review",
+    "goal_validation",
+    "interview_generation",
+    "interview_summary",
+    "roadmap_generation",
+    "roadmap_review",
+    "lesson_generation",
+    "practice_generation",
+    "answer_evaluation",
+    "evaluation_review",
   ])
   return Object.fromEntries(
     AI_TASK_TYPES.map((taskType) => [
@@ -105,53 +112,64 @@ function jsonEnvironmentValue<TSchema extends z.ZodType>(schema: TSchema) {
     .pipe(schema)
 }
 
-const aiEnvironmentSchema = z.object({
-  AI_PROVIDER_MODE: z.enum(["standard", "openrouter_free"]).default("standard"),
-  AI_RELIABILITY_MODE: z.enum(["stable", "free_alpha"]).optional(),
-  OPENROUTER_ROADMAP_PRIMARY_MODEL: z.string().min(1).default(DEFAULT_OPENROUTER_ROADMAP_PRIMARY_MODEL),
-  OPENROUTER_FREE_SECONDARY_MODEL: z.string().min(1).default(DEFAULT_OPENROUTER_TEXT_MODEL),
-  OPENROUTER_FREE_ROUTER_MODEL: z.string().min(1).default(OPENROUTER_FREE_MODEL),
-  AI_ENABLED: z
-    .enum(["true", "false"])
-    .default("true")
-    .transform((value) => value === "true"),
-  AI_KILL_SWITCH: z
-    .enum(["true", "false"])
-    .default("false")
-    .transform((value) => value === "true"),
-  AI_MAX_USER_REQUESTS_PER_DAY: z.coerce.number().int().positive().default(20),
-  AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().default(1_500),
-  AI_MAX_GLOBAL_DAILY_BUDGET_USD: z.coerce.number().positive().default(25),
-  AI_MAX_ESTIMATED_REQUEST_COST_USD: z.coerce.number().positive().default(0.25),
-  AI_TIMEOUT_MS: z.coerce.number().int().positive().max(120_000).default(30_000),
-  AI_ROUTING_RULES: jsonEnvironmentValue(routingRulesSchema).optional(),
-  AI_MODEL_PRICING: jsonEnvironmentValue(pricingSchema).optional(),
-  OPENAI_API_KEY: z.string().min(1).optional(),
-  OPENROUTER_API_KEY: z.string().min(1).optional(),
-  OPENROUTER_ENABLED: z
-    .enum(["true", "false"])
-    .default("false")
-    .transform((value) => value === "true"),
-}).superRefine((environment, context) => {
-  const reliabilityMode = environment.AI_RELIABILITY_MODE ??
-    (environment.AI_PROVIDER_MODE === "openrouter_free" ? "free_alpha" : "stable")
-  if (reliabilityMode !== "stable") return
+const aiEnvironmentSchema = z
+  .object({
+    /** V2 is opt-in; its published snapshot is read only after migration and preview smoke. */
+    AI_CONTROL_PLANE_V2: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+    AI_PROVIDER_MODE: z.enum(["standard", "openrouter_free"]).default("standard"),
+    AI_RELIABILITY_MODE: z.enum(["stable", "free_alpha"]).optional(),
+    OPENROUTER_ROADMAP_PRIMARY_MODEL: z
+      .string()
+      .min(1)
+      .default(DEFAULT_OPENROUTER_ROADMAP_PRIMARY_MODEL),
+    OPENROUTER_FREE_SECONDARY_MODEL: z.string().min(1).default(DEFAULT_OPENROUTER_TEXT_MODEL),
+    OPENROUTER_FREE_ROUTER_MODEL: z.string().min(1).default(OPENROUTER_FREE_MODEL),
+    AI_ENABLED: z
+      .enum(["true", "false"])
+      .default("true")
+      .transform((value) => value === "true"),
+    AI_KILL_SWITCH: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+    AI_MAX_USER_REQUESTS_PER_DAY: z.coerce.number().int().positive().default(20),
+    AI_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().default(1_500),
+    AI_MAX_GLOBAL_DAILY_BUDGET_USD: z.coerce.number().positive().default(25),
+    AI_MAX_ESTIMATED_REQUEST_COST_USD: z.coerce.number().positive().default(0.25),
+    AI_TIMEOUT_MS: z.coerce.number().int().positive().max(120_000).default(30_000),
+    AI_ROUTING_RULES: jsonEnvironmentValue(routingRulesSchema).optional(),
+    AI_MODEL_PRICING: jsonEnvironmentValue(pricingSchema).optional(),
+    OPENAI_API_KEY: z.string().min(1).optional(),
+    OPENROUTER_API_KEY: z.string().min(1).optional(),
+    OPENROUTER_ENABLED: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+  })
+  .superRefine((environment, context) => {
+    const reliabilityMode =
+      environment.AI_RELIABILITY_MODE ??
+      (environment.AI_PROVIDER_MODE === "openrouter_free" ? "free_alpha" : "stable")
+    if (reliabilityMode !== "stable") return
 
-  if (!environment.AI_ROUTING_RULES) {
-    context.addIssue({
-      code: "custom",
-      path: ["AI_ROUTING_RULES"],
-      message: "AI_ROUTING_RULES is required in standard provider mode.",
-    })
-  }
-  if (!environment.AI_MODEL_PRICING) {
-    context.addIssue({
-      code: "custom",
-      path: ["AI_MODEL_PRICING"],
-      message: "AI_MODEL_PRICING is required in standard provider mode.",
-    })
-  }
-})
+    if (!environment.AI_ROUTING_RULES) {
+      context.addIssue({
+        code: "custom",
+        path: ["AI_ROUTING_RULES"],
+        message: "AI_ROUTING_RULES is required in standard provider mode.",
+      })
+    }
+    if (!environment.AI_MODEL_PRICING) {
+      context.addIssue({
+        code: "custom",
+        path: ["AI_MODEL_PRICING"],
+        message: "AI_MODEL_PRICING is required in standard provider mode.",
+      })
+    }
+  })
 
 export type AiEnvironment = z.infer<typeof aiEnvironmentSchema>
 
@@ -164,15 +182,18 @@ export function safeParseAiEnvironment(input: unknown) {
 }
 
 export function createAiRouterConfig(environment: AiEnvironment): AiRouterConfig {
-  const reliabilityMode = environment.AI_RELIABILITY_MODE ??
+  const reliabilityMode =
+    environment.AI_RELIABILITY_MODE ??
     (environment.AI_PROVIDER_MODE === "openrouter_free" ? "free_alpha" : "stable")
   const isFreeAlpha = reliabilityMode === "free_alpha"
-  const freePrimary = environment.OPENROUTER_ROADMAP_PRIMARY_MODEL === OPENROUTER_FREE_MODEL
-    ? DEFAULT_OPENROUTER_ROADMAP_PRIMARY_MODEL
-    : environment.OPENROUTER_ROADMAP_PRIMARY_MODEL
-  const freeTextModel = environment.OPENROUTER_FREE_SECONDARY_MODEL === OPENROUTER_FREE_MODEL
-    ? DEFAULT_OPENROUTER_TEXT_MODEL
-    : environment.OPENROUTER_FREE_SECONDARY_MODEL
+  const freePrimary =
+    environment.OPENROUTER_ROADMAP_PRIMARY_MODEL === OPENROUTER_FREE_MODEL
+      ? DEFAULT_OPENROUTER_ROADMAP_PRIMARY_MODEL
+      : environment.OPENROUTER_ROADMAP_PRIMARY_MODEL
+  const freeTextModel =
+    environment.OPENROUTER_FREE_SECONDARY_MODEL === OPENROUTER_FREE_MODEL
+      ? DEFAULT_OPENROUTER_TEXT_MODEL
+      : environment.OPENROUTER_FREE_SECONDARY_MODEL
 
   return {
     routingRules: isFreeAlpha

@@ -13,18 +13,23 @@ import type { z } from "zod"
 
 import { aiRuntimeConfigSchema } from "@/features/admin/schemas"
 
-let cached: { expiresAt: number; config: AiRouterConfig } | null = null
+let cached: { expiresAt: number; config: AiRouterConfig; version: string } | null = null
 const RUNTIME_CONFIG_TTL_MS = 30_000
 
 async function getRuntimeAiRouterConfig(): Promise<AiRouterConfig> {
   const fallback = createAiRouterConfig(parseAiEnvironment(process.env))
   if (cached && cached.expiresAt > Date.now()) return cached.config
   try {
-    const { data, error } = await createServiceSupabaseClient()
-      .from("ai_runtime_config")
-      .select("config")
-      .eq("status", "active")
-      .maybeSingle()
+    const db = createServiceSupabaseClient()
+    const useControlPlaneV2 = parseAiEnvironment(process.env).AI_CONTROL_PLANE_V2
+    const result = useControlPlaneV2
+      ? await db
+          .from("ai_config_versions")
+          .select("id, config")
+          .eq("status", "published")
+          .maybeSingle()
+      : await db.from("ai_runtime_config").select("id, config").eq("status", "active").maybeSingle()
+    const { data, error } = result
     if (error || !data) return fallback
     const runtime = aiRuntimeConfigSchema.parse(data.config)
     const config: AiRouterConfig = {
@@ -51,7 +56,7 @@ async function getRuntimeAiRouterConfig(): Promise<AiRouterConfig> {
       },
       reliabilityMode: runtime.mode,
     }
-    cached = { config, expiresAt: Date.now() + RUNTIME_CONFIG_TTL_MS }
+    cached = { config, version: data.id, expiresAt: Date.now() + RUNTIME_CONFIG_TTL_MS }
     return config
   } catch {
     return fallback
