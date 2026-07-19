@@ -60,7 +60,7 @@ export class AiRouter {
     const startedAt = this.now()
     const initialAttempt = this.initialAttempt(input.taskType)
     let attemptForLog = initialAttempt
-    let repairAttempted = false
+    const repairAttempted = false
     this.log("info", {
       event: "started",
       requestId: input.requestId,
@@ -88,7 +88,7 @@ export class AiRouter {
       let attemptSequence = 0
 
       for (const [candidateIndex, candidate] of candidates.entries()) {
-        let activeInput = input.input.structuredOutput
+        const activeInput = input.input.structuredOutput
           ? { ...input.input, requireParameters: true, responseHealing: true }
           : input.input
         for (let retry = 0; retry < 1; retry += 1) {
@@ -175,7 +175,7 @@ export class AiRouter {
               })
               throw error
             }
-            let validated = input.outputSchema.safeParse(parsedJson)
+            const validated = input.outputSchema.safeParse(parsedJson)
             this.log("info", {
               event: "validation", requestId: input.requestId, taskType: input.taskType,
               provider: attempt.provider, model: attempt.candidate.model,
@@ -641,6 +641,8 @@ function withTimeout<T>(
   })
 }
 
+/* Legacy repair helpers intentionally disabled: the runtime never performs a second AI call. */
+/*
 function buildLanguageRepairInput(input: AiRouterExecuteInput<z.ZodType>["input"], invalidOutput: unknown) {
   return {
     messages: [
@@ -659,3 +661,4 @@ function buildLanguageRepairInput(input: AiRouterExecuteInput<z.ZodType>["input"
 function shortBackoff() {
   return new Promise<void>((resolve) => setTimeout(resolve, 250))
 }
+*/

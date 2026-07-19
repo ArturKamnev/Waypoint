@@ -4,7 +4,11 @@ import { revalidatePath } from "next/cache"
 import { finalizeAssessment, normalizeAssessment } from "./evaluation.service"
 import { buildEvaluationInput } from "./evaluation.prompts"
 import { EVALUATION_PROMPT_VERSION } from "./evaluation.prompts"
-import { evaluatorAiResponseSchema, objectiveEvaluationConfigSchema } from "./evaluation.schemas"
+import {
+  evaluatorAiResponseSchema,
+  objectiveEvaluationConfigSchema,
+  type EvaluatorAiResponse,
+} from "./evaluation.schemas"
 import { EvaluationToolRegistry, type EvaluationToolResult } from "./evaluation.tools"
 import {
   applyEvaluationUnlockFromServer,
@@ -45,7 +49,6 @@ export async function evaluatePracticeSubmissionAction(
   nodeId: string,
   taskId: string,
   submissionId: string,
-  _userRequestedReview = false,
 ): Promise<EvaluationActionResult> {
   const context = await evaluationContext(projectId, nodeId, taskId, submissionId)
   if (!context) return { status: "error", message: "Проверка недоступна для этого ответа." }
@@ -293,7 +296,7 @@ function objectiveAssessment(
 
 function assessmentFromAiResponse(
   task: NonNullable<Awaited<ReturnType<typeof evaluationContext>>>["task"],
-  response: import("./evaluation.schemas").EvaluatorAiResponse,
+  response: EvaluatorAiResponse,
 ) {
   const byId = new Map(response.criterionResults.map((result) => [result.criterionId, result]))
   const criteriaResults = task.rubric.criteria.map((criterion) => {
