@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520" role="img" aria-labelledby="title desc">
+  <title id="title">Waypoint architecture</title>
+  <desc id="desc">Next.js connects to Supabase and a validated OpenRouter AI Runtime.</desc>
+  <style>text{font-family:Arial,sans-serif;fill:#10233f}.box{fill:#f4f7fb;stroke:#2f6fb2;stroke-width:2}.sub{fill:#e8f1fc;stroke:#2f6fb2;stroke-width:2}.line{stroke:#58708f;stroke-width:3;marker-end:url(#a)}</style>
+  <defs><marker id="a" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#58708f"/></marker></defs>
+  <rect class="box" x="55" y="200" width="200" height="90" rx="14"/><text x="155" y="240" text-anchor="middle" font-size="25">Next.js app</text><text x="155" y="267" text-anchor="middle" font-size="16">App Router + actions</text>
+  <rect class="box" x="440" y="70" width="260" height="100" rx="14"/><text x="570" y="112" text-anchor="middle" font-size="25">Supabase</text><text x="570" y="140" text-anchor="middle" font-size="16">Auth · PostgreSQL · RLS</text>
+  <rect class="box" x="440" y="330" width="260" height="120" rx="14"/><text x="570" y="372" text-anchor="middle" font-size="25">AI Runtime</text><text x="570" y="400" text-anchor="middle" font-size="16">Strict schema · Zod · domain rules</text><text x="570" y="425" text-anchor="middle" font-size="16">deterministic fallback</text>
+  <rect class="sub" x="920" y="350" width="210" height="80" rx="14"/><text x="1025" y="390" text-anchor="middle" font-size="24">OpenRouter</text>
+  <line class="line" x1="255" y1="220" x2="440" y2="135"/><line class="line" x1="255" y1="270" x2="440" y2="385"/><line class="line" x1="700" y1="390" x2="920" y2="390"/>
+</svg>

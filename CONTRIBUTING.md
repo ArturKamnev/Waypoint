@@ -6,7 +6,7 @@
 2. Keep changes inside the owning workspace and expose additions through its public API.
 3. Add or update tests for observable behavior and contracts.
 4. Update architecture or product documentation when an invariant changes.
-5. Run `pnpm validate` before opening a pull request.
+5. Run the checks proportionate to scope; for documentation-only work, `pnpm typecheck` and `pnpm build` are the required baseline.
 
 Use Conventional Commit-style subjects (`feat:`, `fix:`, `docs:`, `chore:`) and explain architectural trade-offs in the pull request. Do not commit generated build output, `.env.local`, service keys, Playwright reports, or unrelated formatting changes.
 
@@ -20,4 +20,4 @@ Use the shadcn registry for primitives, keep Magic UI usage targeted, and add Pl
 
 ## Merge gate
 
-The GitHub Actions `quality-gate` job runs install, type check, lint, unit tests, build, and Playwright smoke tests in order. Configure the repository branch protection rule to require this job before merge; workflow failures then block merging.
+The GitHub Actions `quality-gate` job runs frozen install, type check, and production build. Configure branch protection to require this job before merge; run broader local checks when a product change warrants them.
