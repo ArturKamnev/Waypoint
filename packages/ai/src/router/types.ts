@@ -36,10 +36,6 @@ export interface AiTaskInput {
   maxOutputTokens?: number
 }
 
-export interface AiStructuredOutputRepair {
-  buildInput(invalidOutput: unknown, issuePaths: readonly string[]): AiTaskInput
-}
-
 /** Domain rules run only after the provider JSON has passed the Zod transport contract. */
 export interface AiDomainValidator<TSchema extends z.ZodType> {
   validate(data: z.output<TSchema>): readonly string[]
@@ -106,10 +102,6 @@ export interface AiRouterExecuteInput<TSchema extends z.ZodType> {
   requestId: string
   promptVersion?: string
   schemaVersion?: string
-  /** One bounded retry for a truncated initial structured-output response. */
-  compactRetryInput?: AiTaskInput
-  /** One bounded repair for JSON that parses but fails the output contract. */
-  repair?: AiStructuredOutputRepair
   /** Non-sensitive structural fields for production validation diagnostics. */
   validationDiagnostics?: (output: unknown) => Record<string, unknown>
   domainValidator?: AiDomainValidator<TSchema>

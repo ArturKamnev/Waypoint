@@ -1,4 +1,6 @@
 /** User-facing labels for persisted states. Never expose database enums directly. */
+export const AI_DISCLAIMER_COPY = "ИИ может ошибаться. Проверяйте важную информацию."
+
 export const STATUS_LABELS: Record<string, string> = {
   draft: "Черновик",
   pending: "Ожидает",

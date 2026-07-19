@@ -60,7 +60,7 @@ export class AiRouter {
     const startedAt = this.now()
     const initialAttempt = this.initialAttempt(input.taskType)
     let attemptForLog = initialAttempt
-    let repairAttempted = false
+    const repairAttempted = false
     this.log("info", {
       event: "started",
       requestId: input.requestId,
@@ -73,20 +73,28 @@ export class AiRouter {
       await this.assertRequestAllowed(input, startedAt)
 
       const rule = this.config.routingRules[input.taskType]
-      const candidates = [rule.primary, ...(rule.fallback ? [rule.fallback] : []), ...(rule.fallbacks ?? [])].slice(0, 3)
+      // OpenRouter receives all candidates once and performs sequential fallback itself.
+      // The application never sends the same learner action to multiple models.
+      const fallbackModels = [rule.fallback, ...(rule.fallbacks ?? [])]
+        .filter((candidate): candidate is AiRouteCandidate =>
+          candidate !== undefined && candidate.provider === rule.primary.provider,
+        )
+        .map((candidate) => candidate.model)
+        .filter((model, index, models) => model !== rule.primary.model && models.indexOf(model) === index)
+        .slice(0, 2)
+      const candidates = [rule.primary]
       let lastError: AiRouterError | undefined
-      let compactRetryUsed = false
       let providerCalls = 0
       let attemptSequence = 0
 
       for (const [candidateIndex, candidate] of candidates.entries()) {
-        let activeInput = input.input.structuredOutput
+        const activeInput = input.input.structuredOutput
           ? { ...input.input, requireParameters: true, responseHealing: true }
           : input.input
         for (let retry = 0; retry < 1; retry += 1) {
           let attemptStartedAt = this.now()
           try {
-            if (providerCalls >= 4) break
+            if (providerCalls >= 1) break
             if (this.isCapabilityRejected(candidate)) {
               lastError = new AiRouterError("AI_MODEL_CAPABILITY_MISMATCH")
               this.log("info", {
@@ -138,7 +146,11 @@ export class AiRouter {
               break
             }
             providerCalls += 1
-            const attempt = await this.executeProviderAttempt(candidate, { ...input, input: activeInput })
+            const attempt = await this.executeProviderAttempt(
+              candidate,
+              { ...input, input: activeInput },
+              fallbackModels,
+            )
             attemptForLog = attempt
             this.log("info", {
               event: "response", requestId: input.requestId, taskType: input.taskType,
@@ -161,23 +173,9 @@ export class AiRouter {
                 provider: attempt.provider, model: attempt.candidate.model,
                 jsonParseSucceeded: false, zodValidationSucceeded: false,
               })
-              if (!input.repair || repairAttempted || providerCalls >= 4) throw error
-              repairAttempted = true
-              providerCalls += 1
-              this.log("info", {
-                event: "ai_attempt_started", requestId: input.requestId, taskType: input.taskType,
-                provider: candidate.provider, model: candidate.model, attempt: ++attemptSequence,
-                repairAttempted: true,
-              })
-              const repair = await this.executeProviderAttempt(candidate, {
-                ...input,
-                input: { ...input.repair.buildInput(attempt.content ?? "", ["json"]), requireParameters: true, responseHealing: true },
-              })
-              attemptForLog = repair
-              parsedJson = repair.structuredOutput ?? this.parseResponseJson(repair.content ?? "")
-              Object.assign(attempt, repair)
+              throw error
             }
-            let validated = input.outputSchema.safeParse(parsedJson)
+            const validated = input.outputSchema.safeParse(parsedJson)
             this.log("info", {
               event: "validation", requestId: input.requestId, taskType: input.taskType,
               provider: attempt.provider, model: attempt.candidate.model,
@@ -188,72 +186,11 @@ export class AiRouter {
                 ...(input.validationDiagnostics ? input.validationDiagnostics(parsedJson) : {}),
               }),
             })
-            if (!validated.success && input.repair && !repairAttempted) {
-              repairAttempted = true
-              const issuePaths = validated.error.issues.map((issue) => issue.path.join(".")).slice(0, 20)
-              this.log("info", {
-                event: "warning", requestId: input.requestId, taskType: input.taskType,
-                provider: candidate.provider, model: candidate.model, repairAttempted: true,
-                zodIssuePaths: issuePaths,
-              })
-              try {
-                if (providerCalls >= 4) throw new AiRouterError("AI_SCHEMA_VALIDATION_FAILED")
-                providerCalls += 1
-                this.log("info", {
-                  event: "ai_attempt_started", requestId: input.requestId, taskType: input.taskType,
-                  provider: candidate.provider, model: candidate.model, attempt: ++attemptSequence,
-                  repairAttempted: true,
-                })
-                const repair = await this.executeProviderAttempt(candidate, {
-                  ...input,
-                  input: { ...input.repair.buildInput(parsedJson, issuePaths), requireParameters: true, responseHealing: true },
-                })
-                attemptForLog = repair
-                const repairedJson = repair.structuredOutput ?? this.parseResponseJson(repair.content ?? "")
-                validated = input.outputSchema.safeParse(repairedJson)
-                this.log("info", {
-                  event: "validation", requestId: input.requestId, taskType: input.taskType,
-                  provider: repair.provider, model: repair.candidate.model, jsonParseSucceeded: true,
-                  zodValidationSucceeded: validated.success, repairAttempted: true,
-                  ...(validated.success ? {} : {
-                    zodIssuePaths: validated.error.issues.map((issue) => issue.path.join(".")).slice(0, 20),
-                    zodIssueCodes: validated.error.issues.map((issue) => issue.code).slice(0, 20),
-                    ...(input.validationDiagnostics ? input.validationDiagnostics(repairedJson) : {}),
-                  }),
-                })
-                if (validated.success) Object.assign(attempt, repair)
-              } catch (error) {
-                throw normalizeAiError(error)
-              }
-            }
             if (!validated.success) {
               throw new AiRouterError("AI_SCHEMA_VALIDATION_FAILED")
             }
             if (input.languageValidator && !input.languageValidator(validated.data)) {
-              if (repairAttempted || providerCalls >= 4) throw new AiRouterError("AI_INVALID_OUTPUT")
-              repairAttempted = true
-              this.log("info", {
-                event: "warning", requestId: input.requestId, taskType: input.taskType,
-                provider: candidate.provider, model: candidate.model, repairAttempted: true,
-                errorCode: "AI_INVALID_OUTPUT",
-              })
-              providerCalls += 1
-              this.log("info", {
-                event: "ai_attempt_started", requestId: input.requestId, taskType: input.taskType,
-                provider: candidate.provider, model: candidate.model, attempt: ++attemptSequence,
-                repairAttempted: true,
-              })
-              const languageRepair = await this.executeProviderAttempt(candidate, {
-                ...input,
-                input: buildLanguageRepairInput(activeInput, parsedJson),
-              })
-              attemptForLog = languageRepair
-              const languageJson = languageRepair.structuredOutput ?? this.parseResponseJson(languageRepair.content ?? "")
-              validated = input.outputSchema.safeParse(languageJson)
-              if (!validated.success || !input.languageValidator(validated.data)) {
-                throw new AiRouterError("AI_INVALID_OUTPUT")
-              }
-              Object.assign(attempt, languageRepair)
+              throw new AiRouterError("AI_INVALID_OUTPUT")
             }
             if (input.domainValidator) {
               const issues = input.domainValidator.validate(validated.data)
@@ -351,11 +288,6 @@ export class AiRouter {
               latencyMs: Math.max(0, this.now().getTime() - attemptStartedAt.getTime()),
               willTryNextModel: candidateIndex < candidates.length - 1,
             })
-            if (normalized.code === "AI_OUTPUT_TRUNCATED" && input.compactRetryInput && !compactRetryUsed) {
-              compactRetryUsed = true
-              activeInput = input.compactRetryInput
-              continue
-            }
             if (
               normalized.code === "AI_PROVIDER_UNAUTHORIZED" ||
               normalized.code === "AI_PROVIDER_AUTHENTICATION" ||
@@ -373,7 +305,6 @@ export class AiRouter {
               ].includes(normalized.code)
             )
               break
-            if (retry === 0) await shortBackoff()
           }
         }
       }
@@ -440,6 +371,7 @@ export class AiRouter {
   private async executeProviderAttempt<TSchema extends z.ZodType>(
     candidate: AiRouteCandidate,
     input: AiRouterExecuteInput<TSchema>,
+    models: readonly string[] = [],
   ): Promise<ProviderAttempt & { content?: string; structuredOutput?: unknown }> {
     const provider = this.providers.get(candidate.provider)
     if (!provider) throw new AiRouterError("AI_PROVIDER_NOT_CONFIGURED")
@@ -448,6 +380,7 @@ export class AiRouter {
       (signal) =>
         provider.complete({
           model: candidate.model,
+          ...(models.length ? { models } : {}),
           input: input.input,
           maxOutputTokens: input.input.maxOutputTokens ?? this.config.limits.maxOutputTokens,
           signal,
@@ -708,6 +641,8 @@ function withTimeout<T>(
   })
 }
 
+/* Legacy repair helpers intentionally disabled: the runtime never performs a second AI call. */
+/*
 function buildLanguageRepairInput(input: AiRouterExecuteInput<z.ZodType>["input"], invalidOutput: unknown) {
   return {
     messages: [
@@ -726,3 +661,4 @@ function buildLanguageRepairInput(input: AiRouterExecuteInput<z.ZodType>["input"
 function shortBackoff() {
   return new Promise<void>((resolve) => setTimeout(resolve, 250))
 }
+*/

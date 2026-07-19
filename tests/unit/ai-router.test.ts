@@ -142,7 +142,7 @@ describe("AI Router", () => {
     expect(provider.calls).toHaveLength(1)
   })
 
-  it("rejects a registered text-only model and continues to a compatible fallback", async () => {
+  it("rejects a registered text-only model without issuing another request", async () => {
     const config = createConfig()
     config.routingRules.goal_validation = {
       primary: {
@@ -165,9 +165,9 @@ describe("AI Router", () => {
         messages: [{ role: "user", content: "safe prompt" }],
         structuredOutput: { name: "answer", strict: true, schema: { type: "object" } },
       },
-    })).resolves.toMatchObject({ provider: "openai" })
+    })).rejects.toMatchObject({ code: "AI_MODEL_CAPABILITY_MISMATCH" })
     expect(primary.calls).toHaveLength(0)
-    expect(fallback.calls).toHaveLength(1)
+    expect(fallback.calls).toHaveLength(0)
   })
   it("selects the configured model for a task", async () => {
     const store = new MemoryUsageStore()
@@ -316,7 +316,7 @@ describe("AI Router", () => {
     })
   })
 
-  it("uses the next provider candidate after a provider failure", async () => {
+  it("does not retry a learner action after a provider failure", async () => {
     const config = createConfig()
     config.routingRules.goal_validation = {
       primary: { provider: "openrouter", model: "primary-model" },
@@ -331,14 +331,15 @@ describe("AI Router", () => {
       usageStore: new MemoryUsageStore(),
     })
 
-    const result = await router.execute(createRequest("fallback-1"))
+    await expect(router.execute(createRequest("fallback-1"))).rejects.toMatchObject({
+      code: "AI_PROVIDER_UNAVAILABLE",
+    })
 
     expect(unavailable.calls).toHaveLength(1)
-    expect(fallback.calls).toHaveLength(1)
-    expect(result).toMatchObject({ provider: "openai", model: "fallback-model" })
+    expect(fallback.calls).toHaveLength(0)
   })
 
-  it("reproduces the Nemotron/Hunyuan regression without sending a structured request to Hunyuan", async () => {
+  it("keeps structured fallback selection inside one OpenRouter request", async () => {
     const config = createConfig()
     config.reliabilityMode = "free_alpha"
     config.routingRules.practice_generation = {
@@ -383,17 +384,13 @@ describe("AI Router", () => {
         messages: [{ role: "user", content: "safe prompt" }],
         structuredOutput: { name: "practice", strict: true, schema: { type: "object" } },
       },
-    })).resolves.toMatchObject({ model: "openrouter/free", data: { answer: "Fallback result" } })
+    })).rejects.toMatchObject({ code: "AI_PROVIDER_UNAVAILABLE" })
 
-    expect(calls).toEqual(["nvidia/nemotron-3-super-120b-a12b:free", "openrouter/free"])
-    expect(events).toContainEqual(expect.objectContaining({
-      event: "ai_attempt_rejected_by_capability",
-      model: "tencent/hunyuan-a13b-instruct:free",
-      normalizedErrorCode: "AI_MODEL_CAPABILITY_MISMATCH",
-    }))
+    expect(calls).toEqual(["nvidia/nemotron-3-super-120b-a12b:free"])
+    expect(events).not.toContainEqual(expect.objectContaining({ event: "ai_attempt_started", model: "openrouter/free" }))
   })
 
-  it("repairs invalid JSON once, then uses the next compatible model", async () => {
+  it("rejects invalid JSON without a repair or retry request", async () => {
     const config = createConfig()
     config.routingRules.goal_validation = {
       primary: { provider: "openrouter", model: "primary-model" },
@@ -403,15 +400,12 @@ describe("AI Router", () => {
     const fallback = successProvider("openai", "Recovered")
     const router = new AiRouter(config, { providers: [invalid, fallback], usageStore: new MemoryUsageStore() })
 
-    await expect(router.execute({
-      ...createRequest("repair-then-fallback"),
-      repair: { buildInput: () => ({ messages: [{ role: "user", content: "repair" }] }) },
-    })).resolves.toMatchObject({ provider: "openai", data: { answer: "Recovered" }, repairAttempted: true })
-    expect(invalid.calls).toHaveLength(2)
-    expect(fallback.calls).toHaveLength(1)
+    await expect(router.execute(createRequest("repair-then-fallback"))).rejects.toMatchObject({ code: "AI_INVALID_JSON" })
+    expect(invalid.calls).toHaveLength(1)
+    expect(fallback.calls).toHaveLength(0)
   })
 
-  it("moves to the next model after a runtime unsupported-schema response", async () => {
+  it("does not retry after a runtime unsupported-schema response", async () => {
     const config = createConfig()
     config.routingRules.goal_validation = {
       primary: { provider: "openrouter", model: "schema-rejected-model" },
@@ -423,11 +417,11 @@ describe("AI Router", () => {
     const fallback = successProvider("openai", "Recovered")
     const router = new AiRouter(config, { providers: [rejected, fallback], usageStore: new MemoryUsageStore() })
 
-    await expect(router.execute(createRequest("runtime-schema-rejection"))).resolves.toMatchObject({
-      provider: "openai", data: { answer: "Recovered" },
+    await expect(router.execute(createRequest("runtime-schema-rejection"))).rejects.toMatchObject({
+      code: "AI_PROVIDER_UNSUPPORTED_SCHEMA",
     })
     expect(rejected.calls).toHaveLength(1)
-    expect(fallback.calls).toHaveLength(1)
+    expect(fallback.calls).toHaveLength(0)
   })
 
   it("blocks a user who has reached the daily request limit", async () => {

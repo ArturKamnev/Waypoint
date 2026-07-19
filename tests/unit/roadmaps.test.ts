@@ -108,23 +108,18 @@ describe("Roadmap Engine contracts", () => {
     })).resolves.toMatchObject({ data: { title: validRoadmap.title } })
   })
 
-  it("uses one structured repair when JSON parses but fails Zod", async () => {
-    let calls = 0
-    const provider = new MockAiProvider("mock", async () => ({
-      content: JSON.stringify(calls++ === 0 ? { ...validRoadmap, nodes: [] } : validRoadmap),
-    }))
+  it("rejects invalid structured output without a repair request", async () => {
+    const provider = new MockAiProvider("mock", async () => ({ content: JSON.stringify({ ...validRoadmap, nodes: [] }) }))
     const router = new AiRouter(routerConfig(), { providers: [provider], usageStore })
-    const result = await router.execute({
+    await expect(router.execute({
       userId: "user-1", taskType: "roadmap_generation",
       input: { messages: [{ role: "user", content: "safe prompt" }] },
       outputSchema: roadmapGenerationOutputSchema, requestId: "roadmap-repair-1",
-      repair: { buildInput: () => ({ messages: [{ role: "user", content: "repair only" }] }) },
-    })
-    expect(result.repairAttempted).toBe(true)
-    expect(provider.calls).toHaveLength(2)
+    })).rejects.toMatchObject({ code: "AI_SCHEMA_VALIDATION_FAILED" })
+    expect(provider.calls).toHaveLength(1)
   })
 
-  it("does not accept an invalid repair response", async () => {
+  it("records one failed request when structured output remains invalid", async () => {
     const provider = new MockAiProvider("mock", async () => ({
       content: JSON.stringify({ ...validRoadmap, nodes: [] }),
     }))
@@ -133,12 +128,11 @@ describe("Roadmap Engine contracts", () => {
       userId: "user-1", taskType: "roadmap_generation",
       input: { messages: [{ role: "user", content: "safe prompt" }] },
       outputSchema: roadmapGenerationOutputSchema, requestId: "roadmap-bad-repair-1",
-      repair: { buildInput: () => ({ messages: [{ role: "user", content: "repair only" }] }) },
     })).rejects.toMatchObject({ code: "AI_SCHEMA_VALIDATION_FAILED" })
-    expect(provider.calls).toHaveLength(2)
+    expect(provider.calls).toHaveLength(1)
   })
 
-  it("skips an unavailable structured primary and uses openrouter/free fallback", async () => {
+  it("rejects an unavailable structured primary without crossing providers", async () => {
     const primary = Object.assign(new MockAiProvider("openrouter", async () => ({
       content: JSON.stringify(validRoadmap),
     })), { isStructuredOutputModelAvailable: async () => false })
@@ -149,14 +143,13 @@ describe("Roadmap Engine contracts", () => {
     }
     const fallback = new MockAiProvider("mock", async () => ({ content: JSON.stringify(validRoadmap) }))
     const router = new AiRouter(config, { providers: [primary, fallback], usageStore })
-    const result = await router.execute({
+    await expect(router.execute({
       userId: "user-1", taskType: "roadmap_generation",
       input: { messages: [{ role: "user", content: "safe prompt" }], structuredOutput: { name: "learning_roadmap", strict: true, schema: {} } },
       outputSchema: roadmapGenerationOutputSchema, requestId: "roadmap-fallback-1",
-    })
+    })).rejects.toMatchObject({ code: "AI_MODEL_CAPABILITY_MISMATCH" })
     expect(primary.calls).toHaveLength(0)
-    expect(fallback.calls[0]?.model).toBe("openrouter/free")
-    expect(result.model).toBe("openrouter/free")
+    expect(fallback.calls).toHaveLength(0)
   })
 
   it("defers graph checks until after the strict transport schema", () => {

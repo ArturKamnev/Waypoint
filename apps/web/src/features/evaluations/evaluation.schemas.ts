@@ -30,6 +30,27 @@ export const evaluatorAssessmentSchema = z
   })
   .strict()
 
+/** The model supplies evidence only. Scores, pass/fail, and unlocking are server decisions. */
+export const evaluatorAiResponseSchema = z
+  .object({
+    criterionResults: z
+      .array(
+        z
+          .object({
+            criterionId: z.string().trim().min(1).max(80),
+            score: z.number().min(0).max(100),
+            evidence: shortText,
+            feedback: shortText,
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(8),
+    summary: shortText,
+    confidence: z.number().min(0).max(1),
+  })
+  .strict()
+
 export const objectiveEvaluationConfigSchema = z
   .object({
     mode: z.enum(["multiple_choice", "classification", "structured", "exact"]),
@@ -54,6 +75,7 @@ export const evaluationFeedbackSchema = z
   .strict()
 
 export type EvaluatorAssessment = z.output<typeof evaluatorAssessmentSchema>
+export type EvaluatorAiResponse = z.output<typeof evaluatorAiResponseSchema>
 export type ObjectiveEvaluationConfig = z.output<typeof objectiveEvaluationConfigSchema>
 export type EvaluationFeedback = z.output<typeof evaluationFeedbackSchema>
 export { practiceRubricSchema }

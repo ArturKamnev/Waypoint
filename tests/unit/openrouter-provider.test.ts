@@ -50,7 +50,7 @@ describe("OpenRouter structured-output adapter", () => {
       type: "json_schema",
       json_schema: { name: "learning_roadmap", strict: true },
     })
-    expect(body.provider).toEqual({ require_parameters: true })
+    expect(body.provider).toEqual({ require_parameters: true, allow_fallbacks: true })
     expect(body.plugins).toEqual([{ id: "response-healing" }])
     expect(response).toMatchObject({ actualModel: "provider/actual-free", contentType: "string" })
   })

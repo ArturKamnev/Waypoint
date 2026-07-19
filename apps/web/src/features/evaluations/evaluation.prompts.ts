@@ -1,5 +1,5 @@
 import { createStrictJsonSchema, type AiTaskInput } from "@learn2future/ai/server"
-import { evaluatorAssessmentSchema } from "./evaluation.schemas"
+import { evaluatorAiResponseSchema, evaluatorAssessmentSchema } from "./evaluation.schemas"
 
 type PromptInput = {
   projectGoal: string
@@ -46,7 +46,7 @@ export function buildEvaluationInput(input: PromptInput, review = false): AiTask
     structuredOutput: {
       name: review ? "evaluation_review" : "answer_evaluation",
       strict: true,
-      schema: createStrictJsonSchema(evaluatorAssessmentSchema),
+      schema: createStrictJsonSchema(evaluatorAiResponseSchema),
     },
     requireParameters: true,
     responseHealing: true,
