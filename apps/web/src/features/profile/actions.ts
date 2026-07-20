@@ -6,7 +6,7 @@ import { updateProfile } from "@learn2future/database"
 import { createServerSupabaseClient } from "@learn2future/database/server"
 
 import { profileSchema } from "./schema"
-import { LOCALE_COOKIE } from "@/features/presentation/locale"
+import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE } from "@/features/presentation/locale"
 
 export type ProfileActionResult =
   { status: "error"; message: string } | { status: "success"; message: string }
@@ -41,9 +41,10 @@ export async function updateProfileAction(input: unknown): Promise<ProfileAction
   const cookieStore = await cookies()
   cookieStore.set(LOCALE_COOKIE, parsed.data.language, {
     httpOnly: false,
-    maxAge: 60 * 60 * 24 * 365,
+    maxAge: LOCALE_COOKIE_MAX_AGE,
     path: "/",
     sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
   })
   revalidatePath("/dashboard")
   revalidatePath("/settings/profile")

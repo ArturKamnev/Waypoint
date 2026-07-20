@@ -1,6 +1,6 @@
 import type { Metadata } from "next"
 import type { ReactNode } from "react"
-import { cookies } from "next/headers"
+import { cookies, headers } from "next/headers"
 
 import { PRODUCT_NAME } from "@learn2future/core"
 
@@ -19,8 +19,11 @@ export const metadata: Metadata = {
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
-  const cookieStore = await cookies()
-  const locale = resolveLocale(cookieStore.get(LOCALE_COOKIE)?.value)
+  const [cookieStore, requestHeaders] = await Promise.all([cookies(), headers()])
+  const locale = resolveLocale({
+    cookie: cookieStore.get(LOCALE_COOKIE)?.value,
+    acceptLanguage: requestHeaders.get("accept-language"),
+  })
 
   return (
     <html lang={locale} suppressHydrationWarning>

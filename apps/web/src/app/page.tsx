@@ -1,4 +1,4 @@
-import { cookies } from "next/headers"
+import { cookies, headers } from "next/headers"
 import Link from "next/link"
 
 import { Badge } from "@learn2future/ui/components/ui/badge"
@@ -6,36 +6,22 @@ import { Button } from "@learn2future/ui/components/ui/button"
 
 import { ThemeSwitcher } from "@/features/navigation/components/theme-switcher"
 import { WaypointLogo } from "@/features/navigation/components/waypoint-logo"
+import { LocalePreference } from "@/features/presentation/components/locale-preference"
 import { LocaleSwitcher } from "@/features/presentation/components/locale-switcher"
 import { LOCALE_COOKIE, resolveLocale } from "@/features/presentation/locale"
+import { getMessages } from "@/features/presentation/messages"
 
 export default async function HomePage() {
-  const locale = resolveLocale((await cookies()).get(LOCALE_COOKIE)?.value)
-  const copy =
-    locale === "en"
-      ? {
-          badge: "Early access",
-          title: "Learn in sequence — with a clear next step.",
-          description:
-            "Waypoint helps you define a goal, shape a personal learning route, and keep moving at a comfortable pace.",
-          supporting:
-            "Start with a learning goal — your mentor will turn it into a practical route.",
-          action: "Continue learning",
-          availability: "Access is currently open to early testing participants.",
-        }
-      : {
-          badge: "Ранний доступ",
-          title: "Учитесь последовательно — с понятным следующим шагом.",
-          description:
-            "Waypoint помогает сформулировать цель, выстроить персональный учебный маршрут и двигаться вперёд в комфортном темпе.",
-          supporting:
-            "Начните с учебной цели — наставник поможет превратить её в последовательный маршрут.",
-          action: "Перейти к обучению",
-          availability: "Доступ сейчас открыт участникам раннего тестирования.",
-        }
+  const [cookieStore, requestHeaders] = await Promise.all([cookies(), headers()])
+  const locale = resolveLocale({
+    cookie: cookieStore.get(LOCALE_COOKIE)?.value,
+    acceptLanguage: requestHeaders.get("accept-language"),
+  })
+  const copy = getMessages(locale).landing
 
   return (
     <main className="flex min-h-dvh bg-background px-5 py-5 sm:px-8 sm:py-8">
+      <LocalePreference locale={locale} />
       <div className="mx-auto flex w-full max-w-6xl flex-col">
         <header className="flex items-center justify-between" aria-label="Waypoint">
           <div className="flex items-center gap-3">
@@ -54,20 +40,16 @@ export default async function HomePage() {
                 {copy.badge}
               </Badge>
               <div className="space-y-4">
-                <div>
-                  <h1 className="max-w-xl text-balance text-3xl leading-tight sm:text-5xl sm:leading-tight">
-                    {copy.title}
-                  </h1>
-                </div>
+                <h1 className="max-w-xl text-balance text-3xl leading-tight sm:text-5xl sm:leading-tight">
+                  {copy.title}
+                </h1>
                 <p className="max-w-xl text-pretty text-base leading-7 text-muted-foreground sm:text-lg">
                   {copy.description}
                 </p>
               </div>
             </div>
             <div className="mt-6 px-6 sm:px-10">
-              <p className="text-pretty text-sm leading-6 text-muted-foreground">
-                {copy.supporting}
-              </p>
+              <p className="text-pretty text-sm leading-6 text-muted-foreground">{copy.supporting}</p>
             </div>
             <div className="mt-8 flex flex-col items-stretch gap-3 px-6 sm:flex-row sm:items-center sm:px-10">
               <Button asChild className="sm:w-auto">
@@ -77,9 +59,7 @@ export default async function HomePage() {
             </div>
           </section>
         </section>
-        <footer className="text-sm text-muted-foreground">
-          © {new Date().getFullYear()} Waypoint
-        </footer>
+        <footer className="text-sm text-muted-foreground">© {new Date().getFullYear()} Waypoint</footer>
       </div>
     </main>
   )
