@@ -79,7 +79,7 @@ export default async function AdminAiRequestsPage({
                   <TableCell>{row.actual_model ?? row.requested_model}</TableCell>
                   <TableCell>{row.status === "success" ? copy.success : copy.error}</TableCell>
                   <TableCell>{row.error_code ?? "—"}</TableCell>
-                  <TableCell>{row.latency_ms} мс</TableCell>
+                  <TableCell>{row.latency_ms} {copy.latencyUnit}</TableCell>
                   <TableCell>{formatDate(row.created_at)}</TableCell>
                 </TableRow>
               ))

@@ -16,16 +16,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { signOutAction } from "@/features/auth/actions"
 import { FormFeedback } from "@/features/auth/components/form-feedback"
 import type { Locale } from "@/features/presentation/locale"
+import { getMessages } from "@/features/presentation/messages"
 import { getLearnerMessages } from "@/i18n/learner"
 
 import { updateProfileAction } from "../actions"
-import { getLanguageOptions, profileSchema, timezoneOptions, type ProfileValues } from "../schema"
+import { profileSchema, timezoneOptions, type ProfileValues } from "../schema"
 
 export function ProfileForm({ email, initialValues, locale }: { email: string; initialValues: ProfileValues; locale: Locale }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const copy = getLearnerMessages(locale).profile
+  const common = getMessages(locale).common
   const resultCopy = getLearnerMessages(locale).errors
   const form = useForm<ProfileValues>({ resolver: zodResolver(profileSchema), defaultValues: initialValues })
 
@@ -68,7 +70,7 @@ export function ProfileForm({ email, initialValues, locale }: { email: string; i
       <FormField control={form.control} name="displayName" render={({ field, fieldState }) => <FormItem><FormLabel>{copy.name}</FormLabel><FormControl><Input autoComplete="name" {...field} /></FormControl>{fieldState.error ? <FormMessage>{validationMessage(fieldState.error.message)}</FormMessage> : null}</FormItem>} />
     </section>
     <section id="learning" className="scroll-mt-8 space-y-5 border-t pt-6" aria-labelledby="profile-preferences-heading"><div><h2 id="profile-preferences-heading" className="text-base font-semibold">{copy.preferences}</h2><p className="mt-1 text-sm text-muted-foreground">{copy.preferencesDescription}</p></div>
-      <FormField control={form.control} name="language" render={({ field, fieldState }) => <FormItem><FormLabel>{copy.language}</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder={copy.selectLanguage} /></SelectTrigger></FormControl><SelectContent>{getLanguageOptions(locale).map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select>{fieldState.error ? <FormMessage>{validationMessage(fieldState.error.message)}</FormMessage> : null}</FormItem>} />
+      <FormField control={form.control} name="language" render={({ field, fieldState }) => <FormItem><FormLabel>{copy.language}</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder={copy.selectLanguage} /></SelectTrigger></FormControl><SelectContent><SelectItem value="ru">{common.russian}</SelectItem><SelectItem value="en">{common.english}</SelectItem></SelectContent></Select>{fieldState.error ? <FormMessage>{validationMessage(fieldState.error.message)}</FormMessage> : null}</FormItem>} />
       <FormField control={form.control} name="timezone" render={({ field, fieldState }) => <FormItem><FormLabel>{copy.timezone}</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder={copy.selectTimezone} /></SelectTrigger></FormControl><SelectContent>{timezoneOptions.map((timezone) => <SelectItem key={timezone} value={timezone}>{timezone}</SelectItem>)}</SelectContent></Select>{fieldState.error ? <FormMessage>{validationMessage(fieldState.error.message)}</FormMessage> : null}</FormItem>} />
     </section><Button type="submit" disabled={pending || !form.formState.isDirty}>{pending ? copy.saving : copy.save}</Button>
   </form></Form>

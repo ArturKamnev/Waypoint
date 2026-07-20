@@ -15,10 +15,11 @@ import { learningProfileOutputSchema } from "@/features/interviews/interview.sch
 import { RoadmapWorkspace } from "@/features/roadmaps/components/roadmap-workspace"
 import { toRoadmapView } from "@/features/roadmaps/roadmap.types"
 import { getCurrentLocale } from "@/i18n/server"
+import { getLearnerMessages } from "@/i18n/learner"
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getCurrentLocale()
-  return { title: locale === "en" ? "Learning route" : "Учебный маршрут" }
+  return { title: getLearnerMessages(locale).metadata.roadmapTitle }
 }
 
 export default async function ProjectRoadmapPage({ params }: { params: Promise<{ id: string }> }) {

@@ -58,6 +58,18 @@ export function ProjectForm({
     resolver: zodResolver(projectFormSchema),
     defaultValues: initialValues,
   })
+  function validationMessage(code: string | undefined) {
+    const messages = {
+      PROJECT_TITLE_TOO_SHORT: copy.titleTooShort,
+      PROJECT_TITLE_TOO_LONG: copy.titleTooLong,
+      PROJECT_GOAL_TOO_SHORT: copy.goalTooShort,
+      PROJECT_GOAL_TOO_LONG: copy.goalTooLong,
+      PROJECT_HOURS_INTEGER: copy.hoursInteger,
+      PROJECT_HOURS_TOO_LOW: copy.hoursTooLow,
+      PROJECT_HOURS_TOO_HIGH: copy.hoursTooHigh,
+    } as const
+    return code && code in messages ? messages[code as keyof typeof messages] : errors.validation
+  }
   async function onSubmit(values: ProjectFormValues) {
     const result = projectId
       ? await updateProjectAction(projectId, values)
@@ -77,20 +89,20 @@ export function ProjectForm({
         <FormField
           control={form.control}
           name="title"
-          render={({ field }) => (
+          render={({ field, fieldState }) => (
             <FormItem>
               <FormLabel>{copy.title}</FormLabel>
               <FormControl>
                 <Input placeholder={copy.titlePlaceholder} autoFocus {...field} />
               </FormControl>
-              <FormMessage />
+              {fieldState.error ? <FormMessage>{validationMessage(fieldState.error.message)}</FormMessage> : null}
             </FormItem>
           )}
         />
         <FormField
           control={form.control}
           name="rawGoal"
-          render={({ field }) => (
+          render={({ field, fieldState }) => (
             <FormItem>
               <FormLabel>{copy.goal}</FormLabel>
               <FormControl>
@@ -103,7 +115,7 @@ export function ProjectForm({
               <FormDescription>
                 {copy.goalHint}
               </FormDescription>
-              <FormMessage />
+              {fieldState.error ? <FormMessage>{validationMessage(fieldState.error.message)}</FormMessage> : null}
             </FormItem>
           )}
         />
@@ -111,7 +123,7 @@ export function ProjectForm({
           <FormField
             control={form.control}
             name="direction"
-            render={({ field }) => (
+            render={({ field, fieldState }) => (
               <FormItem>
                 <FormLabel>{copy.direction}</FormLabel>
                 <Select onValueChange={field.onChange} value={field.value}>
@@ -128,14 +140,14 @@ export function ProjectForm({
                     ))}
                   </SelectContent>
                 </Select>
-                <FormMessage />
+                {fieldState.error ? <FormMessage>{validationMessage(fieldState.error.message)}</FormMessage> : null}
               </FormItem>
             )}
           />
           <FormField
             control={form.control}
             name="currentLevel"
-            render={({ field }) => (
+            render={({ field, fieldState }) => (
               <FormItem>
                 <FormLabel>{copy.level}</FormLabel>
                 <Select onValueChange={field.onChange} value={field.value}>
@@ -152,7 +164,7 @@ export function ProjectForm({
                     ))}
                   </SelectContent>
                 </Select>
-                <FormMessage />
+                {fieldState.error ? <FormMessage>{validationMessage(fieldState.error.message)}</FormMessage> : null}
               </FormItem>
             )}
           />
@@ -160,7 +172,7 @@ export function ProjectForm({
         <FormField
           control={form.control}
           name="weeklyHours"
-          render={({ field }) => (
+          render={({ field, fieldState }) => (
             <FormItem className="max-w-xs">
               <FormLabel>{copy.weeklyHours}</FormLabel>
               <FormControl>
@@ -174,7 +186,7 @@ export function ProjectForm({
                 />
               </FormControl>
               <FormDescription>{copy.weeklyHoursHint}</FormDescription>
-              <FormMessage />
+              {fieldState.error ? <FormMessage>{validationMessage(fieldState.error.message)}</FormMessage> : null}
             </FormItem>
           )}
         />

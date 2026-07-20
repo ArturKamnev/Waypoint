@@ -41,10 +41,16 @@ export interface RoadmapView {
   edges: RoadmapEdgeView[]
 }
 
+export type RoadmapActionCode =
+  | "ROADMAP_NOT_FOUND" | "ROADMAP_PROFILE_REQUIRED" | "ROADMAP_GENERATION_IN_PROGRESS"
+  | "ROADMAP_GENERATED" | "ROADMAP_FALLBACK_APPLIED" | "ROADMAP_GENERATION_FAILED"
+  | "ROADMAP_ALREADY_ACCEPTED" | "ROADMAP_ACCEPTED" | "ROADMAP_ACCEPT_FAILED"
+  | "ROADMAP_NOT_OWNED" | "ROADMAP_NOT_EDITABLE" | "ROADMAP_VERSION_STALE" | "ROADMAP_EMPTY"
+
 export type RoadmapActionResult =
-  | { status: "success"; message?: string }
-  | { status: "confirmation_required"; message: string }
-  | { status: "error"; message: string }
+  | { status: "success"; code: RoadmapActionCode }
+  | { status: "confirmation_required" }
+  | { status: "error"; code: RoadmapActionCode }
 
 export function toRoadmapView(
   roadmap: Roadmap,

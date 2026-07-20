@@ -119,7 +119,7 @@ export function ProjectSetupFlow({ projectId, projectTitle, initialInterview, lo
     setPendingAction("completing")
     const roadmapResult = await generateRoadmapAction(projectId)
     setPendingAction(null)
-    if (roadmapResult.status === "error") toast.error(roadmapResult.message)
+    if (roadmapResult.status === "error") toast.error(getLearnerMessages(locale).roadmap.failed)
     router.push(`/projects/${projectId}/roadmap`)
     router.refresh()
   }

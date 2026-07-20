@@ -60,7 +60,7 @@ export function validateGeneratedRoadmap(roadmap: RoadmapGenerationOutput): read
   }).issues
 }
 
-export const roadmapIdSchema = z.uuid("Некорректный идентификатор учебного плана.")
+export const roadmapIdSchema = z.uuid("ROADMAP_ID_INVALID")
 
 export const roadmapDetailsSchema = z.object({
   title: z.string().trim().min(2).max(160),

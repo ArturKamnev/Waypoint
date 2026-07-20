@@ -12,7 +12,7 @@ import { getLearnerMessages } from "@/i18n/learner"
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getCurrentLocale()
-  return { title: locale === "en" ? "Clarify your goal" : "Уточнение цели" }
+  return { title: getLearnerMessages(locale).metadata.setupTitle }
 }
 
 export default async function ProjectSetupPage({ params }: { params: Promise<{ id: string }> }) {

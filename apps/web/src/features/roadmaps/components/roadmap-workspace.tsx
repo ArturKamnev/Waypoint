@@ -76,6 +76,17 @@ export function RoadmapWorkspace({
   const remainingMinutes = orderedNodes
     .filter((node) => node.status !== "passed")
     .reduce((sum, node) => sum + node.estimatedMinutes, 0)
+  function resultMessage(code: string) {
+    const messages = {
+      ROADMAP_GENERATION_IN_PROGRESS: copy.generationInProgress,
+      ROADMAP_GENERATED: copy.generated,
+      ROADMAP_FALLBACK_APPLIED: copy.fallbackApplied,
+      ROADMAP_ALREADY_ACCEPTED: copy.alreadyAccepted,
+      ROADMAP_ACCEPTED: copy.accepted,
+      ROADMAP_PROFILE_REQUIRED: copy.profileRequired,
+    } as const
+    return code in messages ? messages[code as keyof typeof messages] : copy.failed
+  }
 
   const flowNodes = useMemo<Node[]>(
     () =>
@@ -115,9 +126,9 @@ export function RoadmapWorkspace({
         setGenerationPending(false)
         return setConfirmGenerate(true)
       }
-      if (result.status === "error") toast.error(copy.failed)
-      else {
-        if (result.message) toast.success(result.message)
+      if (result.status === "error") toast.error(resultMessage(result.code))
+      else if (result.status === "success") {
+        toast.success(resultMessage(result.code))
         router.refresh()
       }
       setGenerationPending(false)
@@ -128,9 +139,9 @@ export function RoadmapWorkspace({
     if (!roadmap) return
     startTransition(async () => {
       const result = await acceptRoadmapAction(projectId, roadmap.id)
-      if (result.status === "error") toast.error(copy.confirmFailed)
-      else {
-        if (result.message) toast.success(result.message)
+      if (result.status === "error") toast.error(resultMessage(result.code))
+      else if (result.status === "success") {
+        toast.success(resultMessage(result.code))
         router.refresh()
       }
     })
