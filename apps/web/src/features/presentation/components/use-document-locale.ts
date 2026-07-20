@@ -1,13 +1,19 @@
 "use client"
 
-import { getMessages } from "@/features/presentation/messages"
-import { DEFAULT_LOCALE, isLocale, type Locale } from "@/i18n/config"
+import { createContext, createElement, useContext, type ReactNode } from "react"
 
-/** RootLayout renders the canonical locale into `html lang`; client fallbacks read that value. */
+import { getMessages } from "@/features/presentation/messages"
+import { DEFAULT_LOCALE, type Locale } from "@/i18n/config"
+
+const LocaleContext = createContext<Locale>(DEFAULT_LOCALE)
+
+/** Carries the canonical server-resolved locale into client-only error and loading boundaries. */
+export function LocaleProvider({ locale, children }: { locale: Locale; children: ReactNode }) {
+  return createElement(LocaleContext.Provider, { value: locale }, children)
+}
+
 export function useDocumentLocale(): Locale {
-  if (typeof document === "undefined") return DEFAULT_LOCALE
-  const locale = document.documentElement.lang
-  return isLocale(locale) ? locale : DEFAULT_LOCALE
+  return useContext(LocaleContext)
 }
 
 export function useDocumentMessages() {

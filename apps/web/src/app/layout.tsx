@@ -9,6 +9,7 @@ import { ThemeProvider } from "@/components/theme-provider"
 import { ThemedToaster } from "@/components/themed-toaster"
 import { getCurrentLocale } from "@/i18n/server"
 import { getMessages } from "@/features/presentation/messages"
+import { LocaleProvider } from "@/features/presentation/components/use-document-locale"
 
 export async function generateMetadata(): Promise<Metadata> {
   const copy = getMessages(await getCurrentLocale()).landing
@@ -28,8 +29,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang={locale} suppressHydrationWarning>
       <body>
         <ThemeProvider>
-          {children}
-          <ThemedToaster />
+          <LocaleProvider locale={locale}>
+            {children}
+            <ThemedToaster />
+          </LocaleProvider>
         </ThemeProvider>
       </body>
     </html>
