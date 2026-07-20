@@ -14,7 +14,7 @@ const allowedFiles = new Set([
   path.join(sourceRoot, "features", "roadmaps", "roadmap-fallback.factory.ts"),
   path.join(sourceRoot, "features", "lessons", "lesson-fallback.factory.ts"),
   path.join(sourceRoot, "features", "practice", "practice-fallback.factory.ts"),
-]
+])
 
 function isExcluded(file: string) {
   return (
