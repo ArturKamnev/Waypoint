@@ -31,10 +31,10 @@ export const profileSchema = z.object({
   displayName: z
     .string()
     .trim()
-    .min(1, "Введите имя.")
-    .max(80, "Имя должно содержать не более 80 символов."),
-  language: z.enum(["ru", "en"], { message: "Выберите язык." }),
-  timezone: z.enum(timezoneOptions, { message: "Выберите часовой пояс." }),
+    .min(1, "PROFILE_NAME_REQUIRED")
+    .max(80, "PROFILE_NAME_TOO_LONG"),
+  language: z.enum(["ru", "en"], { message: "PROFILE_LANGUAGE_REQUIRED" }),
+  timezone: z.enum(timezoneOptions, { message: "PROFILE_TIMEZONE_REQUIRED" }),
 })
 
 export type ProfileValues = z.infer<typeof profileSchema>

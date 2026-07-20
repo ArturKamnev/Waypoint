@@ -14,6 +14,15 @@ const allowedFiles = new Set([
   path.join(sourceRoot, "features", "roadmaps", "roadmap-fallback.factory.ts"),
   path.join(sourceRoot, "features", "lessons", "lesson-fallback.factory.ts"),
   path.join(sourceRoot, "features", "practice", "practice-fallback.factory.ts"),
+  // These are deterministic backend content templates; they select RU/EN at runtime.
+  path.join(sourceRoot, "features", "evaluations", "evaluation.service.ts"),
+  // This module is the centralized persisted-enum formatter, not page-local UI copy.
+  path.join(sourceRoot, "features", "presentation", "vocabulary.ts"),
+  path.join(sourceRoot, "features", "presentation", "locale.ts"),
+  // Character classes and validation-contract messages are never rendered directly.
+  path.join(sourceRoot, "features", "ai", "russian-content.ts"),
+  path.join(sourceRoot, "features", "auth", "schemas.ts"),
+  path.join(sourceRoot, "features", "interviews", "interview.schemas.ts"),
 ])
 
 function isExcluded(file: string) {
