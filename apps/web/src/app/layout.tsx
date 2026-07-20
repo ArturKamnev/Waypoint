@@ -7,18 +7,19 @@ import "./globals.css"
 
 import { ThemeProvider } from "@/components/theme-provider"
 import { ThemedToaster } from "@/components/themed-toaster"
-import { getCurrentLocale } from "@/i18n/server"
 import { getMessages } from "@/features/presentation/messages"
+import { getCurrentLocale } from "@/i18n/server"
 import { LocaleProvider } from "@/features/presentation/components/use-document-locale"
 
 export async function generateMetadata(): Promise<Metadata> {
-  const copy = getMessages(await getCurrentLocale()).landing
+  const locale = await getCurrentLocale()
+  const messages = getMessages(locale)
   return {
     title: {
       default: PRODUCT_NAME,
-      template: `%s — ${PRODUCT_NAME}`,
+      template: locale === "en" ? `%s | ${PRODUCT_NAME}` : `%s — ${PRODUCT_NAME}`,
     },
-    description: copy.description,
+    description: messages.landing.description,
   }
 }
 
