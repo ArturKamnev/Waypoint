@@ -40,15 +40,48 @@ import { getLearnerMessages } from "@/i18n/learner"
 
 import { PracticePanel } from "../../practice/components/practice-panel"
 import { ensureLessonAction, regenerateLessonAction } from "../actions"
-import type { LessonActionResult, LessonView } from "../lesson.types"
+import type { LessonActionCode, LessonActionResult, LessonView } from "../lesson.types"
 
 const reasons = [
-  { value: "too_difficult", label: "Слишком сложно" },
-  { value: "too_easy", label: "Слишком просто" },
-  { value: "unclear", label: "Нужно объяснить иначе" },
-  { value: "incorrect", label: "Есть неточность" },
-  { value: "different_example", label: "Нужен другой пример" },
+  { value: "too_difficult", messageKey: "reasonTooDifficult" },
+  { value: "too_easy", messageKey: "reasonTooEasy" },
+  { value: "unclear", messageKey: "reasonUnclear" },
+  { value: "incorrect", messageKey: "reasonIncorrect" },
+  { value: "different_example", messageKey: "reasonDifferentExample" },
 ] as const
+
+type LessonCopy = ReturnType<typeof getLearnerMessages>["lesson"]
+
+function getLessonActionMessage(code: LessonActionCode, copy: LessonCopy) {
+  switch (code) {
+    case "LESSON_NODE_UNAVAILABLE":
+      return copy.nodeUnavailable
+    case "LESSON_GENERATING":
+      return copy.generating
+    case "LESSON_REGENERATION_REASON_INVALID":
+      return copy.regenerationReasonInvalid
+    case "LESSON_NOT_READY":
+      return copy.notReady
+    case "LESSON_REGENERATION_PREPARE_FAILED":
+      return copy.regenerationPrepareFailed
+    case "LESSON_DATA_INVALID":
+      return copy.dataInvalid
+    case "LESSON_FALLBACK_APPLIED":
+      return copy.fallbackApplied
+    case "AI_USER_DAILY_REQUEST_LIMIT":
+      return copy.aiRateLimit
+    case "AI_TIMEOUT":
+      return copy.aiTimeout
+    case "AI_INVALID_OUTPUT":
+      return copy.aiOutputInvalid
+    case "AI_DISABLED":
+      return copy.aiDisabled
+    case "LESSON_GENERATION_FAILED":
+      return copy.generationFailed
+    case "LESSON_REGENERATION_CONFIRMATION_REQUIRED":
+      return copy.updateDescription
+  }
+}
 
 export function LessonWorkspace({
   projectId,
@@ -71,10 +104,11 @@ export function LessonWorkspace({
       startTransition(async () => {
         const next = await ensureLessonAction(projectId, nodeId)
         setResult(next)
-        if (next.status === "error") toast.error(next.message)
-        else if (next.status === "ready" && next.message) toast.success(next.message)
+        if (next.status === "error") toast.error(getLessonActionMessage(next.code, copy))
+        else if (next.status === "ready" && next.code)
+          toast.success(getLessonActionMessage(next.code, copy))
       }),
-    [projectId, nodeId],
+    [copy, projectId, nodeId],
   )
 
   useEffect(() => {
@@ -92,7 +126,7 @@ export function LessonWorkspace({
       }
       setResult(next)
       if (next.status === "ready") toast.success(copy.updated)
-      else if (next.status === "error") toast.error(next.message)
+      else if (next.status === "error") toast.error(getLessonActionMessage(next.code, copy))
     })
   }
 
@@ -110,12 +144,14 @@ export function LessonWorkspace({
       {!result || result.status === "generating" ? (
         <MentorGenerationState operation="lesson" />
       ) : result.status === "error" ? (
-        <LessonError onRetry={load} pending={pending} />
+        <LessonError copy={copy} onRetry={load} pending={pending} />
       ) : lesson ? (
         <LessonContent
           lesson={lesson}
           projectId={projectId}
           nodeId={nodeId}
+          locale={locale}
+          copy={copy}
           pending={pending}
           onRegenerate={() => regenerate()}
           dialogOpen={dialogOpen}
@@ -136,6 +172,8 @@ function LessonContent({
   lesson,
   projectId,
   nodeId,
+  locale,
+  copy,
   pending,
   onRegenerate,
   dialogOpen,
@@ -147,6 +185,8 @@ function LessonContent({
   lesson: LessonView
   projectId: string
   nodeId: string
+  locale: Locale
+  copy: LessonCopy
   pending: boolean
   onRegenerate: () => void
   dialogOpen: boolean
@@ -243,7 +283,7 @@ function LessonContent({
                   <p className="mt-1 text-sm text-muted-foreground">{example.description}</p>
                   {example.code ? (
                     <div className="mt-3">
-                      <CodeBlock code={example.code} />
+                      <CodeBlock code={example.code} copy={copy} />
                       {example.language ? (
                         <p className="mt-2 text-sm text-muted-foreground">{example.language}</p>
                       ) : null}
@@ -342,7 +382,7 @@ function LessonContent({
             <SelectContent>
               {reasons.map((item) => (
                 <SelectItem key={item.value} value={item.value}>
-                  {item.label}
+                  {copy[item.messageKey]}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -359,7 +399,7 @@ function LessonContent({
   )
 }
 
-function CodeBlock({ code }: { code: string }) {
+function CodeBlock({ code, copy }: { code: string; copy: LessonCopy }) {
   return (
     <div className="relative">
       <pre className="max-w-full overflow-x-auto rounded-lg bg-muted px-4 py-4 pr-12 text-sm leading-6">
@@ -381,7 +421,15 @@ function CodeBlock({ code }: { code: string }) {
   )
 }
 
-function LessonError({ onRetry, pending }: { onRetry: () => void; pending: boolean }) {
+function LessonError({
+  copy,
+  onRetry,
+  pending,
+}: {
+  copy: LessonCopy
+  onRetry: () => void
+  pending: boolean
+}) {
   return (
     <MentorGenerationErrorState
       title={copy.failed}

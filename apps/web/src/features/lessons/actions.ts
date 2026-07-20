@@ -36,7 +36,7 @@ import {
   lessonRegenerationReasonSchema,
   type LessonRegenerationReason,
 } from "./lesson.schemas"
-import { toLessonView, type LessonActionResult } from "./lesson.types"
+import { toLessonView, type LessonActionCode, type LessonActionResult } from "./lesson.types"
 
 const allowedNodeStatuses = new Set(["available", "in_progress", "passed"])
 
@@ -101,7 +101,7 @@ export async function ensureLessonAction(
   nodeId: string,
 ): Promise<LessonActionResult> {
   const context = await getLessonContext(projectId, nodeId)
-  if (!context) return { status: "error", message: "Тема недоступна для изучения." }
+  if (!context) return { status: "error", code: "LESSON_NODE_UNAVAILABLE" }
   const { data: existing } = await getLatestLessonForNode(
     context.supabase,
     context.user.id,
@@ -115,10 +115,7 @@ export async function ensureLessonAction(
     existing?.status === "generating" &&
     Date.now() - new Date(existing.updated_at).getTime() < 5 * 60_000
   )
-    return {
-      status: "generating",
-      message: "Урок уже готовится. Обновите страницу через несколько секунд.",
-    }
+    return { status: "generating", code: "LESSON_GENERATING" }
   const trusted = createServiceSupabaseClient()
   if (existing?.status === "generating")
     await updateLessonFromServer(trusted, existing.id, { status: "failed" })
@@ -134,7 +131,7 @@ export async function regenerateLessonAction(
   const parsedReason = lessonRegenerationReasonSchema.safeParse(reason)
   const context = await getLessonContext(projectId, nodeId)
   if (!parsedReason.success || !context)
-    return { status: "error", message: "Укажите понятную причину перегенерации." }
+    return { status: "error", code: "LESSON_REGENERATION_REASON_INVALID" }
   const { data: existing } = await getLatestLessonForNode(
     context.supabase,
     context.user.id,
@@ -143,16 +140,13 @@ export async function regenerateLessonAction(
     context.node.id,
   )
   if (!existing || !["ready", "fallback_ready"].includes(existing.status))
-    return { status: "error", message: "Сначала откройте готовый урок." }
+    return { status: "error", code: "LESSON_NOT_READY" }
   if (!confirmed)
-    return {
-      status: "confirmation_required",
-      message: "Предыдущая версия будет сохранена в архиве. Создать новую?",
-    }
+    return { status: "confirmation_required", code: "LESSON_REGENERATION_CONFIRMATION_REQUIRED" }
   const trusted = createServiceSupabaseClient()
   const { error: archiveError } = await archiveLessonFromServer(trusted, existing.id)
   if (archiveError)
-    return { status: "error", message: "Не удалось подготовить новую версию урока." }
+    return { status: "error", code: "LESSON_REGENERATION_PREPARE_FAILED" }
   return generateLesson(context, null, parsedReason.data, existing.generation_version + 1)
 }
 
@@ -204,7 +198,7 @@ async function generateLesson(
         if (concurrent?.status === "ready" || concurrent?.status === "fallback_ready")
           return finishReadyLesson(context, concurrent)
         if (concurrent?.status === "generating")
-          return { status: "generating", message: "Урок уже готовится." }
+          return { status: "generating", code: "LESSON_GENERATING" }
         throw new Error("Lesson reservation failed")
       }
       reservation = data
@@ -279,7 +273,7 @@ async function generateLesson(
         generation_completed_at: new Date().toISOString(),
         failure_code: cause instanceof AiRouterError ? cause.code : "AI_PERSISTENCE_FAILED",
       })
-    return { status: "error", message: lessonErrorMessage(cause) }
+    return { status: "error", code: lessonErrorCode(cause) }
   }
 }
 
@@ -289,10 +283,7 @@ async function finishReadyLesson(
 ): Promise<LessonActionResult> {
   const view = toLessonView(lesson)
   if (!view)
-    return {
-      status: "error",
-      message: "Сохранённый урок имеет некорректную структуру. Попробуйте перегенерацию.",
-    }
+    return { status: "error", code: "LESSON_DATA_INVALID" }
   if (context.node.status === "available")
     await markRoadmapNodeInProgressFromServer(
       createServiceSupabaseClient(),
@@ -303,21 +294,19 @@ async function finishReadyLesson(
   return {
     status: "ready",
     lesson: view,
-    ...(lesson.status === "fallback_ready"
-      ? { message: "AI временно недоступен, поэтому использован базовый резервный материал." }
-      : {}),
+    ...(lesson.status === "fallback_ready" ? { code: "LESSON_FALLBACK_APPLIED" as const } : {}),
   }
 }
 
-function lessonErrorMessage(cause: unknown) {
+function lessonErrorCode(cause: unknown): LessonActionCode {
   if (cause instanceof AiRouterError) {
     if (cause.code === "AI_USER_DAILY_REQUEST_LIMIT")
-      return "Лимит AI-запросов на сегодня исчерпан."
+      return "AI_USER_DAILY_REQUEST_LIMIT"
     if (cause.code === "AI_TIMEOUT")
-      return "Генерация заняла слишком много времени. Попробуйте ещё раз."
+      return "AI_TIMEOUT"
     if (cause.code === "AI_INVALID_OUTPUT" || cause.code === "AI_INVALID_JSON")
-      return "AI вернул неполную структуру урока. Попробуйте ещё раз."
-    if (cause.code === "AI_DISABLED") return "AI-ментор временно недоступен."
+      return "AI_INVALID_OUTPUT"
+    if (cause.code === "AI_DISABLED") return "AI_DISABLED"
   }
-  return "Не удалось подготовить урок. Попробуйте ещё раз."
+  return "LESSON_GENERATION_FAILED"
 }
