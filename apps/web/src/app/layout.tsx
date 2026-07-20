@@ -1,6 +1,5 @@
 import type { Metadata } from "next"
 import type { ReactNode } from "react"
-import { cookies, headers } from "next/headers"
 
 import { PRODUCT_NAME } from "@learn2future/core"
 
@@ -8,7 +7,7 @@ import "./globals.css"
 
 import { ThemeProvider } from "@/components/theme-provider"
 import { ThemedToaster } from "@/components/themed-toaster"
-import { LOCALE_COOKIE, resolveLocale } from "@/features/presentation/locale"
+import { getCurrentLocale } from "@/i18n/server"
 
 export const metadata: Metadata = {
   title: {
@@ -19,11 +18,7 @@ export const metadata: Metadata = {
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
-  const [cookieStore, requestHeaders] = await Promise.all([cookies(), headers()])
-  const locale = resolveLocale({
-    cookie: cookieStore.get(LOCALE_COOKIE)?.value,
-    acceptLanguage: requestHeaders.get("accept-language"),
-  })
+  const locale = await getCurrentLocale()
 
   return (
     <html lang={locale} suppressHydrationWarning>

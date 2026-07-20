@@ -1,19 +1,17 @@
 "use server"
 
-import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 
 import { createServerSupabaseClient } from "@learn2future/database/server"
 
-import { LOCALE_COOKIE, resolveLocale } from "@/features/presentation/locale"
+import { getCurrentLocale } from "@/i18n/server"
 
 import { getAuthErrorMessage, getSafeRedirectPath, type AuthActionResult } from "./result"
 import { forgotPasswordSchema, signInSchema, signUpSchema, updatePasswordSchema } from "./schemas"
 import { getAuthCallbackUrl } from "./site-url"
 
 async function getActionLocale() {
-  const cookieStore = await cookies()
-  return resolveLocale({ cookie: cookieStore.get(LOCALE_COOKIE)?.value })
+  return getCurrentLocale()
 }
 
 export async function signUpAction(input: unknown): Promise<AuthActionResult> {

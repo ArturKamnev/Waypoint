@@ -6,7 +6,9 @@ import { useTransition } from "react"
 import { Button } from "@learn2future/ui/components/ui/button"
 import { cn } from "@learn2future/ui/lib/utils"
 
-import { localeCookie, type Locale, SUPPORTED_LOCALES } from "../locale"
+import { setCurrentLocale } from "@/i18n/actions"
+import { setDocumentLocale } from "@/i18n/client"
+import { type Locale, SUPPORTED_LOCALES } from "@/i18n/config"
 
 /** The same explicit RU / EN segmented control is used on every public and learner surface. */
 export function LocaleSwitcher({ locale, compact = false }: { locale: Locale; compact?: boolean }) {
@@ -15,9 +17,11 @@ export function LocaleSwitcher({ locale, compact = false }: { locale: Locale; co
 
   function changeLocale(nextLocale: Locale) {
     if (nextLocale === locale) return
-    document.cookie = localeCookie(nextLocale, window.location.protocol === "https:")
-    document.documentElement.lang = nextLocale
-    startTransition(() => router.refresh())
+    startTransition(async () => {
+      setDocumentLocale(nextLocale)
+      await setCurrentLocale(nextLocale)
+      router.refresh()
+    })
   }
 
   return (

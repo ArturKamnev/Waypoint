@@ -1,8 +1,7 @@
-import type { Locale } from "./locale"
+import type { Locale } from "@/i18n/config"
 
 /** Shared UI copy. Keep interface language here; learner-created content stays untouched. */
-export const messages = {
-  ru: {
+const ru = {
     nav: {
       home: "Главная",
       learning: "Моё обучение",
@@ -145,8 +144,15 @@ export const messages = {
       continue: "Продолжить",
       open: "Открыть",
     },
-  },
-  en: {
+} as const
+
+type DictionaryShape = {
+  [Namespace in keyof typeof ru]: {
+    [Key in keyof (typeof ru)[Namespace]]: string
+  }
+}
+
+const en = {
     nav: {
       home: "Home",
       learning: "My learning",
@@ -286,8 +292,10 @@ export const messages = {
       continue: "Continue",
       open: "Open",
     },
-  },
-} as const satisfies Record<Locale, Record<string, Record<string, string>>>
+} as const satisfies DictionaryShape
+
+/** The canonical dictionary set. TypeScript rejects missing and extra keys in EN. */
+export const messages = { ru, en } as const satisfies Record<Locale, DictionaryShape>
 
 export function getMessages(locale: Locale) {
   return messages[locale]
