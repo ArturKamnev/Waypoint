@@ -36,7 +36,7 @@ import {
 } from "@learn2future/core"
 import { AiRouterError } from "@learn2future/ai/server"
 import { executeConfiguredStructuredAiTask } from "@/features/ai/runtime-config"
-import { getCurrentLocale } from "@/features/ai/locale"
+import { getCurrentAiLocale } from "@/features/ai/locale"
 
 import { fallbackFailureCode, shouldUseDeterministicFallback } from "../ai/deterministic-fallback"
 import { learningProfileOutputSchema } from "../interviews/interview.schemas"
@@ -129,6 +129,7 @@ export async function generateRoadmapAction(
 
   const trustedClient = createServiceSupabaseClient()
   const requestId = crypto.randomUUID()
+  const outputLocale = await getCurrentAiLocale(user.id)
   try {
     if (latest && (confirmedRegeneration || !isGenerating(latest.generation_metadata))) {
       const { error: archiveError } = await archiveRoadmapFromServer(trustedClient, latest.id)
@@ -145,6 +146,7 @@ export async function generateRoadmapAction(
       estimatedWeeks: 1,
       generationMetadata: {
         state: "generating",
+        outputLocale,
         promptVersion: ROADMAP_PROMPT_VERSION,
         schemaVersion: ROADMAP_SCHEMA_VERSION,
       } satisfies Json,
@@ -173,7 +175,7 @@ export async function generateRoadmapAction(
         promptVersion: ROADMAP_PROMPT_VERSION,
         schemaVersion: ROADMAP_SCHEMA_VERSION,
       },
-      await getCurrentLocale(user.id),
+      outputLocale,
     )
     const reviewed = false
     const finalRoadmap = generated.data
@@ -211,6 +213,7 @@ export async function generateRoadmapAction(
       actual_model: generated.model,
       generation_metadata: {
         state: "ready",
+        outputLocale,
         promptVersion: ROADMAP_PROMPT_VERSION,
         schemaVersion: ROADMAP_SCHEMA_VERSION,
         generationRequestId: generated.requestId,
@@ -279,6 +282,7 @@ export async function generateRoadmapAction(
           actual_model: "deterministic_fallback",
           generation_metadata: {
             state: "fallback_ready",
+            outputLocale,
             promptVersion: ROADMAP_PROMPT_VERSION,
             schemaVersion: ROADMAP_SCHEMA_VERSION,
             generationRequestId: requestId,

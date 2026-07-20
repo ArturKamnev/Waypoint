@@ -6,13 +6,19 @@ import { getProfile } from "@learn2future/database"
 import { createServerSupabaseClient } from "@learn2future/database/server"
 import type { AiTaskInput } from "@learn2future/ai/server"
 
-import type { Locale } from "@/features/presentation/locale"
+import { getCurrentLocale } from "@/i18n/server"
+import type { Locale } from "@/i18n/config"
 
-export const getCurrentLocale = cache(async (userId: string): Promise<Locale> => {
+const getProfileLocale = cache(async (userId: string): Promise<Locale | undefined> => {
   const supabase = await createServerSupabaseClient()
   const { data: profile } = await getProfile(supabase, userId)
-  return profile?.language === "en" ? "en" : "ru"
+  return profile?.language === "en" ? "en" : profile?.language === "ru" ? "ru" : undefined
 })
+
+/** Resolves AI locale through the same cookie > profile > browser > default order as the UI. */
+export async function getCurrentAiLocale(userId: string): Promise<Locale> {
+  return getCurrentLocale({ profileLanguage: await getProfileLocale(userId) })
+}
 
 export function languageInstruction(locale: Locale) {
   return locale === "en"

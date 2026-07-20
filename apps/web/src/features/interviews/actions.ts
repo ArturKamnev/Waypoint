@@ -18,7 +18,7 @@ import {
 } from "@learn2future/database/server"
 import { AiRouterError } from "@learn2future/ai/server"
 import { executeConfiguredStructuredAiTask } from "@/features/ai/runtime-config"
-import { getCurrentLocale } from "@/features/ai/locale"
+import { getCurrentAiLocale } from "@/features/ai/locale"
 
 import { fallbackFailureCode, shouldUseDeterministicFallback } from "../ai/deterministic-fallback"
 import { projectIdSchema } from "../projects/project.schema"
@@ -111,7 +111,7 @@ export async function startProjectInterviewAction(
         promptVersion: INTERVIEW_PROMPT_VERSION,
         schemaVersion: "goal-validation-v1",
       },
-      await getCurrentLocale(user.id),
+      await getCurrentAiLocale(user.id),
     )
 
     const update = result.data.isValid
@@ -267,7 +267,7 @@ export async function completeProjectInterviewAction(
         promptVersion: INTERVIEW_PROMPT_VERSION,
         schemaVersion: "learning-profile-v1",
       },
-      await getCurrentLocale(user.id),
+      await getCurrentAiLocale(user.id),
     )
     const { data, error } = await updateProjectInterviewFromServer(trustedClient, saved.id, {
       status: "completed",

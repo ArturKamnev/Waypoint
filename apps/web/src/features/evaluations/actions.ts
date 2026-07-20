@@ -32,7 +32,7 @@ import {
   createServiceSupabaseClient,
 } from "@learn2future/database/server"
 import { executeConfiguredStructuredAiTask } from "@/features/ai/runtime-config"
-import { getCurrentLocale } from "@/features/ai/locale"
+import { getCurrentAiLocale } from "@/features/ai/locale"
 
 import { learningProfileOutputSchema } from "../interviews/interview.schemas"
 import { lessonOutputSchema } from "../lessons/lesson.schemas"
@@ -266,7 +266,7 @@ async function runEvaluator(
         false,
       ),
     },
-    await getCurrentLocale(context.user.id),
+    await getCurrentAiLocale(context.user.id),
   )
   const normalized = assessmentFromAiResponse(context.task, result.data)
   const assessment = tools.some((tool) => tool.status === "tool_unavailable")

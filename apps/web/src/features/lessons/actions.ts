@@ -23,7 +23,7 @@ import {
 } from "@learn2future/database/server"
 import { AiRouterError } from "@learn2future/ai/server"
 import { executeConfiguredStructuredAiTask } from "@/features/ai/runtime-config"
-import { getCurrentLocale } from "@/features/ai/locale"
+import { getCurrentAiLocale } from "@/features/ai/locale"
 
 import { fallbackFailureCode, shouldUseDeterministicFallback } from "../ai/deterministic-fallback"
 import { learningProfileOutputSchema } from "../interviews/interview.schemas"
@@ -227,7 +227,7 @@ async function generateLesson(
         promptVersion: LESSON_PROMPT_VERSION,
         schemaVersion: "lesson-v1",
       },
-      await getCurrentLocale(context.user.id),
+      await getCurrentAiLocale(context.user.id),
     )
     const { data: saved, error: saveError } = await updateLessonFromServer(
       trusted,

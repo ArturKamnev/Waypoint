@@ -27,7 +27,7 @@ import {
 } from "@learn2future/database/server"
 import { AiRouterError } from "@learn2future/ai/server"
 import { executeConfiguredStructuredAiTask } from "@/features/ai/runtime-config"
-import { getCurrentLocale } from "@/features/ai/locale"
+import { getCurrentAiLocale } from "@/features/ai/locale"
 
 import { fallbackFailureCode, shouldUseDeterministicFallback } from "../ai/deterministic-fallback"
 import { learningProfileOutputSchema } from "../interviews/interview.schemas"
@@ -166,6 +166,7 @@ async function generatePracticeTask(
 ): Promise<PracticeActionResult> {
   const trusted = createServiceSupabaseClient()
   const requestId = crypto.randomUUID()
+  const outputLocale = await getCurrentAiLocale(context.user.id)
   let reservation: PracticeTask | null = retry
   try {
     if (retry) {
@@ -226,7 +227,7 @@ async function generatePracticeTask(
         schemaVersion: "practice-task-v1",
         validationDiagnostics: practiceRubricDiagnostics,
       },
-      await getCurrentLocale(context.user.id),
+      outputLocale,
     )
     const { data: saved, error: saveError } = await updatePracticeTaskFromServer(
       trusted,
@@ -249,7 +250,7 @@ async function generatePracticeTask(
         tool_requirements: practiceJson(generated.data.toolRequirements),
         passing_score: generated.data.rubric.passingScore,
         ai_request_id: generated.requestId,
-        generation_metadata: practiceJson({ fallbackUsed: false }),
+        generation_metadata: practiceJson({ fallbackUsed: false, outputLocale }),
         generation_completed_at: new Date().toISOString(),
         failure_code: null,
       },
@@ -286,7 +287,7 @@ async function generatePracticeTask(
           tool_requirements: practiceJson(fallback.toolRequirements),
           passing_score: fallback.rubric.passingScore,
           ai_request_id: requestId,
-          generation_metadata: practiceJson({ fallbackUsed: true }),
+          generation_metadata: practiceJson({ fallbackUsed: true, outputLocale }),
           generation_completed_at: new Date().toISOString(),
           failure_code: fallbackFailureCode(cause),
         },
