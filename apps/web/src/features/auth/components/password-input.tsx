@@ -8,10 +8,9 @@ import { Input } from "@learn2future/ui/components/ui/input"
 
 export const PasswordInput = forwardRef<
   HTMLInputElement,
-  Omit<ComponentProps<typeof Input>, "type">
->(function PasswordInput(props, ref) {
+  Omit<ComponentProps<typeof Input>, "type"> & { showLabel: string; hideLabel: string }
+>(function PasswordInput({ showLabel, hideLabel, ...props }, ref) {
   const [visible, setVisible] = useState(false)
-
   return (
     <div className="relative">
       <Input ref={ref} type={visible ? "text" : "password"} className="pr-11" {...props} />
@@ -21,7 +20,7 @@ export const PasswordInput = forwardRef<
         size="icon"
         className="absolute right-0 top-0 h-11 w-11"
         onClick={() => setVisible((current) => !current)}
-        aria-label={visible ? "Скрыть пароль" : "Показать пароль"}
+        aria-label={visible ? hideLabel : showLabel}
       >
         {visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
       </Button>

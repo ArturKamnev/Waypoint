@@ -3,6 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
 import { Button } from "@learn2future/ui/components/ui/button"
+
 import type { AuthMode } from "../auth-mode"
 import { AuthCard } from "./auth-card"
 import { ForgotPasswordForm } from "./forgot-password-form"
@@ -13,7 +14,7 @@ import { useAuthExperience } from "./auth-experience-shell"
 type Completion = "registration" | "recovery" | null
 
 export function AuthModeContent({ nextPath }: { nextPath?: string }) {
-  const { mode, setMode } = useAuthExperience()
+  const { mode, setMode, copy } = useAuthExperience()
   const [renderedMode, setRenderedMode] = useState<AuthMode>(mode)
   const [isLeaving, setIsLeaving] = useState(false)
   const [email, setEmail] = useState("")
@@ -53,10 +54,14 @@ export function AuthModeContent({ nextPath }: { nextPath?: string }) {
     <AuthCompletion type={completion} email={email} onReturn={() => changeMode("login")} />
   ) : renderedMode === "register" ? (
     <AuthCard
-      title="Создать аккаунт"
-      description="Начните путь к своей учебной цели."
+      title={copy.createAccount}
+      description={copy.createAccountDescription}
       footer={
-        <ModeSwitch prompt="Уже есть аккаунт?" action="Войти" onClick={() => changeMode("login")} />
+        <ModeSwitch
+          prompt={copy.hasAccount}
+          action={copy.signIn}
+          onClick={() => changeMode("login")}
+        />
       }
     >
       <SignUpForm
@@ -69,12 +74,12 @@ export function AuthModeContent({ nextPath }: { nextPath?: string }) {
     </AuthCard>
   ) : renderedMode === "recovery" ? (
     <AuthCard
-      title="Восстановить доступ"
-      description="Отправим одноразовую ссылку на адрес, связанный с аккаунтом."
+      title={copy.recoverAccess}
+      description={copy.recoverAccessDescription}
       footer={
         <ModeSwitch
-          prompt="Вспомнили пароль?"
-          action="Вернуться ко входу"
+          prompt={copy.rememberedPassword}
+          action={copy.backToSignIn}
           onClick={() => changeMode("login")}
         />
       }
@@ -87,12 +92,12 @@ export function AuthModeContent({ nextPath }: { nextPath?: string }) {
     </AuthCard>
   ) : (
     <AuthCard
-      title="Добро пожаловать"
-      description="Войдите, чтобы продолжить обучение."
+      title={copy.welcome}
+      description={copy.welcomeDescription}
       footer={
         <ModeSwitch
-          prompt="Нет аккаунта?"
-          action="Создать аккаунт"
+          prompt={copy.noAccount}
+          action={copy.createAccount}
           onClick={() => changeMode("register")}
         />
       }
@@ -105,7 +110,7 @@ export function AuthModeContent({ nextPath }: { nextPath?: string }) {
           className="w-full"
           onClick={() => changeMode("recovery")}
         >
-          Восстановить доступ
+          {copy.forgotPassword}
         </Button>
       </div>
     </AuthCard>
@@ -152,25 +157,21 @@ function AuthCompletion({
   email: string
   onReturn: () => void
 }) {
-  const isRegistration = type === "registration"
+  const { copy } = useAuthExperience()
+  const registration = type === "registration"
   return (
     <AuthCard
-      title={isRegistration ? "Проверьте почту" : "Письмо отправлено"}
-      description={
-        isRegistration
-          ? `Мы отправили ссылку для подтверждения на ${email || "указанный адрес"}.`
-          : `Если аккаунт существует, ссылка для восстановления уже отправлена на ${email || "указанный адрес"}.`
-      }
+      title={registration ? copy.checkEmail : copy.recoveryEmailSent}
+      description={registration ? copy.confirmationDescription : copy.recoveryDescription}
       footer={
         <Button type="button" variant="link" className="h-auto py-0" onClick={onReturn}>
-          Вернуться ко входу
+          {copy.backToSignIn}
         </Button>
       }
     >
       <p className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm leading-6 text-slate-300">
-        {isRegistration
-          ? "Откройте письмо и подтвердите адрес, чтобы продолжить."
-          : "Откройте письмо и перейдите по одноразовой ссылке, чтобы задать новый пароль."}
+        {registration ? copy.openEmailConfirmation : copy.openEmailRecovery}
+        {email ? ` ${email}` : ""}
       </p>
     </AuthCard>
   )

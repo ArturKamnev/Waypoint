@@ -1,37 +1,46 @@
 "use client"
 
-import { Languages } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useTransition } from "react"
 
 import { Button } from "@learn2future/ui/components/ui/button"
+import { cn } from "@learn2future/ui/lib/utils"
 
-import { LOCALE_COOKIE, localeNames, type Locale } from "../locale"
+import { localeCookie, type Locale, SUPPORTED_LOCALES } from "../locale"
 
+/** The same explicit RU / EN segmented control is used on every public and learner surface. */
 export function LocaleSwitcher({ locale, compact = false }: { locale: Locale; compact?: boolean }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
-  const nextLocale: Locale = locale === "ru" ? "en" : "ru"
-  const label = locale === "ru" ? "Switch to English" : "Переключить на русский"
 
-  function changeLocale() {
-    document.cookie = `${LOCALE_COOKIE}=${nextLocale}; path=/; max-age=31536000; samesite=lax`
+  function changeLocale(nextLocale: Locale) {
+    if (nextLocale === locale) return
+    document.cookie = localeCookie(nextLocale, window.location.protocol === "https:")
+    document.documentElement.lang = nextLocale
     startTransition(() => router.refresh())
   }
 
   return (
-    <Button
-      type="button"
-      variant="ghost"
-      size={compact ? "icon" : "sm"}
-      className={compact ? "size-9" : "gap-2"}
-      onClick={changeLocale}
-      disabled={pending}
-      aria-label={label}
-      title={label}
+    <div
+      role="group"
+      aria-label="Interface language"
+      className={cn("inline-flex items-center rounded-md border border-border bg-muted/40 p-0.5", compact && "p-0")}
     >
-      <Languages className="size-4" aria-hidden="true" />
-      {!compact ? <span>{localeNames[nextLocale][locale]}</span> : null}
-    </Button>
+      {SUPPORTED_LOCALES.map((candidate) => (
+        <Button
+          key={candidate}
+          type="button"
+          variant={candidate === locale ? "secondary" : "ghost"}
+          size="sm"
+          className={cn("h-7 min-w-8 px-2 text-xs font-semibold", compact && "h-8 min-w-8 px-1.5")}
+          onClick={() => changeLocale(candidate)}
+          disabled={pending}
+          aria-pressed={candidate === locale}
+          aria-label={candidate === "ru" ? "Русский" : "English"}
+        >
+          {candidate.toUpperCase()}
+        </Button>
+      ))}
+    </div>
   )
 }
