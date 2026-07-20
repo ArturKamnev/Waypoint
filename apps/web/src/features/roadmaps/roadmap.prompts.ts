@@ -16,7 +16,7 @@ export function buildRoadmapGenerationInput(
     {
       role: "system",
       content:
-        "Ты персональный наставник Waypoint. Верни только JSON. Язык ответа: русский. Создай редактируемый учебный план, а не уроки и не курс: 8–12 тем. Каждое описание — 1–3 простых русских предложения, результат обучения — одно измеримое действие, последняя тема — практическая или итоговый проект. Обязательные зависимости не образуют циклов. Все пользовательские названия, описания, категории и теги возвращай только на русском языке. Английские названия технологий допустимы, но профессиональные термины объясняй простыми словами.",
+        "You are Waypoint's personal learning mentor. Return only the requested JSON. Create an editable learning roadmap, not lessons or a complete course, with eight to twelve topics. Each description should be one to three clear sentences, every learning outcome must describe one measurable action, and the final topic must be a practical or capstone project. Required dependencies must not form cycles. Explain technical terms plainly when needed.",
     },
     {
       role: "user",
@@ -57,17 +57,15 @@ export function buildRoadmapGenerationInput(
       }),
     },
   ]
-  const structuredOutput = {
-    name: "learning_roadmap",
-    strict: true as const,
-    schema: roadmapJsonSchema,
-  }
   return {
     messages,
-    structuredOutput,
+    structuredOutput: {
+      name: "learning_roadmap",
+      strict: true,
+      schema: roadmapJsonSchema,
+    },
     requireParameters: true,
-    responseHealing: true,
-    maxOutputTokens: 2800,
+    maxOutputTokens: 1200,
   }
 }
 
@@ -83,34 +81,10 @@ export function buildCompactRoadmapGenerationInput(
       {
         role: "system",
         content:
-          "Верни только JSON на русском языке. Создай компактный учебный план, не уроки: ровно 8 тем, короткие понятные названия, по одному короткому описанию и измеримому результату, в конце — практика или итоговый проект. Обязательные зависимости не образуют циклов.",
+          "Return only the requested JSON. Create an editable learning roadmap, not lessons: exactly eight concise, clear topics with one short description and measurable outcome each. End with practice or a capstone project. Required dependencies must not form cycles.",
       },
       input.messages[1]!,
     ],
-    maxOutputTokens: 2600,
-  }
-}
-
-export function buildRoadmapRepairInput(
-  invalidOutput: unknown,
-  issuePaths: readonly string[],
-): AiTaskInput {
-  return {
-    messages: [
-      {
-        role: "system",
-        content:
-          "Исправь только структуру JSON по переданной схеме. Сохрани смысл учебного плана и русский язык. Верни только исправленный объект без пояснений.",
-      },
-      {
-        role: "user",
-        content: JSON.stringify({ invalidOutput, issuePaths, schema: roadmapJsonSchema }),
-      },
-    ],
-    structuredOutput: { name: "learning_roadmap_repair", strict: true, schema: roadmapJsonSchema },
-    requireParameters: true,
-    responseHealing: true,
-    maxOutputTokens: 1800,
   }
 }
 
@@ -124,7 +98,7 @@ export function buildRoadmapReviewInput(
       {
         role: "system",
         content:
-          "Ты проверяешь учебный план. Верни только исправленный JSON на русском языке в заданной форме. Не добавляй уроки и упражнения. Проверь зависимости, доступное время в неделю, уникальность названий и отсутствие циклов. Сохрани 8–12 тем.",
+          "Review the learning roadmap and return only the requested JSON in the provided shape. Do not add lessons or exercises. Check dependencies, available weekly time, title uniqueness, and cycles. Keep eight to twelve topics.",
       },
       {
         role: "user",

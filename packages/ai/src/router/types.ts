@@ -89,6 +89,10 @@ export interface AiRouterConfig {
   reliabilityMode: "stable" | "free_alpha"
   configVersion?: string
   structuredModelPool?: readonly AiRouteCandidate[]
+  /** Response-healing is disabled in one-request Build Week mode. */
+  responseHealingEnabled?: boolean
+  /** Immutable Control Plane policy caps, applied before a provider request. */
+  taskOutputLimits?: Partial<Record<AiTaskType, number>>
 }
 
 export type AiModelPool = "structured" | "text"

@@ -1,5 +1,6 @@
 import { createStrictJsonSchema, type AiTaskInput } from "@learn2future/ai/server"
-import { evaluatorAiResponseSchema, evaluatorAssessmentSchema } from "./evaluation.schemas"
+
+import { evaluatorAiResponseSchema } from "./evaluation.schemas"
 
 type PromptInput = {
   projectGoal: string
@@ -19,8 +20,8 @@ export function buildEvaluationInput(input: PromptInput, review = false): AiTask
       {
         role: "system",
         content: review
-          ? "Независимо проверьте работу по критериям. Верните только JSON на русском языке. Не раскрывайте скрытые ответы или внутренние рассуждения."
-          : "Проверьте работу по критериям. Верните только JSON на русском языке. Приводите короткие конкретные подтверждения из ответа; не раскрывайте внутренние рассуждения или скрытые ответы.",
+          ? "Independently review the work against its criteria. Return only the requested JSON. Do not reveal hidden answers or internal reasoning."
+          : "Assess the work against its criteria. Return only the requested JSON with short, concrete evidence from the submission. Do not reveal internal reasoning or hidden answers.",
       },
       {
         role: "user",
@@ -49,26 +50,5 @@ export function buildEvaluationInput(input: PromptInput, review = false): AiTask
       schema: createStrictJsonSchema(evaluatorAiResponseSchema),
     },
     requireParameters: true,
-    responseHealing: true,
-  }
-}
-
-export function buildEvaluationRepairInput(
-  invalidOutput: unknown,
-  issuePaths: readonly string[],
-): AiTaskInput {
-  const schema = createStrictJsonSchema(evaluatorAssessmentSchema)
-  return {
-    messages: [
-      {
-        role: "system",
-        content:
-          "Исправьте только JSON результата проверки по переданной схеме. Не меняйте оценочный смысл, весь feedback должен быть на русском языке. Верните только исправленный JSON.",
-      },
-      { role: "user", content: JSON.stringify({ invalidOutput, issuePaths, schema }) },
-    ],
-    structuredOutput: { name: "answer_evaluation_repair", strict: true, schema },
-    requireParameters: true,
-    responseHealing: true,
   }
 }

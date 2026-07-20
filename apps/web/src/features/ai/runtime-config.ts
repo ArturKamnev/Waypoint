@@ -25,8 +25,13 @@ let cached: {
 const RUNTIME_CONFIG_TTL_MS = 30_000
 
 async function getRuntimeAiRouterConfig(): Promise<AiRouterConfig> {
-  const fallback = createAiRouterConfig(parseAiEnvironment(process.env))
-  const useControlPlaneV2 = parseAiEnvironment(process.env).AI_CONTROL_PLANE_V2
+  const environment = parseAiEnvironment(process.env)
+  const fallback = createAiRouterConfig(environment)
+  const configVersionOverride =
+    process.env.VERCEL_ENV === "production"
+      ? undefined
+      : process.env.AI_CONFIG_VERSION_OVERRIDE?.trim() || undefined
+  const useControlPlaneV2 = environment.AI_CONTROL_PLANE_V2 || configVersionOverride !== undefined
   // A published V2 version is an operational boundary. Read it on every new
   // request so publishing is effective immediately across serverless instances.
   if (cached && !useControlPlaneV2 && cached.expiresAt > Date.now()) {
@@ -40,11 +45,18 @@ async function getRuntimeAiRouterConfig(): Promise<AiRouterConfig> {
   try {
     const db = createServiceSupabaseClient()
     const result = useControlPlaneV2
-      ? await db
-          .from("ai_config_versions")
-          .select("id, version, config")
-          .eq("status", "published")
-          .maybeSingle()
+      ? configVersionOverride
+        ? await db
+            .from("ai_config_versions")
+            .select("id, version, config")
+            .eq("id", configVersionOverride)
+            .eq("status", "draft")
+            .maybeSingle()
+        : await db
+            .from("ai_config_versions")
+            .select("id, version, config")
+            .eq("status", "published")
+            .maybeSingle()
       : await db.from("ai_runtime_config").select("id, config").eq("status", "active").maybeSingle()
     const { data, error } = result
     if (error || !data) return fallback
@@ -101,6 +113,13 @@ async function getRuntimeAiRouterConfig(): Promise<AiRouterConfig> {
       reliabilityMode: runtime.mode,
       configVersion: String("version" in data ? data.version : data.id),
       structuredModelPool,
+      responseHealingEnabled: runtime.reliability.responseHealingEnabled && !environment.AI_BUILD_WEEK_MODE,
+      taskOutputLimits: Object.fromEntries(
+        Object.entries(runtime.taskSettings).map(([taskType, settings]) => [
+          taskType,
+          settings.maxOutputTokens,
+        ]),
+      ),
     }
     const previousVersion = cached?.version
     const invalidatedAt = runtime.cacheInvalidatedAt ?? null
@@ -114,6 +133,11 @@ async function getRuntimeAiRouterConfig(): Promise<AiRouterConfig> {
     }
     console.info("learn2future.ai.runtime_config", {
       configVersion: config.configVersion,
+      configSource: configVersionOverride
+        ? "preview_override"
+        : useControlPlaneV2
+          ? "published_v2"
+          : "legacy_v1",
       cacheHit: false,
       cacheInvalidatedAt: invalidatedAt,
     })

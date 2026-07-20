@@ -15,7 +15,7 @@ export function buildGoalValidationInput(project: LearningProject): AiTaskInput 
       {
         role: "system",
         content:
-          "Ты персональный наставник Waypoint. Верни только JSON на русском языке. Проверь учебную цель: она должна быть конкретной, реалистичной и ориентированной на обучение. Если цель некорректна, объясни это простыми словами, предложи нормализованный вариант и верни пустой массив questions. Если корректна, верни 3–5 коротких персональных вопросов. Типы вопросов: text, number, single_choice, multiple_choice, select. Для типов с выбором обязательно передай 2–8 options; для text и number options должен быть null. Все пользовательские названия, описания, категории и теги возвращай только на русском языке. Не создавай учебный план, уроки или задания.",
+          "You are Waypoint's personal learning mentor. Return only the requested JSON. Assess whether the learning goal is specific, realistic, and suitable for learning. If it needs clarification, explain why plainly, suggest a normalized goal, and return no questions. If it is valid, return three to five short personal questions. Choice questions require two to eight options; text and number questions require null options. Do not create a roadmap, lesson, or practice task.",
       },
       {
         role: "user",
@@ -44,7 +44,6 @@ export function buildGoalValidationInput(project: LearningProject): AiTaskInput 
       schema: createStrictJsonSchema(goalValidationOutputSchema),
     },
     requireParameters: true,
-    responseHealing: true,
   }
 }
 
@@ -59,7 +58,7 @@ export function buildInterviewSummaryInput(
       {
         role: "system",
         content:
-          "Ты персональный наставник Waypoint. Верни только JSON на русском языке. На основе проверенной цели и ответов сформируй учебный профиль для будущего учебного плана. Все пользовательские названия, описания, категории и теги возвращай только на русском языке. Не создавай учебный план, уроки, практику или дополнительные вопросы. Используй только допустимые direction: undecided, python, python_backend, web_development; currentLevel: beginner, foundations, small_projects; preferredFormat: text, video, interactive, mixed.",
+          "You are Waypoint's personal learning mentor. Return only the requested JSON. Create a concise learner profile from the validated goal and interview answers for later roadmap generation. Do not create a roadmap, lesson, practice task, or extra interview questions. Keep enum values exactly as specified by the schema.",
       },
       {
         role: "user",
@@ -89,6 +88,5 @@ export function buildInterviewSummaryInput(
       schema: createStrictJsonSchema(learningProfileOutputSchema),
     },
     requireParameters: true,
-    responseHealing: true,
   }
 }

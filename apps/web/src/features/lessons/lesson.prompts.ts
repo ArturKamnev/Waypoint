@@ -1,5 +1,6 @@
 import type { LearningProject, RoadmapNode } from "@learn2future/database"
 import { createStrictJsonSchema, type AiTaskInput } from "@learn2future/ai/server"
+
 import type { LearningProfileOutput } from "../interviews/interview.schemas"
 import { lessonOutputSchema, type LessonRegenerationReason } from "./lesson.schemas"
 
@@ -17,7 +18,7 @@ export function buildLessonGenerationInput(input: {
       {
         role: "system",
         content:
-          "Ты персональный наставник Waypoint. Верни только JSON. Язык ответа: русский. Подготовь один понятный и краткий урок по текущей теме учебного плана; не создавай задания, проверку, курс или будущие уроки. Все пользовательские названия, описания, категории и теги возвращай только на русском языке. Английские названия технологий допустимы, но объясняй их простыми словами для новичка. Примеры кода служат только для объяснения.",
+          "You are Waypoint's personal learning mentor. Return only the requested JSON. Prepare one clear, concise lesson for the current roadmap topic. Do not create a practice task, evaluation, course, or future lessons. Explain technical terms plainly for the learner; code examples are explanatory only.",
       },
       {
         role: "user",
@@ -80,6 +81,5 @@ export function buildLessonGenerationInput(input: {
       schema: createStrictJsonSchema(lessonOutputSchema),
     },
     requireParameters: true,
-    responseHealing: true,
   }
 }
