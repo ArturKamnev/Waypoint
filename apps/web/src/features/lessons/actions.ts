@@ -164,6 +164,7 @@ async function generateLesson(
 ): Promise<LessonActionResult> {
   const trusted = createServiceSupabaseClient()
   const requestId = crypto.randomUUID()
+  const contentLocale = await getCurrentAiLocale(context.user.id)
   let reservation: Lesson | null = retry
   try {
     if (retry) {
@@ -227,7 +228,7 @@ async function generateLesson(
         promptVersion: LESSON_PROMPT_VERSION,
         schemaVersion: "lesson-v1",
       },
-      await getCurrentAiLocale(context.user.id),
+      contentLocale,
     )
     const { data: saved, error: saveError } = await updateLessonFromServer(
       trusted,
@@ -241,6 +242,7 @@ async function generateLesson(
         ai_request_id: generated.requestId,
         generation_completed_at: new Date().toISOString(),
         failure_code: null,
+        content_locale: contentLocale,
       },
     )
     if (saveError || !saved) throw new Error("Lesson persistence failed")
@@ -266,6 +268,7 @@ async function generateLesson(
           ai_request_id: requestId,
           generation_completed_at: new Date().toISOString(),
           failure_code: fallbackFailureCode(cause),
+          content_locale: contentLocale,
         },
       )
       if (!fallbackSaveError && saved) return finishReadyLesson(context, saved)

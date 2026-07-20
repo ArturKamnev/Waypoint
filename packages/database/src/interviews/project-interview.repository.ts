@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import type { Database, Json, ProjectInterview } from "../types"
 
 const interviewColumns =
-  "id, project_id, user_id, status, validator_result, questions, answers, learning_profile, prompt_version, generation_request_id, generation_started_at, generation_completed_at, failure_code, attempt_count, actual_model, created_at, updated_at, completed_at" as const
+  "id, project_id, user_id, status, validator_result, questions, answers, learning_profile, content_locale, prompt_version, generation_request_id, generation_started_at, generation_completed_at, failure_code, attempt_count, actual_model, created_at, updated_at, completed_at" as const
 
 export type ProjectInterviewStatus = "pending" | "questions_ready" | "completed" | "failed"
 
@@ -26,6 +26,7 @@ export interface TrustedProjectInterviewUpdate {
   failureCode?: string | null
   attemptCount?: number
   actualModel?: string | null
+  contentLocale?: "ru" | "en"
 }
 
 export async function getProjectInterview(
@@ -85,6 +86,7 @@ export async function updateProjectInterviewFromServer(
       ...(input.failureCode === undefined ? {} : { failure_code: input.failureCode }),
       ...(input.attemptCount === undefined ? {} : { attempt_count: input.attemptCount }),
       ...(input.actualModel === undefined ? {} : { actual_model: input.actualModel }),
+      ...(input.contentLocale === undefined ? {} : { content_locale: input.contentLocale }),
     })
     .eq("id", interviewId)
     .select(interviewColumns)

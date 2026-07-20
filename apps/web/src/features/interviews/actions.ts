@@ -165,6 +165,7 @@ export async function startProjectInterviewAction(
               generationCompletedAt: new Date().toISOString(),
               failureCode: fallbackFailureCode(error),
               actualModel: "deterministic_fallback",
+              contentLocale: await getCurrentAiLocale(user.id),
             },
           )
           if (!fallbackSaveError && data) {
@@ -280,6 +281,7 @@ export async function completeProjectInterviewAction(
       generationCompletedAt: new Date().toISOString(),
       failureCode: null,
       actualModel: result.model,
+      contentLocale: await getCurrentAiLocale(user.id),
     })
     if (error || !data) throw new Error("Learning profile persistence failed")
 
@@ -306,6 +308,7 @@ export async function completeProjectInterviewAction(
           generationCompletedAt: new Date().toISOString(),
           failureCode: fallbackFailureCode(error),
           actualModel: "deterministic_fallback",
+          contentLocale: await getCurrentAiLocale(user.id),
         },
       )
       if (!fallbackSaveError && data) {

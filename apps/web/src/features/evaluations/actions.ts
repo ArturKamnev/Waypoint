@@ -371,6 +371,7 @@ async function persistToolRun(
     feedback: practiceJson({}),
     requiresSecondaryReview: result.status === "tool_unavailable",
     aiRequestId: null,
+    contentLocale: await getCurrentAiLocale(context.user.id),
   })
 }
 async function persistEvaluatorRun(
@@ -393,6 +394,7 @@ async function persistEvaluatorRun(
     feedback: practiceJson(result.assessment),
     requiresSecondaryReview: result.assessment.requiresSecondaryReview,
     aiRequestId: result.requestId,
+    contentLocale: await getCurrentAiLocale(context.user.id),
   })
   if (error || !data) throw new Error("Evaluation run persistence failed")
   return data

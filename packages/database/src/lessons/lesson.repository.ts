@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import type { Database, Json, Lesson, Roadmap, RoadmapNode } from "../types"
 
 const lessonColumns =
-  "id, project_id, roadmap_id, node_id, user_id, status, title, content, prompt_version, model, provider, ai_request_id, generation_version, generation_started_at, generation_completed_at, failure_code, attempt_count, created_at, updated_at" as const
+  "id, project_id, roadmap_id, node_id, user_id, status, title, content, content_locale, prompt_version, model, provider, ai_request_id, generation_version, generation_started_at, generation_completed_at, failure_code, attempt_count, created_at, updated_at" as const
 
 export async function getAcceptedRoadmapForProject(
   client: SupabaseClient<Database>,
@@ -89,7 +89,17 @@ export async function updateLessonFromServer(
   values: Partial<
     Pick<
       Database["public"]["Tables"]["lessons"]["Update"],
-      "status" | "title" | "content" | "model" | "provider" | "ai_request_id" | "generation_started_at" | "generation_completed_at" | "failure_code" | "attempt_count"
+      | "status"
+      | "title"
+      | "content"
+      | "content_locale"
+      | "model"
+      | "provider"
+      | "ai_request_id"
+      | "generation_started_at"
+      | "generation_completed_at"
+      | "failure_code"
+      | "attempt_count"
     >
   >,
 ) {

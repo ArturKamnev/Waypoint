@@ -7,7 +7,14 @@ const allowedFiles = new Set([
   path.join(sourceRoot, "features", "presentation", "messages.ts"),
   // Prepared bilingual material is intentionally not UI copy.
   path.join(sourceRoot, "features", "demo", "data.ts"),
-])
+  // Locale instruction and deterministic AI-content templates are not UI copy.
+  path.join(sourceRoot, "features", "ai", "locale.ts"),
+  path.join(sourceRoot, "features", "interviews", "goal-validation-fallback.factory.ts"),
+  path.join(sourceRoot, "features", "interviews", "learning-profile-fallback.factory.ts"),
+  path.join(sourceRoot, "features", "roadmaps", "roadmap-fallback.factory.ts"),
+  path.join(sourceRoot, "features", "lessons", "lesson-fallback.factory.ts"),
+  path.join(sourceRoot, "features", "practice", "practice-fallback.factory.ts"),
+]
 
 function isExcluded(file: string) {
   return (
@@ -52,9 +59,13 @@ for (const file of files) {
 }
 
 if (findings.length === 0) {
-  console.log("i18n check passed: no Cyrillic literals outside dictionary or allowed content paths.")
+  console.log(
+    "i18n check passed: no Cyrillic literals outside dictionary or allowed content paths.",
+  )
 } else {
-  console.error(`i18n check failed: ${findings.length} Cyrillic literal(s) require dictionary review.`)
+  console.error(
+    `i18n check failed: ${findings.length} Cyrillic literal(s) require dictionary review.`,
+  )
   for (const finding of findings.slice(0, 80)) {
     console.error(`${finding.file}:${finding.line} ${finding.excerpt}`)
   }
