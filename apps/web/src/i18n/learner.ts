@@ -25,6 +25,7 @@ const ru = {
   errors: {
     validation: "Проверьте заполненные поля проекта.", session: "Сессия истекла. Войдите снова.", projectUnavailable: "Проект не найден или недоступен.", invalidProject: "Некорректный идентификатор проекта.", saveFailed: "Не удалось сохранить изменения. Повторите попытку позже.", stateFailed: "Не удалось изменить состояние проекта.", projectCreated: "Проект создан.", projectUpdated: "Изменения сохранены.", projectPaused: "Проект поставлен на паузу.", projectArchived: "Проект перемещён в архив.", projectRestored: "Проект восстановлен как черновик.", projectDeleted: "Проект удалён.", profileValidation: "Проверьте данные профиля.", profileSaveFailed: "Не удалось сохранить профиль. Повторите попытку позже.", profileSaved: "Профиль сохранён.",
   },
+  theme: { label: "Оформление", change: "Изменить тему", light: "Светлая", dark: "Тёмная", system: "Как в системе" },
 } as const
 
 type LearnerDictionary = { [Section in keyof typeof ru]: { [Key in keyof (typeof ru)[Section]]: string } }
@@ -46,6 +47,7 @@ const en: LearnerDictionary = {
   errors: {
     validation: "Check the project fields.", session: "Your session has expired. Sign in again.", projectUnavailable: "The project was not found or is unavailable.", invalidProject: "Invalid project identifier.", saveFailed: "We couldn't save your changes. Try again later.", stateFailed: "We couldn't change the project state.", projectCreated: "Project created.", projectUpdated: "Changes saved.", projectPaused: "Project paused.", projectArchived: "Project moved to archive.", projectRestored: "Project restored as a draft.", projectDeleted: "Project deleted.", profileValidation: "Check your profile details.", profileSaveFailed: "We couldn't save your profile. Try again later.", profileSaved: "Profile saved.",
   },
+  theme: { label: "Appearance", change: "Change theme", light: "Light", dark: "Dark", system: "System" },
 }
 
 export const learnerMessages = { ru, en } as const satisfies Record<Locale, LearnerDictionary>

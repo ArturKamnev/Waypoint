@@ -361,6 +361,7 @@ function UserMenu({
           <ThemeSwitcher
             className="h-[38px] w-full justify-start px-2 [&_svg]:size-[17px]"
             showLabel
+            locale={locale}
           />
         </div>
         {canOpenAdmin ? (

@@ -7,6 +7,8 @@ import { getCurrentUserProfile, requireUser } from "@/features/auth/server"
 import { ThemeSwitcher } from "@/features/navigation/components/theme-switcher"
 import { ProfileForm } from "@/features/profile/components/profile-form"
 import { timezoneOptions } from "@/features/profile/schema"
+import { getCurrentLocale } from "@/i18n/server"
+import { formatDate } from "@/i18n"
 
 export const metadata: Metadata = { title: "Settings" }
 
@@ -52,7 +54,7 @@ const copy = {
 export default async function ProfileSettingsPage() {
   const user = await requireUser("/settings/profile")
   const profile = await getCurrentUserProfile()
-  const locale = profile?.language === "en" ? "en" : "ru"
+  const locale = await getCurrentLocale({ profileLanguage: profile?.language })
   const text = copy[locale]
 
   if (!profile)
@@ -70,9 +72,7 @@ export default async function ProfileSettingsPage() {
     .map((part) => part[0])
     .join("")
     .toLocaleUpperCase(locale === "en" ? "en-US" : "ru-RU")
-  const registeredAt = new Intl.DateTimeFormat(locale === "en" ? "en-US" : "ru-RU", {
-    dateStyle: "medium",
-  }).format(new Date(user.created_at))
+  const registeredAt = formatDate(user.created_at, locale)
 
   return (
     <div className="grid gap-8 lg:grid-cols-[12rem_minmax(0,42rem)]">
@@ -124,7 +124,7 @@ export default async function ProfileSettingsPage() {
             {text.appearanceDescription}
           </p>
           <div className="mt-4">
-            <ThemeSwitcher showLabel />
+            <ThemeSwitcher showLabel locale={locale} />
           </div>
         </section>
         <section
