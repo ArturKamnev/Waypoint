@@ -1,6 +1,6 @@
 "use client"
 
-import { ErrorState } from "@/components/system-states"
+import { PublicErrorState } from "@/components/public-system-state"
 
 export default function ErrorPage({
   reset,
@@ -10,7 +10,7 @@ export default function ErrorPage({
 }) {
   return (
     <main className="min-h-dvh px-5">
-      <ErrorState onRetry={reset} />
+      <PublicErrorState onRetry={reset} />
     </main>
   )
 }

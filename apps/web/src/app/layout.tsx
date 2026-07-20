@@ -1,6 +1,5 @@
 import type { Metadata } from "next"
 import type { ReactNode } from "react"
-import { cookies, headers } from "next/headers"
 
 import { PRODUCT_NAME } from "@learn2future/core"
 
@@ -8,29 +7,33 @@ import "./globals.css"
 
 import { ThemeProvider } from "@/components/theme-provider"
 import { ThemedToaster } from "@/components/themed-toaster"
-import { LOCALE_COOKIE, resolveLocale } from "@/features/presentation/locale"
+import { getMessages } from "@/features/presentation/messages"
+import { getCurrentLocale } from "@/i18n/server"
+import { LocaleProvider } from "@/features/presentation/components/use-document-locale"
 
-export const metadata: Metadata = {
-  title: {
-    default: PRODUCT_NAME,
-    template: `%s — ${PRODUCT_NAME}`,
-  },
-  description: "Персональный навигатор в обучении: цель, понятный маршрут и движение вперёд.",
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getCurrentLocale()
+  const messages = getMessages(locale)
+  return {
+    title: {
+      default: PRODUCT_NAME,
+      template: locale === "en" ? `%s | ${PRODUCT_NAME}` : `%s — ${PRODUCT_NAME}`,
+    },
+    description: messages.landing.description,
+  }
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
-  const [cookieStore, requestHeaders] = await Promise.all([cookies(), headers()])
-  const locale = resolveLocale({
-    cookie: cookieStore.get(LOCALE_COOKIE)?.value,
-    acceptLanguage: requestHeaders.get("accept-language"),
-  })
+  const locale = await getCurrentLocale()
 
   return (
     <html lang={locale} suppressHydrationWarning>
       <body>
         <ThemeProvider>
-          {children}
-          <ThemedToaster />
+          <LocaleProvider locale={locale}>
+            {children}
+            <ThemedToaster />
+          </LocaleProvider>
         </ThemeProvider>
       </body>
     </html>

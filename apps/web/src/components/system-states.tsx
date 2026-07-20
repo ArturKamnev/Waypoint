@@ -8,6 +8,8 @@ import { AlertTriangle, FileQuestion, LoaderCircle, ShieldOff, WifiOff } from "l
 import { Button } from "@learn2future/ui/components/ui/button"
 import { Skeleton } from "@learn2future/ui/components/ui/skeleton"
 
+import { useDocumentMessages } from "@/features/presentation/components/use-document-locale"
+
 type StateAction = {
   label: string
   href?: string
@@ -60,14 +62,16 @@ function StateLayout({
   )
 }
 
-export function PageLoading({ label = "Загрузка" }: { label?: string }) {
+export function PageLoading({ label }: { label?: string }) {
+  const { common } = useDocumentMessages()
+  const resolvedLabel = label ?? common.loading
   return (
     <section
       className="mx-auto w-full max-w-3xl space-y-5 py-8"
       aria-live="polite"
-      aria-label={label}
+      aria-label={resolvedLabel}
     >
-      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="text-sm text-muted-foreground">{resolvedLabel}</p>
       <Skeleton className="h-8 w-52" />
       <Skeleton className="h-5 w-full" />
       <Skeleton className="h-5 w-4/5" />
@@ -79,17 +83,18 @@ export function PageLoading({ label = "Загрузка" }: { label?: string }) 
   )
 }
 
-export function InlineLoading({ label = "Загрузка" }: { label?: string }) {
+export function InlineLoading({ label }: { label?: string }) {
+  const { common } = useDocumentMessages()
   return (
     <span className="inline-flex items-center gap-2 text-sm text-muted-foreground" role="status">
       <LoaderCircle className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-      {label}
+      {label ?? common.loading}
     </span>
   )
 }
 
 export function EmptyState({
-  title = "Пока ничего нет",
+  title,
   description,
   action,
 }: {
@@ -97,10 +102,11 @@ export function EmptyState({
   description: string
   action?: StateAction | undefined
 }) {
+  const { common } = useDocumentMessages()
   return (
     <StateLayout
       icon={<FileQuestion className="size-5" aria-hidden="true" />}
-      title={title}
+      title={title ?? common.emptyTitle}
       description={description}
       action={action}
     />
@@ -108,63 +114,68 @@ export function EmptyState({
 }
 
 export function ErrorState({
-  title = "Не удалось загрузить страницу",
-  description = "Попробуйте ещё раз. Если проблема сохранится, вернитесь позже.",
+  title,
+  description,
   onRetry,
 }: {
   title?: string
   description?: string
   onRetry?: () => void
 }) {
+  const { common } = useDocumentMessages()
   return (
     <StateLayout
       icon={<AlertTriangle className="size-5" aria-hidden="true" />}
-      title={title}
-      description={description}
-      action={onRetry ? { label: "Попробовать снова", onClick: onRetry } : undefined}
+      title={title ?? common.errorTitle}
+      description={description ?? common.errorDescription}
+      action={onRetry ? { label: common.retry, onClick: onRetry } : undefined}
     />
   )
 }
 
 export function AccessDenied() {
+  const { common } = useDocumentMessages()
   return (
     <StateLayout
       icon={<ShieldOff className="size-5" aria-hidden="true" />}
-      title="У вас нет доступа к этому разделу"
-      description="Вернитесь в доступную часть приложения."
-      action={{ label: "Вернуться к обучению", href: "/dashboard" }}
+      title={common.accessDeniedTitle}
+      description={common.accessDeniedDescription}
+      action={{ label: common.backToLearning, href: "/dashboard" }}
     />
   )
 }
 
 export function NotFoundState() {
+  const { common } = useDocumentMessages()
   return (
     <StateLayout
       icon={<FileQuestion className="size-5" aria-hidden="true" />}
-      title="Страница не найдена"
-      description="Возможно, адрес изменился или раздел был удалён."
-      action={{ label: "Вернуться на главную", href: "/" }}
+      title={common.notFoundTitle}
+      description={common.notFoundDescription}
+      action={{ label: common.backHome, href: "/" }}
     />
   )
 }
 
 export function MaintenanceState() {
+  const { common } = useDocumentMessages()
   return (
     <StateLayout
       icon={<AlertTriangle className="size-5" aria-hidden="true" />}
-      title="Сервис временно недоступен"
-      description="Мы уже работаем над восстановлением. Попробуйте вернуться немного позже."
+      title={common.maintenanceTitle}
+      description={common.maintenanceDescription}
     />
   )
 }
 
 export function OfflineState({ onRetry }: { onRetry?: () => void }) {
+  const { common } = useDocumentMessages()
   return (
     <StateLayout
       icon={<WifiOff className="size-5" aria-hidden="true" />}
-      title="Нет подключения к интернету"
-      description="Проверьте соединение и попробуйте ещё раз."
-      action={onRetry ? { label: "Попробовать снова", onClick: onRetry } : undefined}
+      title={common.offlineTitle}
+      description={common.offlineDescription}
+      action={onRetry ? { label: common.retry, onClick: onRetry } : undefined}
     />
   )
 }

@@ -1,5 +1,7 @@
 import type { ReactNode } from "react"
 
+import type { Locale } from "@/i18n/config"
+
 export function AdminPage({
   title,
   description,
@@ -20,9 +22,9 @@ export function AdminPage({
   )
 }
 
-export function formatDate(value: string | null | undefined) {
+export function formatDate(value: string | null | undefined, locale: Locale = "ru") {
   return value
-    ? new Intl.DateTimeFormat("ru-RU", {
+    ? new Intl.DateTimeFormat(locale === "ru" ? "ru-RU" : "en-US", {
         dateStyle: "medium",
         timeStyle: "short",
         timeZone: "UTC",

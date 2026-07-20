@@ -17,6 +17,21 @@ export interface ProjectInterviewView {
   usedFallback: boolean
 }
 
+export type InterviewActionCode =
+  | "INTERVIEW_PROJECT_UNAVAILABLE"
+  | "INTERVIEW_ANSWER_SAVE_FAILED"
+  | "INTERVIEW_NOT_READY"
+  | "INTERVIEW_DATA_INVALID"
+  | "INTERVIEW_ANSWERS_INVALID"
+  | "AI_USER_DAILY_REQUEST_LIMIT"
+  | "AI_DISABLED"
+  | "AI_INVALID_OUTPUT"
+  | "AI_REQUEST_FAILED"
+  | "INTERVIEW_QUESTIONS_READY"
+  | "INTERVIEW_ANSWERS_SAVED"
+  | "INTERVIEW_PROFILE_READY"
+  | "INTERVIEW_FALLBACK_APPLIED"
+
 export type InterviewActionResult =
-  | { status: "error"; message: string }
-  | { status: "success"; interview: ProjectInterviewView; message?: string }
+  | { status: "error"; code: InterviewActionCode }
+  | { status: "success"; interview: ProjectInterviewView; code: InterviewActionCode }

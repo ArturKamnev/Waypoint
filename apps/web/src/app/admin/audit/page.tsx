@@ -11,13 +11,16 @@ import {
 import { createServiceSupabaseClient } from "@learn2future/database/server"
 
 import { AdminPage, formatDate } from "@/features/admin/components/page"
+import { getMessages } from "@/features/presentation/messages"
+import { getCurrentLocale } from "@/i18n/server"
 
 export default async function AdminAuditPage({
   searchParams,
 }: {
   searchParams: Promise<{ q?: string }>
 }) {
-  const params = await searchParams
+  const [params, locale] = await Promise.all([searchParams, getCurrentLocale()])
+  const { admin: copy } = getMessages(locale)
   const db = createServiceSupabaseClient()
   let query = db
     .from("admin_audit_logs")
@@ -34,31 +37,27 @@ export default async function AdminAuditPage({
   if (error) throw error
   return (
     <AdminPage
-      title="Журнал действий"
-      description="Журнал неизменяем через интерфейс; снимки до/после проходят редактирование секретов."
+      title={copy.audit}
+      description={copy.auditDescription}
     >
-      <form className="flex gap-2" aria-label="Поиск по журналу действий">
+      <form className="flex gap-2" aria-label={copy.auditSearch}>
         <label htmlFor="audit-search" className="sr-only">
-          Поиск по журналу действий
+          {copy.auditSearch}
         </label>
         <Input
           id="audit-search"
           name="q"
           defaultValue={params.q}
-          placeholder="Идентификатор, действие или сущность"
+          placeholder={copy.auditPlaceholder}
           className="max-w-sm"
         />
-        <Button type="submit">Найти</Button>
+        <Button type="submit">{copy.find}</Button>
       </form>
       <div className="overflow-x-auto border-y border-border/70">
         <Table>
           <TableHeader className="sticky top-0 bg-background">
             <TableRow>
-              <TableHead>Дата</TableHead>
-              <TableHead>Действие</TableHead>
-              <TableHead>Сущность</TableHead>
-              <TableHead>Причина</TableHead>
-              <TableHead>Идентификатор запроса</TableHead>
+              <TableHead>{copy.date}</TableHead><TableHead>{copy.action}</TableHead><TableHead>{copy.entity}</TableHead><TableHead>{copy.reason}</TableHead><TableHead>{copy.requestId}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -78,7 +77,7 @@ export default async function AdminAuditPage({
             ) : (
               <TableRow>
                 <TableCell colSpan={5} className="py-10 text-center text-muted-foreground">
-                  Административных действий пока нет.
+                  {copy.auditEmpty}
                 </TableCell>
               </TableRow>
             )}

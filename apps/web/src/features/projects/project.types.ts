@@ -1,47 +1,35 @@
 import type { LearningProject } from "@learn2future/database"
 import type { ProjectDirection, ProjectLevel, ProjectStatus } from "@learn2future/core"
+import type { Locale } from "@/i18n"
+import { getLearnerMessages } from "@/i18n/learner"
 
 import { getStatusLabel } from "@/features/presentation/vocabulary"
 
 import type { ProjectFormValues } from "./project.schema"
 
-export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
-  draft: "Черновик",
-  interview: "Уточнение цели",
-  roadmap_review: "Проверка плана",
-  active: "В процессе",
-  paused: "На паузе",
-  completed: "Завершено",
-  archived: "В архиве",
+export const PROJECT_STATUSES = ["draft", "interview", "roadmap_review", "active", "paused", "completed", "archived"] as const satisfies readonly ProjectStatus[]
+export const PROJECT_DIRECTIONS = ["undecided", "python", "python_backend", "web_development"] as const satisfies readonly ProjectDirection[]
+export const PROJECT_LEVELS = ["beginner", "foundations", "small_projects"] as const satisfies readonly ProjectLevel[]
+
+export function getProjectStatusLabel(status: string, locale: Locale = "ru") {
+  return getStatusLabel(status, locale)
 }
 
-export const PROJECT_DIRECTION_LABELS: Record<ProjectDirection, string> = {
-  undecided: "Определим позже",
-  python: "Python",
-  python_backend: "Python Backend",
-  web_development: "Веб-разработка",
-}
-
-export const PROJECT_LEVEL_LABELS: Record<ProjectLevel, string> = {
-  beginner: "Начинаю с нуля",
-  foundations: "Знаю основы",
-  small_projects: "Делал небольшие проекты",
-}
-
-export function getProjectStatusLabel(status: string) {
-  return PROJECT_STATUS_LABELS[status as ProjectStatus] ?? getStatusLabel(status)
-}
-
-export function getProjectDirectionLabel(direction: string | null) {
+export function getProjectDirectionLabel(direction: string | null, locale: Locale = "ru") {
+  const copy = getLearnerMessages(locale).project
+  if (!direction) return copy.unavailable
+  if (direction === "web_development") return copy.directionWeb
+  if (direction === "undecided") return copy.directionUndecided
   return direction
-    ? (PROJECT_DIRECTION_LABELS[direction as ProjectDirection] ?? "Направление уточняется")
-    : "Не указано"
 }
 
-export function getProjectLevelLabel(level: string | null) {
+export function getProjectLevelLabel(level: string | null, locale: Locale = "ru") {
+  const copy = getLearnerMessages(locale).project
+  if (!level) return copy.unavailable
+  if (level === "beginner") return copy.levelBeginner
+  if (level === "foundations") return copy.levelFoundations
+  if (level === "small_projects") return copy.levelSmallProjects
   return level
-    ? (PROJECT_LEVEL_LABELS[level as ProjectLevel] ?? "Уровень уточняется")
-    : "Не указано"
 }
 
 export function projectToFormValues(project: LearningProject): ProjectFormValues {
@@ -54,8 +42,8 @@ export function projectToFormValues(project: LearningProject): ProjectFormValues
   }
 }
 
-export function formatProjectDate(value: string) {
-  return new Intl.DateTimeFormat("ru-RU", {
+export function formatProjectDate(value: string, locale: Locale = "ru") {
+  return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "ru-RU", {
     day: "numeric",
     month: "short",
     year: "numeric",

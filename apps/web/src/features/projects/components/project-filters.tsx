@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 
 import type { Locale } from "@/features/presentation/locale"
 import { getMessages } from "@/features/presentation/messages"
-import { PROJECT_STATUS_LABELS } from "../project.types"
+import { PROJECT_STATUSES, getProjectStatusLabel } from "../project.types"
 
 export function ProjectFilters({ initialQuery, initialStatus, locale }: { initialQuery: string; initialStatus: string; locale: Locale }) {
   const router = useRouter()
@@ -39,7 +39,7 @@ export function ProjectFilters({ initialQuery, initialStatus, locale }: { initia
         <SelectTrigger aria-label={copy.statusFilter} className="w-full sm:w-52"><SelectValue /></SelectTrigger>
         <SelectContent>
           <SelectItem value="all">{copy.allStatuses}</SelectItem>
-          {Object.entries(PROJECT_STATUS_LABELS).map(([value, label]) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+          {PROJECT_STATUSES.map((value) => <SelectItem key={value} value={value}>{getProjectStatusLabel(value, locale)}</SelectItem>)}
         </SelectContent>
       </Select>
       <Button type="submit" variant="outline">{copy.searchAction}</Button>

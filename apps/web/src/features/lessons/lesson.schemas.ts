@@ -56,7 +56,7 @@ export const lessonOutputSchema = z
       ids.add(question.id)
     }
   })
-export const lessonNodeIdSchema = z.uuid("Некорректный идентификатор темы.")
+export const lessonNodeIdSchema = z.uuid()
 export const lessonRegenerationReasonSchema = z.enum([
   "too_difficult",
   "too_easy",

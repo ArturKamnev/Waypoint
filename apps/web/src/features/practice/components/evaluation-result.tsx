@@ -7,16 +7,21 @@ import {
   AccordionTrigger,
 } from "@learn2future/ui/components/ui/accordion"
 import { Progress } from "@learn2future/ui/components/ui/progress"
+import type { Locale } from "@/i18n"
+import { getLearnerMessages } from "@/i18n/learner"
 
 import type { EvaluationView, PracticeTaskView } from "../practice.types"
 
 export function EvaluationResult({
   evaluation,
   task,
+  locale,
 }: {
   evaluation: EvaluationView
   task: PracticeTaskView
+  locale: Locale
 }) {
+  const copy = getLearnerMessages(locale).practice
   const passed = evaluation.status === "passed"
   return (
     <section className="border-t border-border/70 pt-7" aria-live="polite">
@@ -28,33 +33,33 @@ export function EvaluationResult({
             ) : (
               <CircleAlert className="size-5 text-warning" aria-hidden="true" />
             )}
-            Результат проверки
+            {copy.result}
           </h2>
           <span className="text-sm text-muted-foreground">
-            {passed ? "Тема пройдена" : "Можно улучшить ответ"}
+            {passed ? copy.passed : copy.improve}
           </span>
         </div>
         <div className="space-y-2">
           <div className="flex justify-between text-sm">
-            <span className="text-muted-foreground">Ваш результат</span>
+            <span className="text-muted-foreground">{copy.score}</span>
             <span className="font-semibold">
-              {evaluation.score} из 100 · проходной {task.passingScore}
+              {evaluation.score} / 100 · {task.passingScore}
             </span>
           </div>
-          <Progress value={evaluation.score} aria-label={`Оценка ${evaluation.score} из 100`} />
+          <Progress value={evaluation.score} aria-label={`${copy.score}: ${evaluation.score} / 100`} />
         </div>
       </div>
       <div className="mt-6 space-y-5">
         <p className="leading-7">{evaluation.feedback.feedback}</p>
         {evaluation.feedback.strengths.length > 0 ? (
-          <ResultList title="Сильные стороны" values={evaluation.feedback.strengths} />
+          <ResultList title={copy.strengths} values={evaluation.feedback.strengths} />
         ) : null}
         {evaluation.feedback.mistakes.length > 0 ? (
-          <ResultList title="Что исправить" values={evaluation.feedback.mistakes} />
+          <ResultList title={copy.mistakes} values={evaluation.feedback.mistakes} />
         ) : null}
         <Accordion type="single" collapsible className="w-full border-y border-border/70">
           <AccordionItem value="criteria" className="border-none">
-            <AccordionTrigger>Результаты по критериям</AccordionTrigger>
+            <AccordionTrigger>{copy.criterionResults}</AccordionTrigger>
             <AccordionContent className="space-y-3 pb-4">
               {evaluation.feedback.criteriaResults.map((criterion) => (
                 <div
@@ -63,7 +68,7 @@ export function EvaluationResult({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                     <span className="font-medium">
-                      {criterion.passed ? "Критерий выполнен" : "Критерий требует доработки"}
+                      {criterion.passed ? copy.criterionPassed : copy.criterionRevision}
                     </span>
                     <span className="text-muted-foreground">
                       {criterion.score}/{criterion.maxScore}
@@ -78,10 +83,10 @@ export function EvaluationResult({
           </AccordionItem>
         </Accordion>
         <div className="border-l-2 border-primary bg-muted/40 px-4 py-3">
-          <h3 className="font-medium">Следующее действие</h3>
+          <h3 className="font-medium">{copy.nextAction}</h3>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">
             {evaluation.feedback.nextAction}
-            {passed && evaluation.unlockApplied ? " Следующие доступные темы уже открыты." : ""}
+            {passed && evaluation.unlockApplied ? ` ${copy.unlocked}` : ""}
           </p>
         </div>
       </div>

@@ -250,6 +250,7 @@ export type Database = {
       evaluation_runs: {
         Row: {
           ai_request_id: string | null
+          content_locale: string | null
           confidence: number
           created_at: string
           criteria_results: Json
@@ -267,6 +268,7 @@ export type Database = {
         }
         Insert: {
           ai_request_id?: string | null
+          content_locale?: string | null
           confidence: number
           created_at?: string
           criteria_results?: Json
@@ -284,6 +286,7 @@ export type Database = {
         }
         Update: {
           ai_request_id?: string | null
+          content_locale?: string | null
           confidence?: number
           created_at?: string
           criteria_results?: Json
@@ -424,6 +427,7 @@ export type Database = {
       lessons: {
         Row: {
           ai_request_id: string
+          content_locale: string | null
           content: Json
           created_at: string
           failure_code: string | null
@@ -445,6 +449,7 @@ export type Database = {
         }
         Insert: {
           ai_request_id: string
+          content_locale?: string | null
           content?: Json
           created_at?: string
           failure_code?: string | null
@@ -466,6 +471,7 @@ export type Database = {
         }
         Update: {
           ai_request_id?: string
+          content_locale?: string | null
           content?: Json
           created_at?: string
           failure_code?: string | null
@@ -769,6 +775,7 @@ export type Database = {
       project_interviews: {
         Row: {
           answers: Json
+          content_locale: string | null
           actual_model: string | null
           attempt_count: number
           completed_at: string | null
@@ -789,6 +796,7 @@ export type Database = {
         }
         Insert: {
           answers?: Json
+          content_locale?: string | null
           actual_model?: string | null
           attempt_count?: number
           completed_at?: string | null
@@ -809,6 +817,7 @@ export type Database = {
         }
         Update: {
           answers?: Json
+          content_locale?: string | null
           actual_model?: string | null
           attempt_count?: number
           completed_at?: string | null

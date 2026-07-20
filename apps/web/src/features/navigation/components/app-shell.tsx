@@ -47,8 +47,8 @@ import {
 import { cn } from "@learn2future/ui/lib/utils"
 
 import { signOutAction } from "@/features/auth/actions"
-import { LocaleSwitcher } from "@/features/presentation/components/locale-switcher"
-import type { Locale } from "@/features/presentation/locale"
+import { LanguageSwitcher } from "@/features/presentation/components/locale-switcher"
+import { getMessages, type Locale } from "@/i18n"
 
 import { ThemeSwitcher } from "./theme-switcher"
 import { WaypointLogo } from "./waypoint-logo"
@@ -64,49 +64,6 @@ interface AppShellProps {
 }
 
 type NavigationItem = { href: string; label: string; icon: LucideIcon }
-
-const shellCopy = {
-  ru: {
-    home: "Главная",
-    learning: "Моё обучение",
-    route: "Учебный маршрут",
-    current: "Текущая тема",
-    progress: "Прогресс",
-    navigation: "Основная навигация",
-    expand: "Развернуть меню",
-    collapse: "Свернуть меню",
-    userMenu: "Открыть меню пользователя",
-    profile: "Профиль",
-    settings: "Настройки",
-    admin: "Административная панель",
-    signOut: "Выйти",
-    newDirection: "Новое направление",
-    additionalNavigation: "Дополнительная навигация",
-    skipToContent: "Перейти к содержанию",
-    openNavigation: "Открыть навигацию",
-    homeLink: "Waypoint: перейти на главную",
-  },
-  en: {
-    home: "Home",
-    learning: "My learning",
-    route: "Learning route",
-    current: "Current topic",
-    progress: "Progress",
-    navigation: "Main navigation",
-    expand: "Expand menu",
-    collapse: "Collapse menu",
-    userMenu: "Open user menu",
-    profile: "Profile",
-    settings: "Settings",
-    admin: "Admin center",
-    signOut: "Sign out",
-    newDirection: "New direction",
-    additionalNavigation: "Additional navigation",
-    skipToContent: "Skip to content",
-    openNavigation: "Open navigation",
-    homeLink: "Waypoint: go to home",
-  },
-} as const satisfies Record<Locale, Record<string, string>>
 
 function CollapsedTooltip({
   label,
@@ -221,7 +178,8 @@ function SidebarToggle({
   locale: Locale
   onToggle: () => void
 }) {
-  const label = collapsed ? shellCopy[locale].expand : shellCopy[locale].collapse
+  const copy = getMessages(locale).nav
+  const label = collapsed ? copy.expand : copy.collapse
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -253,7 +211,7 @@ function Navigation({
   project?: AppShellProps["project"]
 }) {
   const pathname = usePathname()
-  const copy = shellCopy[locale]
+  const copy = getMessages(locale).nav
   const navigation: NavigationItem[] = [
     ...[
       { href: "/dashboard", label: copy.home, icon: House },
@@ -311,6 +269,8 @@ function UserMenu({
   collapsed = false,
   locale,
 }: Omit<AppShellProps, "children"> & { collapsed?: boolean }) {
+  const copy = getMessages(locale).nav
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -320,7 +280,7 @@ function UserMenu({
             "flex h-10 w-full items-center rounded-md text-left transition-colors duration-200 hover:bg-sidebar-accent",
             collapsed ? "mx-auto w-10 justify-center p-0" : "justify-start gap-2 p-0",
           )}
-          aria-label={shellCopy[locale].userMenu}
+          aria-label={copy.userMenu}
           data-testid="sidebar-user-menu"
         >
           <SidebarIconSlot>
@@ -347,27 +307,28 @@ function UserMenu({
         <DropdownMenuItem asChild className="h-[38px] px-2">
           <Link href="/settings/profile">
             <UserRound className="size-[17px]" aria-hidden="true" />
-            {shellCopy[locale].profile}
+            {copy.profile}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild className="h-[38px] px-2">
           <Link href="/settings/profile">
             <Settings className="size-[17px]" aria-hidden="true" />
-            {shellCopy[locale].settings}
+            {copy.settings}
           </Link>
         </DropdownMenuItem>
         <div className="px-1 py-1">
-          <LocaleSwitcher locale={locale} />
+          <LanguageSwitcher locale={locale} />
           <ThemeSwitcher
             className="h-[38px] w-full justify-start px-2 [&_svg]:size-[17px]"
             showLabel
+            locale={locale}
           />
         </div>
         {canOpenAdmin ? (
           <DropdownMenuItem asChild className="h-[38px] px-2">
             <Link href="/admin">
               <Shield className="size-[17px]" aria-hidden="true" />
-              {shellCopy[locale].admin}
+              {copy.admin}
             </Link>
           </DropdownMenuItem>
         ) : null}
@@ -376,7 +337,7 @@ function UserMenu({
           <DropdownMenuItem asChild className="h-[38px] px-2">
             <button type="submit" className="w-full">
               <LogOut className="size-[17px]" aria-hidden="true" />
-              {shellCopy[locale].signOut}
+              {copy.signOut}
             </button>
           </DropdownMenuItem>
         </form>
@@ -396,6 +357,7 @@ export function AppShell({
 }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(initialCollapsed)
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false)
+  const copy = getMessages(locale).nav
 
   function toggleSidebar() {
     const nextCollapsed = !collapsed
@@ -433,7 +395,7 @@ export function AppShell({
                 "flex items-center rounded-md focus-visible:ring-2 focus-visible:ring-ring",
                 collapsed ? "size-10 justify-center" : "gap-2",
               )}
-              aria-label={shellCopy[locale].homeLink}
+              aria-label={copy.homeLink}
               data-testid="sidebar-logo"
             >
               <WaypointLogo size="sidebar" markOnly priority />
@@ -448,7 +410,7 @@ export function AppShell({
           <div className={cn("shrink-0", collapsed ? "px-0" : "px-2")}>
             <SidebarItem
               icon={Plus}
-              label={shellCopy[locale].newDirection}
+              label={copy.newDirection}
               href="/projects/new"
               collapsed={collapsed}
               variant="primary"
@@ -461,18 +423,18 @@ export function AppShell({
           <div className="flex-1" aria-hidden="true" />
           <nav
             className={cn("shrink-0", collapsed ? "px-0" : "px-2")}
-            aria-label={shellCopy[locale].additionalNavigation}
+            aria-label={copy.additionalNavigation}
           >
             <SidebarItem
               icon={Settings}
-              label={shellCopy[locale].settings}
+              label={copy.settings}
               href="/settings/profile"
               active={usePathname() === "/settings/profile"}
               collapsed={collapsed}
             />
           </nav>
           <footer className={cn("shrink-0 pb-3 pt-1", collapsed ? "px-0" : "px-2")}>
-            <CollapsedTooltip label={shellCopy[locale].userMenu} enabled={collapsed}>
+            <CollapsedTooltip label={copy.userMenu} enabled={collapsed}>
               <UserMenu
                 displayName={displayName}
                 email={email}
@@ -488,12 +450,12 @@ export function AppShell({
             href="#main-content"
             className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
           >
-            {shellCopy[locale].skipToContent}
+            {copy.skipToContent}
           </a>
           <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border/70 bg-background px-4 sm:px-6 md:hidden">
             <Sheet open={mobileNavigationOpen} onOpenChange={setMobileNavigationOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label={shellCopy[locale].openNavigation}>
+                <Button variant="ghost" size="icon" aria-label={copy.openNavigation}>
                   <Menu className="size-[18px]" aria-hidden="true" />
                 </Button>
               </SheetTrigger>
@@ -508,7 +470,7 @@ export function AppShell({
                 <div className="space-y-4 px-3 pt-3">
                   <SidebarItem
                     icon={Plus}
-                    label={shellCopy[locale].newDirection}
+                    label={copy.newDirection}
                     href="/projects/new"
                     variant="primary"
                     onClick={() => setMobileNavigationOpen(false)}
@@ -522,7 +484,7 @@ export function AppShell({
                 <div className="mt-auto border-t border-border/70 p-3">
                   <SidebarItem
                     icon={Settings}
-                    label={shellCopy[locale].settings}
+                    label={copy.settings}
                     href="/settings/profile"
                     onClick={() => setMobileNavigationOpen(false)}
                   />
@@ -538,7 +500,7 @@ export function AppShell({
             <Link
               href="/dashboard"
               className="flex items-center gap-2"
-              aria-label={shellCopy[locale].homeLink}
+              aria-label={copy.homeLink}
             >
               <WaypointLogo size="sidebar" markOnly priority />
               <span className="text-[15px] font-semibold tracking-tight">Waypoint</span>

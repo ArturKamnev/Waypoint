@@ -2,6 +2,7 @@ import "server-only"
 
 import { getLatestRoadmapForProject, getLearningProject, getProjectInterview, listRoadmapNodes } from "@learn2future/database"
 import { createServerSupabaseClient } from "@learn2future/database/server"
+import { getCurrentLocale } from "@/i18n/server"
 
 export { resolveProjectNextAction, type ProjectNextAction, type ProjectNextActionKind } from "./next-action-resolver"
 import { resolveProjectNextAction, type ProjectNextAction } from "./next-action-resolver"
@@ -13,5 +14,5 @@ export async function getProjectNextAction(projectId: string, userId: string): P
   if (!project) return null
   const [{ data: interview }, { data: roadmap }] = await Promise.all([getProjectInterview(supabase, userId, project.id), getLatestRoadmapForProject(supabase, userId, project.id)])
   const { data: nodes } = roadmap ? await listRoadmapNodes(supabase, roadmap.id) : { data: [] }
-  return resolveProjectNextAction(project.id, interview, roadmap, nodes ?? [])
+  return resolveProjectNextAction(project.id, interview, roadmap, nodes ?? [], await getCurrentLocale())
 }

@@ -1,6 +1,7 @@
 import type { Locale } from "@/features/presentation/locale"
 
 export type DemoFixture = {
+  navigationLabel: string
   navigation: readonly {
     id: "overview" | "path" | "lesson" | "practice" | "evaluation"
     label: string
@@ -66,6 +67,7 @@ export type DemoFixture = {
 
 export const demoFixtures: Record<Locale, DemoFixture> = {
   en: {
+    navigationLabel: "Demo navigation",
     navigation: [
       { id: "overview", label: "Overview" },
       { id: "path", label: "Learning path" },
@@ -237,6 +239,7 @@ export const demoFixtures: Record<Locale, DemoFixture> = {
     footer: "Prepared for Build Week · no account, database reads, or AI requests in this demo.",
   },
   ru: {
+    navigationLabel: "Навигация по демо",
     navigation: [
       { id: "overview", label: "Обзор" },
       { id: "path", label: "Маршрут" },

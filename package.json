@@ -17,6 +17,7 @@
     "test:e2e": "pnpm --filter @learn2future/web test:e2e",
     "test:auth": "node scripts/run-auth-e2e.mjs",
     "test:rls": "supabase test db",
+    "i18n:check": "node --experimental-strip-types scripts/check-i18n.ts",
     "supabase:start": "supabase start",
     "supabase:stop": "supabase stop",
     "supabase:reset": "supabase db reset",

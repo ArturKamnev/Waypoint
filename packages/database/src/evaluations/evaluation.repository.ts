@@ -5,7 +5,7 @@ import type { Database, Evaluation, EvaluationRun, Json } from "../types"
 const evaluationColumns =
   "id, submission_id, primary_run_id, secondary_run_id, final_status, final_score, final_feedback, unlock_applied, review_reason, created_at, updated_at" as const
 const runColumns =
-  "id, submission_id, user_id, evaluator_type, provider, model, status, criteria_results, tool_results, score, confidence, feedback, requires_secondary_review, ai_request_id, created_at" as const
+  "id, submission_id, user_id, evaluator_type, provider, model, status, criteria_results, tool_results, score, confidence, feedback, requires_secondary_review, ai_request_id, content_locale, created_at" as const
 
 export async function getEvaluationForSubmission(
   client: SupabaseClient<Database>,
@@ -58,6 +58,7 @@ export async function createEvaluationRunFromServer(
     feedback: Json
     requiresSecondaryReview: boolean
     aiRequestId: string | null
+    contentLocale: "ru" | "en"
   },
 ) {
   return client
@@ -76,6 +77,7 @@ export async function createEvaluationRunFromServer(
       feedback: input.feedback,
       requires_secondary_review: input.requiresSecondaryReview,
       ai_request_id: input.aiRequestId,
+      content_locale: input.contentLocale,
     })
     .select(runColumns)
     .single<EvaluationRun>()

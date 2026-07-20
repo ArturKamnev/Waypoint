@@ -16,12 +16,17 @@ import {
   type ProjectStatus,
 } from "@learn2future/core"
 
-import { getProjectErrorMessage } from "./project.errors"
 import { projectFormSchema, projectIdSchema } from "./project.schema"
 import { toLearningProjectInput } from "./project.service"
 
+export type ProjectActionCode =
+  | "PROJECT_VALIDATION_FAILED" | "AUTH_SESSION_EXPIRED" | "PROJECT_CREATE_FAILED"
+  | "PROJECT_NOT_FOUND" | "PROJECT_ID_INVALID" | "PROJECT_STATE_FAILED"
+  | "PROJECT_CREATED" | "PROJECT_UPDATED" | "PROJECT_PAUSED" | "PROJECT_ARCHIVED"
+  | "PROJECT_RESTORED" | "PROJECT_DELETED"
 export type ProjectActionResult =
-  { status: "error"; message: string } | { status: "success"; message: string; projectId?: string }
+  | { status: "error"; code: ProjectActionCode }
+  | { status: "success"; code: ProjectActionCode; projectId?: string }
 
 async function getActionUser() {
   const supabase = await createServerSupabaseClient()
@@ -44,20 +49,20 @@ function revalidateProjectPages(projectId?: string) {
 
 export async function createProjectAction(input: unknown): Promise<ProjectActionResult> {
   const parsed = projectFormSchema.safeParse(input)
-  if (!parsed.success) return { status: "error", message: "Проверьте заполненные поля проекта." }
+  if (!parsed.success) return { status: "error", code: "PROJECT_VALIDATION_FAILED" }
 
   const { supabase, user } = await getActionUser()
-  if (!user) return { status: "error", message: "Сессия истекла. Войдите снова." }
+  if (!user) return { status: "error", code: "AUTH_SESSION_EXPIRED" }
 
   const { data, error } = await createLearningProject(
     supabase,
     user.id,
     toLearningProjectInput(parsed.data),
   )
-  if (error || !data) return { status: "error", message: getProjectErrorMessage(error) }
+  if (error || !data) return { status: "error", code: "PROJECT_CREATE_FAILED" }
 
   revalidateProjectPages(data.id)
-  return { status: "success", message: "Проект создан.", projectId: data.id }
+  return { status: "success", code: "PROJECT_CREATED", projectId: data.id }
 }
 
 export async function updateProjectAction(
@@ -67,10 +72,10 @@ export async function updateProjectAction(
   const parsedId = projectIdSchema.safeParse(projectId)
   const parsed = projectFormSchema.safeParse(input)
   if (!parsedId.success || !parsed.success)
-    return { status: "error", message: "Проверьте заполненные поля проекта." }
+    return { status: "error", code: "PROJECT_VALIDATION_FAILED" }
 
   const { supabase, user } = await getActionUser()
-  if (!user) return { status: "error", message: "Сессия истекла. Войдите снова." }
+  if (!user) return { status: "error", code: "AUTH_SESSION_EXPIRED" }
 
   const { data, error } = await updateLearningProject(
     supabase,
@@ -78,10 +83,10 @@ export async function updateProjectAction(
     parsedId.data,
     toLearningProjectInput(parsed.data),
   )
-  if (error || !data) return { status: "error", message: "Проект не найден или недоступен." }
+  if (error || !data) return { status: "error", code: "PROJECT_NOT_FOUND" }
 
   revalidateProjectPages(data.id)
-  return { status: "success", message: "Изменения сохранены.", projectId: data.id }
+  return { status: "success", code: "PROJECT_UPDATED", projectId: data.id }
 }
 
 async function changeProjectState(
@@ -89,17 +94,17 @@ async function changeProjectState(
   action: "pause" | "archive" | "restore" | "delete",
 ): Promise<ProjectActionResult> {
   const parsedId = projectIdSchema.safeParse(projectId)
-  if (!parsedId.success) return { status: "error", message: "Некорректный идентификатор проекта." }
+  if (!parsedId.success) return { status: "error", code: "PROJECT_ID_INVALID" }
 
   const { supabase, user } = await getActionUser()
-  if (!user) return { status: "error", message: "Сессия истекла. Войдите снова." }
+  if (!user) return { status: "error", code: "AUTH_SESSION_EXPIRED" }
 
   const { data: project, error: findError } = await getLearningProject(
     supabase,
     user.id,
     parsedId.data,
   )
-  if (findError || !project) return { status: "error", message: "Проект не найден или недоступен." }
+  if (findError || !project) return { status: "error", code: "PROJECT_NOT_FOUND" }
 
   try {
     const status = project.status as ProjectStatus
@@ -120,23 +125,16 @@ async function changeProjectState(
       values,
     )
     if (error || !data)
-      return { status: "error", message: "Не удалось изменить состояние проекта." }
+      return { status: "error", code: "PROJECT_STATE_FAILED" }
 
     revalidateProjectPages(data.id)
     return {
       status: "success",
       projectId: data.id,
-      message:
-        action === "pause"
-          ? "Проект поставлен на паузу."
-          : action === "archive"
-            ? "Проект перемещён в архив."
-            : action === "restore"
-              ? "Проект восстановлен как черновик."
-              : "Проект удалён.",
+      code: action === "pause" ? "PROJECT_PAUSED" : action === "archive" ? "PROJECT_ARCHIVED" : action === "restore" ? "PROJECT_RESTORED" : "PROJECT_DELETED",
     }
-  } catch (error) {
-    return { status: "error", message: getProjectErrorMessage(error) }
+  } catch {
+    return { status: "error", code: "PROJECT_STATE_FAILED" }
   }
 }
 

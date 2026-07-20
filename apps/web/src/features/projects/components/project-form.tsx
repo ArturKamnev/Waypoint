@@ -27,12 +27,15 @@ import { Textarea } from "@learn2future/ui/components/ui/textarea"
 
 import { createProjectAction, updateProjectAction } from "../actions"
 import { projectFormSchema, type ProjectFormValues } from "../project.schema"
-import { PROJECT_DIRECTION_LABELS, PROJECT_LEVEL_LABELS } from "../project.types"
+import { PROJECT_DIRECTIONS, PROJECT_LEVELS } from "../project.types"
+import type { Locale } from "@/i18n"
+import { getLearnerMessages } from "@/i18n/learner"
 
 interface ProjectFormProps {
   initialValues?: ProjectFormValues
   projectId?: string
   onSuccess?: () => void
+  locale: Locale
 }
 const defaultValues: ProjectFormValues = {
   title: "",
@@ -46,21 +49,36 @@ export function ProjectForm({
   initialValues = defaultValues,
   projectId,
   onSuccess,
+  locale,
 }: ProjectFormProps) {
+  const copy = getLearnerMessages(locale).project
+  const errors = getLearnerMessages(locale).errors
   const router = useRouter()
   const form = useForm<ProjectFormValues>({
     resolver: zodResolver(projectFormSchema),
     defaultValues: initialValues,
   })
+  function validationMessage(code: string | undefined) {
+    const messages = {
+      PROJECT_TITLE_TOO_SHORT: copy.titleTooShort,
+      PROJECT_TITLE_TOO_LONG: copy.titleTooLong,
+      PROJECT_GOAL_TOO_SHORT: copy.goalTooShort,
+      PROJECT_GOAL_TOO_LONG: copy.goalTooLong,
+      PROJECT_HOURS_INTEGER: copy.hoursInteger,
+      PROJECT_HOURS_TOO_LOW: copy.hoursTooLow,
+      PROJECT_HOURS_TOO_HIGH: copy.hoursTooHigh,
+    } as const
+    return code && code in messages ? messages[code as keyof typeof messages] : errors.validation
+  }
   async function onSubmit(values: ProjectFormValues) {
     const result = projectId
       ? await updateProjectAction(projectId, values)
       : await createProjectAction(values)
     if (result.status === "error") {
-      toast.error(result.message)
+      toast.error(errors[result.code === "AUTH_SESSION_EXPIRED" ? "session" : result.code === "PROJECT_VALIDATION_FAILED" ? "validation" : "saveFailed"])
       return
     }
-    toast.success(result.message)
+    toast.success(errors[result.code === "PROJECT_CREATED" ? "projectCreated" : "projectUpdated"])
     onSuccess?.()
     if (result.projectId && !projectId) router.push(`/projects/${result.projectId}/setup`)
     else router.refresh()
@@ -71,33 +89,33 @@ export function ProjectForm({
         <FormField
           control={form.control}
           name="title"
-          render={({ field }) => (
+          render={({ field, fieldState }) => (
             <FormItem>
-              <FormLabel>Название направления</FormLabel>
+              <FormLabel>{copy.title}</FormLabel>
               <FormControl>
-                <Input placeholder="Например, Python для веб-разработки" autoFocus {...field} />
+                <Input placeholder={copy.titlePlaceholder} autoFocus {...field} />
               </FormControl>
-              <FormMessage />
+              {fieldState.error ? <FormMessage>{validationMessage(fieldState.error.message)}</FormMessage> : null}
             </FormItem>
           )}
         />
         <FormField
           control={form.control}
           name="rawGoal"
-          render={({ field }) => (
+          render={({ field, fieldState }) => (
             <FormItem>
-              <FormLabel>Чему хотите научиться?</FormLabel>
+              <FormLabel>{copy.goal}</FormLabel>
               <FormControl>
                 <Textarea
                   className="min-h-32"
-                  placeholder="Опишите желаемый результат и зачем он вам нужен."
+                  placeholder={copy.goalPlaceholder}
                   {...field}
                 />
               </FormControl>
               <FormDescription>
-                От 10 до 1000 символов. Сначала сохраним цель, затем уточним детали маршрута.
+                {copy.goalHint}
               </FormDescription>
-              <FormMessage />
+              {fieldState.error ? <FormMessage>{validationMessage(fieldState.error.message)}</FormMessage> : null}
             </FormItem>
           )}
         />
@@ -105,9 +123,9 @@ export function ProjectForm({
           <FormField
             control={form.control}
             name="direction"
-            render={({ field }) => (
+            render={({ field, fieldState }) => (
               <FormItem>
-                <FormLabel>Направление</FormLabel>
+                <FormLabel>{copy.direction}</FormLabel>
                 <Select onValueChange={field.onChange} value={field.value}>
                   <FormControl>
                     <SelectTrigger>
@@ -115,23 +133,23 @@ export function ProjectForm({
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent>
-                    {Object.entries(PROJECT_DIRECTION_LABELS).map(([value, label]) => (
+                    {PROJECT_DIRECTIONS.map((value) => (
                       <SelectItem key={value} value={value}>
-                        {label}
+                        {value === "undecided" ? copy.directionUndecided : value === "web_development" ? copy.directionWeb : value}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-                <FormMessage />
+                {fieldState.error ? <FormMessage>{validationMessage(fieldState.error.message)}</FormMessage> : null}
               </FormItem>
             )}
           />
           <FormField
             control={form.control}
             name="currentLevel"
-            render={({ field }) => (
+            render={({ field, fieldState }) => (
               <FormItem>
-                <FormLabel>Ваш текущий уровень</FormLabel>
+                <FormLabel>{copy.level}</FormLabel>
                 <Select onValueChange={field.onChange} value={field.value}>
                   <FormControl>
                     <SelectTrigger>
@@ -139,14 +157,14 @@ export function ProjectForm({
                     </SelectTrigger>
                   </FormControl>
                   <SelectContent>
-                    {Object.entries(PROJECT_LEVEL_LABELS).map(([value, label]) => (
+                    {PROJECT_LEVELS.map((value) => (
                       <SelectItem key={value} value={value}>
-                        {label}
+                        {value === "beginner" ? copy.levelBeginner : value === "foundations" ? copy.levelFoundations : copy.levelSmallProjects}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
-                <FormMessage />
+                {fieldState.error ? <FormMessage>{validationMessage(fieldState.error.message)}</FormMessage> : null}
               </FormItem>
             )}
           />
@@ -154,9 +172,9 @@ export function ProjectForm({
         <FormField
           control={form.control}
           name="weeklyHours"
-          render={({ field }) => (
+          render={({ field, fieldState }) => (
             <FormItem className="max-w-xs">
-              <FormLabel>Времени в неделю</FormLabel>
+              <FormLabel>{copy.weeklyHours}</FormLabel>
               <FormControl>
                 <Input
                   type="number"
@@ -167,17 +185,17 @@ export function ProjectForm({
                   onChange={(event) => field.onChange(Number(event.target.value))}
                 />
               </FormControl>
-              <FormDescription>В часах — это поможет подобрать комфортный темп.</FormDescription>
-              <FormMessage />
+              <FormDescription>{copy.weeklyHoursHint}</FormDescription>
+              {fieldState.error ? <FormMessage>{validationMessage(fieldState.error.message)}</FormMessage> : null}
             </FormItem>
           )}
         />
         <Button type="submit" className="min-h-11" disabled={form.formState.isSubmitting}>
           {form.formState.isSubmitting
-            ? "Сохраняем…"
+            ? copy.saving
             : projectId
-              ? "Сохранить изменения"
-              : "Сохранить и продолжить"}
+              ? copy.saveChanges
+              : copy.saveAndContinue}
         </Button>
       </form>
     </Form>

@@ -35,28 +35,66 @@ import {
   MentorGenerationErrorState,
   MentorGenerationState,
 } from "@/components/mentor-generation-state"
+import type { Locale } from "@/i18n"
+import { getLearnerMessages } from "@/i18n/learner"
 
 import { PracticePanel } from "../../practice/components/practice-panel"
 import { ensureLessonAction, regenerateLessonAction } from "../actions"
-import type { LessonActionResult, LessonView } from "../lesson.types"
+import type { LessonActionCode, LessonActionResult, LessonView } from "../lesson.types"
 
 const reasons = [
-  { value: "too_difficult", label: "Слишком сложно" },
-  { value: "too_easy", label: "Слишком просто" },
-  { value: "unclear", label: "Нужно объяснить иначе" },
-  { value: "incorrect", label: "Есть неточность" },
-  { value: "different_example", label: "Нужен другой пример" },
+  { value: "too_difficult", messageKey: "reasonTooDifficult" },
+  { value: "too_easy", messageKey: "reasonTooEasy" },
+  { value: "unclear", messageKey: "reasonUnclear" },
+  { value: "incorrect", messageKey: "reasonIncorrect" },
+  { value: "different_example", messageKey: "reasonDifferentExample" },
 ] as const
+
+type LessonCopy = ReturnType<typeof getLearnerMessages>["lesson"]
+
+function getLessonActionMessage(code: LessonActionCode, copy: LessonCopy) {
+  switch (code) {
+    case "LESSON_NODE_UNAVAILABLE":
+      return copy.nodeUnavailable
+    case "LESSON_GENERATING":
+      return copy.generating
+    case "LESSON_REGENERATION_REASON_INVALID":
+      return copy.regenerationReasonInvalid
+    case "LESSON_NOT_READY":
+      return copy.notReady
+    case "LESSON_REGENERATION_PREPARE_FAILED":
+      return copy.regenerationPrepareFailed
+    case "LESSON_DATA_INVALID":
+      return copy.dataInvalid
+    case "LESSON_FALLBACK_APPLIED":
+      return copy.fallbackApplied
+    case "AI_USER_DAILY_REQUEST_LIMIT":
+      return copy.aiRateLimit
+    case "AI_TIMEOUT":
+      return copy.aiTimeout
+    case "AI_INVALID_OUTPUT":
+      return copy.aiOutputInvalid
+    case "AI_DISABLED":
+      return copy.aiDisabled
+    case "LESSON_GENERATION_FAILED":
+      return copy.generationFailed
+    case "LESSON_REGENERATION_CONFIRMATION_REQUIRED":
+      return copy.updateDescription
+  }
+}
 
 export function LessonWorkspace({
   projectId,
   nodeId,
   nodeTitle,
+  locale,
 }: {
   projectId: string
   nodeId: string
   nodeTitle: string
+  locale: Locale
 }) {
+  const copy = getLearnerMessages(locale).lesson
   const [result, setResult] = useState<LessonActionResult | null>(null)
   const [reason, setReason] = useState<(typeof reasons)[number]["value"]>("unclear")
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -66,10 +104,11 @@ export function LessonWorkspace({
       startTransition(async () => {
         const next = await ensureLessonAction(projectId, nodeId)
         setResult(next)
-        if (next.status === "error") toast.error(next.message)
-        else if (next.status === "ready" && next.message) toast.success(next.message)
+        if (next.status === "error") toast.error(getLessonActionMessage(next.code, copy))
+        else if (next.status === "ready" && next.code)
+          toast.success(getLessonActionMessage(next.code, copy))
       }),
-    [projectId, nodeId],
+    [copy, projectId, nodeId],
   )
 
   useEffect(() => {
@@ -86,8 +125,8 @@ export function LessonWorkspace({
         return
       }
       setResult(next)
-      if (next.status === "ready") toast.success("Материал обновлён.")
-      else if (next.status === "error") toast.error(next.message)
+      if (next.status === "ready") toast.success(copy.updated)
+      else if (next.status === "error") toast.error(getLessonActionMessage(next.code, copy))
     })
   }
 
@@ -96,21 +135,23 @@ export function LessonWorkspace({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button asChild variant="ghost" className="-ml-3">
           <Link href={`/projects/${projectId}/roadmap`}>
-            <ArrowLeft className="size-4" aria-hidden="true" />К учебному маршруту
+            <ArrowLeft className="size-4" aria-hidden="true" />{copy.back}
           </Link>
         </Button>
-        <span className="text-sm text-muted-foreground">Текущая тема: {nodeTitle}</span>
+        <span className="text-sm text-muted-foreground">{copy.current}: {nodeTitle}</span>
       </div>
 
       {!result || result.status === "generating" ? (
         <MentorGenerationState operation="lesson" />
       ) : result.status === "error" ? (
-        <LessonError onRetry={load} pending={pending} />
+        <LessonError copy={copy} onRetry={load} pending={pending} />
       ) : lesson ? (
         <LessonContent
           lesson={lesson}
           projectId={projectId}
           nodeId={nodeId}
+          locale={locale}
+          copy={copy}
           pending={pending}
           onRegenerate={() => regenerate()}
           dialogOpen={dialogOpen}
@@ -131,6 +172,8 @@ function LessonContent({
   lesson,
   projectId,
   nodeId,
+  locale,
+  copy,
   pending,
   onRegenerate,
   dialogOpen,
@@ -142,6 +185,8 @@ function LessonContent({
   lesson: LessonView
   projectId: string
   nodeId: string
+  locale: Locale
+  copy: LessonCopy
   pending: boolean
   onRegenerate: () => void
   dialogOpen: boolean
@@ -170,16 +215,16 @@ function LessonContent({
     <>
       <header className="mx-auto max-w-[50rem] space-y-4">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-sm text-muted-foreground">Урок · текущая тема</span>
+          <span className="text-sm text-muted-foreground">{copy.lesson}</span>
           <Sheet open={tocOpen} onOpenChange={setTocOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="sm" className="lg:hidden">
-                <List aria-hidden="true" /> Содержание
+                <List aria-hidden="true" /> {copy.contents}
               </Button>
             </SheetTrigger>
             <SheetContent side="right">
               <SheetHeader>
-                <SheetTitle>В этом уроке</SheetTitle>
+                <SheetTitle>{copy.inThisLesson}</SheetTitle>
               </SheetHeader>
               <div className="mt-6">{contents}</div>
             </SheetContent>
@@ -191,17 +236,17 @@ function LessonContent({
         <p className="text-pretty text-lg leading-8 text-muted-foreground">{lesson.introduction}</p>
         <div className="max-w-xl space-y-2">
           <div className="flex justify-between text-sm text-muted-foreground">
-            <span>Тема открыта</span>
-            <span>Следующий шаг — задание</span>
+            <span>{copy.opened}</span>
+            <span>{copy.nextPractice}</span>
           </div>
-          <Progress value={50} aria-label="Прогресс по текущей теме" />
+          <Progress value={50} aria-label={copy.progress} />
         </div>
       </header>
 
       <section className="mx-auto max-w-[50rem] border-l-2 border-primary bg-muted/40 px-5 py-4">
-        <h2 className="font-medium">Цель урока</h2>
+        <h2 className="font-medium">{copy.goal}</h2>
         <p className="mt-1 text-sm leading-6 text-muted-foreground">
-          После материала вы сможете применить эти знания в задании.
+          {copy.goalDescription}
         </p>
         <ul className="mt-4 space-y-3">
           {lesson.learningObjectives.map((item) => (
@@ -215,7 +260,7 @@ function LessonContent({
 
       <section
         className="mx-auto grid max-w-[64rem] gap-10 lg:grid-cols-[minmax(0,50rem)_12rem]"
-        aria-label="Содержание урока"
+        aria-label={copy.contents}
       >
         <div className="min-w-0 space-y-8">
           <div className="space-y-5 text-[1rem] leading-8">
@@ -231,14 +276,14 @@ function LessonContent({
 
           {lesson.examples.length > 0 ? (
             <section className="space-y-4">
-              <h2 className="text-xl font-semibold">Примеры</h2>
+              <h2 className="text-xl font-semibold">{copy.examples}</h2>
               {lesson.examples.map((example) => (
                 <article key={example.title} className="border-l-2 border-border pl-5">
                   <h3 className="text-base font-medium">{example.title}</h3>
                   <p className="mt-1 text-sm text-muted-foreground">{example.description}</p>
                   {example.code ? (
                     <div className="mt-3">
-                      <CodeBlock code={example.code} />
+                      <CodeBlock code={example.code} copy={copy} />
                       {example.language ? (
                         <p className="mt-2 text-sm text-muted-foreground">{example.language}</p>
                       ) : null}
@@ -251,7 +296,7 @@ function LessonContent({
 
           {lesson.commonMistakes.length > 0 ? (
             <section className="border-l-2 border-warning bg-muted/40 px-5 py-4">
-              <h2 className="font-medium">Частые ошибки</h2>
+              <h2 className="font-medium">{copy.mistakes}</h2>
               <div className="mt-3">
                 <ul className="list-disc space-y-2 pl-5 text-base leading-7 text-muted-foreground">
                   {lesson.commonMistakes.map((mistake) => (
@@ -264,9 +309,9 @@ function LessonContent({
 
           {lesson.knowledgeCheck.length > 0 ? (
             <section className="border-l-2 border-border bg-muted/40 px-5 py-4">
-              <h2 className="font-medium">Проверьте себя</h2>
+              <h2 className="font-medium">{copy.selfCheck}</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Ответьте мысленно — проверка будет в практическом задании.
+                {copy.selfCheckDescription}
               </p>
               <div className="mt-4 space-y-4">
                 {lesson.knowledgeCheck.map((question, index) => (
@@ -291,26 +336,26 @@ function LessonContent({
           ) : null}
 
           <section className="border-t border-border/70 pt-7">
-            <h2 className="font-medium">Краткий итог</h2>
+            <h2 className="font-medium">{copy.summary}</h2>
             <div className="mt-3">
               <p className="text-base leading-7 text-muted-foreground">{lesson.summary}</p>
             </div>
             <div className="mt-5 flex flex-wrap gap-2">
               <Button asChild>
-                <a href="#practice-title">Перейти к заданию</a>
+                <a href="#practice-title">{copy.goPractice}</a>
               </Button>
               <Button asChild variant="ghost">
-                <Link href={`/projects/${projectId}/roadmap`}>К маршруту</Link>
+                <Link href={`/projects/${projectId}/roadmap`}>{copy.route}</Link>
               </Button>
             </div>
           </section>
 
-          <PracticePanel projectId={projectId} nodeId={nodeId} />
+          <PracticePanel projectId={projectId} nodeId={nodeId} locale={locale} />
         </div>
 
         <aside className="hidden lg:block">
           <div className="sticky top-6 border-l border-border pl-4">
-            <p className="text-sm font-medium">В этом уроке</p>
+            <p className="text-sm font-medium">{copy.inThisLesson}</p>
             <div className="mt-3">{contents}</div>
           </div>
         </aside>
@@ -320,33 +365,33 @@ function LessonContent({
         <DialogTrigger asChild>
           <Button variant="ghost" disabled={pending} onClick={onRegenerate}>
             <RefreshCw className="size-4" aria-hidden="true" />
-            Обновить материал
+            {copy.update}
           </Button>
         </DialogTrigger>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Обновить учебный материал?</DialogTitle>
+            <DialogTitle>{copy.updateTitle}</DialogTitle>
             <DialogDescription>
-              Текущая версия сохранится в архиве, а для темы будет подготовлен новый вариант.
+              {copy.updateDescription}
             </DialogDescription>
           </DialogHeader>
           <Select value={reason} onValueChange={(value) => setReason(value as typeof reason)}>
-            <SelectTrigger aria-label="Причина обновления материала">
+            <SelectTrigger aria-label={copy.updateReason}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {reasons.map((item) => (
                 <SelectItem key={item.value} value={item.value}>
-                  {item.label}
+                  {copy[item.messageKey]}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>
-              Отмена
+              {copy.cancel}
             </Button>
-            <Button onClick={onConfirmed}>Подготовить новый вариант</Button>
+            <Button onClick={onConfirmed}>{copy.newVersion}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -354,7 +399,7 @@ function LessonContent({
   )
 }
 
-function CodeBlock({ code }: { code: string }) {
+function CodeBlock({ code, copy }: { code: string; copy: LessonCopy }) {
   return (
     <div className="relative">
       <pre className="max-w-full overflow-x-auto rounded-lg bg-muted px-4 py-4 pr-12 text-sm leading-6">
@@ -365,9 +410,9 @@ function CodeBlock({ code }: { code: string }) {
         variant="ghost"
         size="icon"
         className="absolute right-2 top-2"
-        aria-label="Скопировать код"
+        aria-label={copy.copyCode}
         onClick={() =>
-          void navigator.clipboard.writeText(code).then(() => toast.success("Код скопирован."))
+          void navigator.clipboard.writeText(code).then(() => toast.success(copy.codeCopied))
         }
       >
         <Clipboard aria-hidden="true" />
@@ -376,10 +421,18 @@ function CodeBlock({ code }: { code: string }) {
   )
 }
 
-function LessonError({ onRetry, pending }: { onRetry: () => void; pending: boolean }) {
+function LessonError({
+  copy,
+  onRetry,
+  pending,
+}: {
+  copy: LessonCopy
+  onRetry: () => void
+  pending: boolean
+}) {
   return (
     <MentorGenerationErrorState
-      title="Не удалось подготовить урок"
+      title={copy.failed}
       onRetry={onRetry}
       pending={pending}
     />

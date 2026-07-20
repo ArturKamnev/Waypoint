@@ -2,7 +2,9 @@
 
 import { useEffect } from "react"
 
-import { LOCALE_COOKIE, localeCookie, type Locale } from "../locale"
+import { setCurrentLocale } from "@/i18n/actions"
+import { setDocumentLocale } from "@/i18n/client"
+import { LOCALE_COOKIE, type Locale } from "@/i18n/config"
 
 /**
  * Persists only an automatic first choice.  A pre-existing user choice is
@@ -15,9 +17,9 @@ export function LocalePreference({ locale }: { locale: Locale }) {
       .some((item) => item.trim().startsWith(`${LOCALE_COOKIE}=`))
 
     if (!hasLocaleCookie) {
-      document.cookie = localeCookie(locale, window.location.protocol === "https:")
+      void setCurrentLocale(locale)
     }
-    document.documentElement.lang = locale
+    setDocumentLocale(locale)
   }, [locale])
 
   return null

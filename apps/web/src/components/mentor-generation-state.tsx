@@ -5,7 +5,7 @@ import { Info, LoaderCircle } from "lucide-react"
 
 import { Button } from "@learn2future/ui/components/ui/button"
 import { cn } from "@learn2future/ui/lib/utils"
-import { AI_DISCLAIMER_COPY } from "@/features/presentation/vocabulary"
+import { useDocumentMessages } from "@/features/presentation/components/use-document-locale"
 
 export type MentorGenerationOperation =
   | "goal"
@@ -18,11 +18,27 @@ export type MentorGenerationOperation =
   | "review"
   | "hint"
 
+type MentorMessageKey = keyof ReturnType<typeof useDocumentMessages>["mentor"]
+
+const generationCopy: Record<MentorGenerationOperation, { title: MentorMessageKey; description: MentorMessageKey }> = {
+  goal: { title: "generationGoalTitle", description: "generationGoalDescription" },
+  interview: { title: "generationInterviewTitle", description: "generationInterviewDescription" },
+  profile: { title: "generationProfileTitle", description: "generationProfileDescription" },
+  roadmap: { title: "generationRoadmapTitle", description: "generationRoadmapDescription" },
+  lesson: { title: "generationLessonTitle", description: "generationLessonDescription" },
+  practice: { title: "generationPracticeTitle", description: "generationPracticeDescription" },
+  evaluation: { title: "generationEvaluationTitle", description: "generationEvaluationDescription" },
+  review: { title: "generationReviewTitle", description: "generationReviewDescription" },
+  hint: { title: "generationHintTitle", description: "generationHintDescription" },
+}
+
 export function AiDisclaimer({ className }: { className?: string }) {
+  const { mentor } = useDocumentMessages()
+
   return (
     <p className={cn("flex min-h-6 items-center gap-1.5 text-sm leading-6 text-muted-foreground", className)}>
       <Info className="size-3.5 shrink-0" aria-hidden="true" />
-      <span>{AI_DISCLAIMER_COPY}</span>
+      <span>{mentor.aiDisclaimer}</span>
     </p>
   )
 }
@@ -39,52 +55,17 @@ export function AiLoadingState({
   className?: string
 }) {
   return (
-    <section className={cn(compact ? "max-w-2xl py-5" : "max-w-2xl py-8 sm:py-10", className)} aria-live="polite" aria-busy="true">
+    <section
+      className={cn(compact ? "max-w-2xl py-5" : "max-w-2xl py-8 sm:py-10", className)}
+      aria-live="polite"
+      aria-busy="true"
+    >
       <LoaderCircle className="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" />
       <h2 className="mt-4 text-xl font-semibold tracking-tight">{title}</h2>
       <p className="mt-2 max-w-xl leading-7 text-muted-foreground">{description}</p>
       <AiDisclaimer className="mt-4" />
     </section>
   )
-}
-
-const generationCopy: Record<MentorGenerationOperation, { title: string; description: string }> = {
-  goal: {
-    title: "Изучаем вашу цель",
-    description: "Наставник уточняет направление и готовит следующие вопросы.",
-  },
-  interview: {
-    title: "Подготавливаем следующий вопрос",
-    description: "Учитываем ваши предыдущие ответы и уровень подготовки.",
-  },
-  profile: {
-    title: "Собираем ваш учебный профиль",
-    description: "Определяем уровень, темп и темы, с которых лучше начать.",
-  },
-  roadmap: {
-    title: "Создаём учебный маршрут",
-    description: "Выстраиваем последовательность тем от основ к итоговой практике.",
-  },
-  lesson: {
-    title: "Подготавливаем урок",
-    description: "Собираем объяснения, примеры и основные ошибки по текущей теме.",
-  },
-  practice: {
-    title: "Подбираем практическое задание",
-    description: "Формируем условие и понятные критерии проверки.",
-  },
-  evaluation: {
-    title: "Проверяем ваш ответ",
-    description: "Сопоставляем результат с критериями задания и готовим рекомендации.",
-  },
-  review: {
-    title: "Уточняем результат",
-    description: "Повторно проверяем пограничные критерии, чтобы оценка была справедливой.",
-  },
-  hint: {
-    title: "Подготавливаем подсказку",
-    description: "Наставник ищет следующий полезный шаг, не раскрывая готовый ответ.",
-  },
 }
 
 export function MentorGenerationState({
@@ -95,6 +76,7 @@ export function MentorGenerationState({
   className?: string
 }) {
   const [takingLonger, setTakingLonger] = useState(false)
+  const { mentor } = useDocumentMessages()
   const copy = generationCopy[operation]
 
   useEffect(() => {
@@ -118,13 +100,11 @@ export function MentorGenerationState({
         <span className="mentor-route-dot size-2 rounded-full bg-primary/30 [animation-delay:360ms]" />
       </div>
       <h1 id={`mentor-generation-${operation}`} className="text-2xl font-semibold tracking-tight">
-        {copy.title}
+        {mentor[copy.title]}
       </h1>
-      <p className="mt-3 max-w-xl leading-7 text-muted-foreground">{copy.description}</p>
+      <p className="mt-3 max-w-xl leading-7 text-muted-foreground">{mentor[copy.description]}</p>
       <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
-        {takingLonger
-          ? "Это занимает немного больше времени, чем обычно. Продолжаем подготовку — страницу можно не обновлять."
-          : "Можно оставить эту страницу открытой — ваши данные уже сохранены."}
+        {takingLonger ? mentor.generationTakingLonger : mentor.generationWaiting}
       </p>
       <AiDisclaimer className="mt-4" />
     </section>
@@ -140,14 +120,14 @@ export function MentorGenerationErrorState({
   onRetry: () => void
   pending?: boolean
 }) {
+  const { mentor } = useDocumentMessages()
+
   return (
     <section className="max-w-2xl border-l-2 border-destructive px-5 py-4" aria-live="polite">
       <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
-      <p className="mt-2 leading-7 text-muted-foreground">
-        Ваши данные сохранены. Наставник сможет продолжить с этого места.
-      </p>
+      <p className="mt-2 leading-7 text-muted-foreground">{mentor.generationErrorDescription}</p>
       <Button className="mt-5" variant="outline" disabled={pending} onClick={onRetry}>
-        Повторить попытку
+        {mentor.retry}
       </Button>
     </section>
   )

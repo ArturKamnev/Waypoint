@@ -3,20 +3,20 @@ import { z } from "zod"
 const emailSchema = z
   .string()
   .trim()
-  .min(1, "Введите email.")
-  .max(254, "Email слишком длинный.")
-  .email("Введите корректный email.")
+  .min(1, "AUTH_EMAIL_REQUIRED")
+  .max(254, "AUTH_EMAIL_TOO_LONG")
+  .email("AUTH_EMAIL_INVALID")
 
 export const passwordSchema = z
   .string()
-  .min(8, "Пароль должен содержать не менее 8 символов.")
-  .max(72, "Пароль должен содержать не более 72 символов.")
-  .regex(/[A-Za-zА-Яа-яЁё]/, "Добавьте в пароль хотя бы одну букву.")
-  .regex(/[0-9]/, "Добавьте в пароль хотя бы одну цифру.")
+  .min(8, "AUTH_PASSWORD_TOO_SHORT")
+  .max(72, "AUTH_PASSWORD_TOO_LONG")
+  .regex(/[A-Za-zА-Яа-яЁё]/, "AUTH_PASSWORD_LETTER_REQUIRED")
+  .regex(/[0-9]/, "AUTH_PASSWORD_NUMBER_REQUIRED")
 
 export const signInSchema = z.object({
   email: emailSchema,
-  password: z.string().min(1, "Введите пароль."),
+  password: z.string().min(1, "AUTH_PASSWORD_REQUIRED"),
 })
 
 export const signUpSchema = z
@@ -24,15 +24,15 @@ export const signUpSchema = z
     displayName: z
       .string()
       .trim()
-      .min(1, "Введите имя.")
-      .max(80, "Имя должно содержать не более 80 символов."),
+      .min(1, "AUTH_NAME_REQUIRED")
+      .max(80, "AUTH_NAME_TOO_LONG"),
     email: emailSchema,
     password: passwordSchema,
-    confirmPassword: z.string().min(1, "Повторите пароль."),
+    confirmPassword: z.string().min(1, "AUTH_CONFIRMATION_REQUIRED"),
   })
   .refine((values) => values.password === values.confirmPassword, {
     path: ["confirmPassword"],
-    message: "Пароли не совпадают.",
+    message: "AUTH_PASSWORDS_MISMATCH",
   })
 
 export const forgotPasswordSchema = z.object({
@@ -42,11 +42,11 @@ export const forgotPasswordSchema = z.object({
 export const updatePasswordSchema = z
   .object({
     password: passwordSchema,
-    confirmPassword: z.string().min(1, "Повторите пароль."),
+    confirmPassword: z.string().min(1, "AUTH_CONFIRMATION_REQUIRED"),
   })
   .refine((values) => values.password === values.confirmPassword, {
     path: ["confirmPassword"],
-    message: "Пароли не совпадают.",
+    message: "AUTH_PASSWORDS_MISMATCH",
   })
 
 export type SignInValues = z.infer<typeof signInSchema>

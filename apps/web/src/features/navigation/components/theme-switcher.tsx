@@ -21,27 +21,29 @@ import {
 } from "@learn2future/ui/components/ui/tooltip"
 
 import { useHydrated } from "@/components/use-hydrated"
-
-const themeLabels = {
-  light: "Светлая",
-  dark: "Тёмная",
-  system: "Как в системе",
-} as const
+import type { Locale } from "@/i18n"
+import { getLearnerMessages } from "@/i18n/learner"
+import { useDocumentLocale } from "@/features/presentation/components/use-document-locale"
 
 export function ThemeSwitcher({
   className,
   showLabel = false,
+  locale,
 }: {
   className?: string
   showLabel?: boolean
+  locale?: Locale
 }) {
   const { theme, resolvedTheme, setTheme } = useTheme()
   const mounted = useHydrated()
+  const documentLocale = useDocumentLocale()
 
   if (!mounted) return <span className="block size-9" aria-hidden="true" />
 
   const Icon = resolvedTheme === "dark" ? Moon : Sun
-  const label = `Тема: ${themeLabels[(theme ?? "system") as keyof typeof themeLabels]}`
+  const copy = getLearnerMessages(locale ?? documentLocale).theme
+  const themeLabels = { light: copy.light, dark: copy.dark, system: copy.system }
+  const label = `${copy.label}: ${themeLabels[(theme ?? "system") as keyof typeof themeLabels]}`
 
   function changeTheme(nextTheme: string) {
     const root = document.documentElement
@@ -68,27 +70,27 @@ export function ThemeSwitcher({
                 ) : (
                   <Icon className="size-[18px]" aria-hidden="true" />
                 )}
-                {showLabel ? <span>Оформление</span> : null}
+                {showLabel ? <span>{copy.label}</span> : null}
               </Button>
             </DropdownMenuTrigger>
           </TooltipTrigger>
-          <TooltipContent>Изменить тему</TooltipContent>
+          <TooltipContent>{copy.change}</TooltipContent>
         </Tooltip>
         <DropdownMenuContent align="end">
-          <DropdownMenuLabel>Оформление</DropdownMenuLabel>
+          <DropdownMenuLabel>{copy.label}</DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={changeTheme}>
             <DropdownMenuRadioItem value="light">
               <ThemePreview theme="light" />
-              <Sun className="size-[17px]" aria-hidden="true" /> Светлая
+              <Sun className="size-[17px]" aria-hidden="true" /> {copy.light}
             </DropdownMenuRadioItem>
             <DropdownMenuRadioItem value="dark">
               <ThemePreview theme="dark" />
-              <Moon className="size-[17px]" aria-hidden="true" /> Тёмная
+              <Moon className="size-[17px]" aria-hidden="true" /> {copy.dark}
             </DropdownMenuRadioItem>
             <DropdownMenuRadioItem value="system">
               <ThemePreview theme="system" />
-              <Monitor className="size-[17px]" aria-hidden="true" /> Как в системе
+              <Monitor className="size-[17px]" aria-hidden="true" /> {copy.system}
             </DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>

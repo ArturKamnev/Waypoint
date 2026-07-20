@@ -34,7 +34,12 @@ import {
   MentorGenerationState,
   type MentorGenerationOperation,
 } from "@/components/mentor-generation-state"
-import { retryPracticeEvaluationAction } from "../../evaluations/actions"
+import type { Locale } from "@/i18n"
+import { getLearnerMessages } from "@/i18n/learner"
+import {
+  retryPracticeEvaluationAction,
+  type EvaluationActionCode,
+} from "../../evaluations/actions"
 import {
   ensurePracticeTaskAction,
   regeneratePracticeTaskAction,
@@ -43,37 +48,15 @@ import {
 } from "../actions"
 import type {
   EvaluationView,
+  PracticeActionCode,
   PracticeActionResult,
   PracticeSubmissionView,
   PracticeTaskView,
 } from "../practice.types"
 import { EvaluationResult } from "./evaluation-result"
 
-const submissionLabels: Record<string, string> = {
-  text: "Текст",
-  code: "Код",
-  structured_answers: "Структурированный ответ",
-  multiple_choice: "Выбор ответа",
-  file: "Файл",
-  link: "Ссылка",
-  text_with_code: "Текст и код",
-}
-
-const taskTypeLabels: Record<string, string> = {
-  coding: "Код",
-  analysis: "Разбор",
-  quiz: "Проверка знаний",
-  project: "Практика",
-  writing: "Письменный ответ",
-}
-
-const difficultyLabels: Record<string, string> = {
-  beginner: "Начальный",
-  intermediate: "Средний",
-  advanced: "Продвинутый",
-}
-
-export function PracticePanel({ projectId, nodeId }: { projectId: string; nodeId: string }) {
+export function PracticePanel({ projectId, nodeId, locale }: { projectId: string; nodeId: string; locale: Locale }) {
+  const copy = getLearnerMessages(locale).practice
   const [result, setResult] = useState<PracticeActionResult | null>(null)
   const [pending, startTransition] = useTransition()
   const load = useCallback(
@@ -81,7 +64,7 @@ export function PracticePanel({ projectId, nodeId }: { projectId: string; nodeId
       startTransition(async () => {
         const next = await ensurePracticeTaskAction(projectId, nodeId)
         setResult(next)
-        if (next.status === "ready" && next.message) toast.success(next.message)
+        if (next.status === "ready" && next.code) toast.success(practiceActionMessage(next.code, copy))
       }),
     [nodeId, projectId],
   )
@@ -93,7 +76,7 @@ export function PracticePanel({ projectId, nodeId }: { projectId: string; nodeId
   if (!result || result.status === "generating")
     return <MentorGenerationState operation="practice" />
   if (result.status === "error") {
-    return <PracticeError onRetry={load} pending={pending} />
+    return <PracticeError onRetry={load} pending={pending} locale={locale} />
   }
   if (result.status === "ready") {
     return (
@@ -102,6 +85,7 @@ export function PracticePanel({ projectId, nodeId }: { projectId: string; nodeId
         projectId={projectId}
         nodeId={nodeId}
         initial={result}
+        locale={locale}
         onResult={setResult}
       />
     )
@@ -114,12 +98,15 @@ function PracticeContent({
   nodeId,
   initial,
   onResult,
+  locale,
 }: {
   projectId: string
   nodeId: string
   initial: Extract<PracticeActionResult, { status: "ready" }>
   onResult: (result: PracticeActionResult) => void
+  locale: Locale
 }) {
+  const copy = getLearnerMessages(locale).practice
   const [task, setTask] = useState<PracticeTaskView>(initial.task)
   const [submission, setSubmission] = useState<PracticeSubmissionView | null>(initial.submission)
   const evaluation: EvaluationView | null = initial.evaluation
@@ -169,13 +156,11 @@ function PracticeContent({
             : await submitPracticeSubmissionAction(projectId, nodeId, task.id, input)
         if (next.status === "saved" || next.status === "submitted") {
           setSubmission(next.submission)
-          toast.success(next.message)
+          toast.success(practiceActionMessage(next.code, copy))
         } else if (next.status === "ready") {
           onResult(next)
-          toast.success(
-            next.evaluation?.status === "passed" ? "Тема пройдена." : "Проверка готова.",
-          )
-        } else if (next.status === "error") toast.error(next.message)
+          toast.success(next.evaluation?.status === "passed" ? copy.passed : copy.evaluationReady)
+        } else if (next.status === "error") toast.error(practiceActionMessage(next.code, copy))
         else onResult(next)
       } finally {
         requestInFlight.current = false
@@ -200,8 +185,8 @@ function PracticeContent({
           setCodeContent("")
           setStructuredText("")
           setExternalLink("")
-          toast.success("Новое задание готово.")
-        } else if (next.status === "error") toast.error(next.message)
+          toast.success(copy.taskReady)
+        } else if (next.status === "error") toast.error(practiceActionMessage(next.code, copy))
         else onResult(next)
       } finally {
         requestInFlight.current = false
@@ -222,7 +207,7 @@ function PracticeContent({
           task.id,
           submission.id,
         )
-        if (result.status === "error") toast.error(result.message)
+        if (result.status === "error") toast.error(evaluationActionMessage(result.code, copy))
         else onResult(await ensurePracticeTaskAction(projectId, nodeId))
       } finally {
         requestInFlight.current = false
@@ -238,7 +223,7 @@ function PracticeContent({
   if (submission?.status === "evaluation_failed") {
     return (
       <MentorGenerationErrorState
-        title="Не удалось проверить ответ"
+        title={copy.evaluationFailed}
         onRetry={retryEvaluation}
         pending={pending}
       />
@@ -249,13 +234,13 @@ function PracticeContent({
     <section className="space-y-5 border-t pt-8" aria-labelledby="practice-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-medium text-primary">Практическое задание</p>
+          <p className="text-sm font-medium text-primary">{copy.label}</p>
           <h2 id="practice-title" className="mt-1 text-2xl font-semibold tracking-tight">
-            Закрепите тему на практике
+            {copy.title}
           </h2>
         </div>
         <span className="text-sm text-muted-foreground">
-          Попытка {submission?.attemptNumber ?? 1}
+          {copy.attempt} {submission?.attemptNumber ?? 1}
         </span>
       </div>
 
@@ -263,42 +248,41 @@ function PracticeContent({
         <Alert aria-live="polite">
           <CheckCircle2 className="size-4" />
           <AlertTitle>
-            {submission?.status === "evaluating" ? "Проверяем ответ" : "Ответ отправлен"}
+            {submission?.status === "evaluating" ? copy.checking : copy.submitted}
           </AlertTitle>
           <AlertDescription>
             {submission?.status === "evaluating"
-              ? "Результат появится здесь после завершения проверки."
-              : "Ответ сохранён и ожидает проверки."}
+              ? copy.pendingResult
+              : copy.pending}
           </AlertDescription>
         </Alert>
       ) : null}
 
-      {evaluation ? <EvaluationResult evaluation={evaluation} task={task} /> : null}
+      {evaluation ? <EvaluationResult evaluation={evaluation} task={task} locale={locale} /> : null}
 
       <Tabs defaultValue="task" className="space-y-4">
-        <TabsList aria-label="Разделы задания">
-          <TabsTrigger value="task">Задание</TabsTrigger>
-          <TabsTrigger value="rubric">Критерии проверки</TabsTrigger>
+        <TabsList aria-label={copy.sections}>
+          <TabsTrigger value="task">{copy.task}</TabsTrigger>
+          <TabsTrigger value="rubric">{copy.rubric}</TabsTrigger>
         </TabsList>
         <TabsContent value="task" className="space-y-4">
           <Card>
             <CardHeader>
               <p className="text-sm text-muted-foreground">
-                {taskTypeLabels[task.taskType] ?? "Практика"} ·{" "}
-                {difficultyLabels[task.difficulty] ?? "Тема"}
+                {taskTypeLabel(task.taskType, copy)} · {difficultyLabel(task.difficulty, copy)}
               </p>
               <CardTitle>{task.title}</CardTitle>
               <CardDescription>{task.description}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
               <div>
-                <h3 className="font-medium">Что нужно сделать</h3>
+                <h3 className="font-medium">{copy.requirements}</h3>
                 <p className="mt-2 whitespace-pre-wrap text-base leading-7 text-muted-foreground">
                   {task.instructions}
                 </p>
               </div>
               <div>
-                <h3 className="font-medium">Что отправить</h3>
+                <h3 className="font-medium">{copy.deliverable}</h3>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-muted-foreground">
                   {task.requirements.map((item) => (
                     <li key={item}>{item}</li>
@@ -312,7 +296,7 @@ function PracticeContent({
               ) : null}
               {task.examples.length > 0 ? (
                 <div>
-                  <h3 className="font-medium">Подсказки</h3>
+                  <h3 className="font-medium">{copy.hints}</h3>
                   <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-muted-foreground">
                     {task.examples.map((item) => (
                       <li key={item}>{item}</li>
@@ -328,15 +312,15 @@ function PracticeContent({
               <form className="space-y-4" onSubmit={(event) => event.preventDefault()}>
                 <Card className="border-t border-border/70">
                   <CardHeader>
-                    <CardTitle className="text-lg">Ваш ответ</CardTitle>
-                    <CardDescription>Черновик можно сохранить и продолжить позже.</CardDescription>
+                    <CardTitle className="text-lg">{copy.answer}</CardTitle>
+                    <CardDescription>{copy.draftDescription}</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <RadioGroup
                       value={submissionType}
                       onValueChange={setSubmissionType}
                       className="flex flex-wrap gap-3"
-                      aria-label="Формат ответа"
+                      aria-label={copy.answerFormat}
                     >
                       {task.submissionTypes.map((type) => (
                         <label
@@ -344,7 +328,7 @@ function PracticeContent({
                           className="flex items-center gap-2 rounded-md px-1 py-2 text-sm"
                         >
                           <RadioGroupItem value={type} id={`submission-${type}`} />
-                          {submissionLabels[type] ?? "Ответ"}
+                          {submissionTypeLabel(type, copy)}
                         </label>
                       ))}
                     </RadioGroup>
@@ -354,8 +338,8 @@ function PracticeContent({
                         onChange={(event) => setTextContent(event.target.value)}
                         maxLength={12000}
                         rows={8}
-                        placeholder="Напишите ответ…"
-                        aria-label="Текст ответа"
+                        placeholder={copy.answerPlaceholder}
+                        aria-label={copy.textAnswer}
                       />
                     ) : null}
                     {submissionType === "code" || submissionType === "text_with_code" ? (
@@ -365,8 +349,8 @@ function PracticeContent({
                         maxLength={24000}
                         rows={10}
                         className="font-mono text-sm"
-                        placeholder="Вставьте код"
-                        aria-label="Код ответа"
+                        placeholder={copy.codePlaceholder}
+                        aria-label={copy.codeAnswer}
                       />
                     ) : null}
                     {submissionType === "structured_answers" ||
@@ -375,8 +359,8 @@ function PracticeContent({
                         value={structuredText}
                         onChange={(event) => setStructuredText(event.target.value)}
                         rows={6}
-                        placeholder='Например: {"answer":"..."}'
-                        aria-label="Структурированный ответ"
+                        placeholder={copy.structuredPlaceholder}
+                        aria-label={copy.structuredAnswer}
                       />
                     ) : null}
                     {submissionType === "link" ? (
@@ -385,15 +369,15 @@ function PracticeContent({
                         value={externalLink}
                         onChange={(event) => setExternalLink(event.target.value)}
                         placeholder="https://…"
-                        aria-label="Ссылка на ответ"
+                        aria-label={copy.linkAnswer}
                       />
                     ) : null}
                     {submissionType === "file" ? (
                       <Alert>
                         <FileText className="size-4" />
-                        <AlertTitle>Файлы будут доступны позже</AlertTitle>
+                        <AlertTitle>{copy.filesLater}</AlertTitle>
                         <AlertDescription>
-                          Пока выберите другой доступный формат ответа.
+                          {copy.filesLaterDescription}
                         </AlertDescription>
                       </Alert>
                     ) : null}
@@ -402,7 +386,7 @@ function PracticeContent({
                         checked={checked}
                         onCheckedChange={(value) => setChecked(value === true)}
                       />
-                      Я сверил ответ с требованиями задания.
+                      {copy.confirm}
                     </label>
                     <div className="flex flex-wrap gap-3">
                       <Button
@@ -411,7 +395,7 @@ function PracticeContent({
                         disabled={pending}
                         onClick={() => save("draft")}
                       >
-                        Сохранить черновик
+                        {copy.saveDraft}
                       </Button>
                       <Button
                         type="button"
@@ -419,7 +403,7 @@ function PracticeContent({
                         onClick={() => save("submitted")}
                       >
                         <Send className="size-4" aria-hidden="true" />
-                        Отправить на проверку
+                        {copy.submit}
                       </Button>
                     </div>
                   </CardContent>
@@ -431,10 +415,9 @@ function PracticeContent({
         <TabsContent value="rubric">
           <Card>
             <CardHeader>
-              <CardTitle>Как будет проверяться работа</CardTitle>
+              <CardTitle>{copy.checkingRules}</CardTitle>
               <CardDescription>
-                Для прохождения нужно набрать не менее {task.passingScore}%. Обязательные критерии
-                проверяются отдельно.
+                {copy.threshold} {task.passingScore}%. {copy.requiredCriteria}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -446,14 +429,14 @@ function PracticeContent({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-medium">{criterion.name}</h3>
                     <span className="text-sm text-muted-foreground">
-                      Вес критерия: {criterion.weight}%
+                      {copy.criterionWeight}: {criterion.weight}%
                     </span>
                   </div>
                   <p className="mt-1 text-sm leading-6 text-muted-foreground">
                     {criterion.description}
                   </p>
                   <p className="mt-2 text-sm text-muted-foreground">
-                    {criterion.required ? "Обязательный критерий" : "Дополнительный критерий"}
+                    {criterion.required ? copy.criterionRequired : copy.criterionOptional}
                   </p>
                 </div>
               ))}
@@ -465,24 +448,24 @@ function PracticeContent({
       {!isFinal ? (
         <Button variant="ghost" disabled={pending} onClick={() => setDialogOpen(true)}>
           <RefreshCw className="size-4" aria-hidden="true" />
-          Подобрать другое задание
+          {copy.newTask}
         </Button>
       ) : null}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Подобрать другое задание?</DialogTitle>
+            <DialogTitle>{copy.newTaskTitle}</DialogTitle>
             <DialogDescription>
-              Текущий вариант сохранится в архиве. Черновик относится к текущему заданию.
+              {copy.newTaskDescription}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>
-              Отмена
+              {copy.cancel}
             </Button>
             <Button disabled={pending} onClick={regenerate}>
-              Подобрать задание
+              {copy.newTask}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -505,10 +488,111 @@ function parseStructuredAnswers(value: string): Record<string, string> | null {
   }
 }
 
-function PracticeError({ onRetry, pending }: { onRetry: () => void; pending: boolean }) {
+function evaluationActionMessage(
+  code: EvaluationActionCode,
+  copy: ReturnType<typeof getLearnerMessages>["practice"],
+) {
+  switch (code) {
+    case "EVALUATION_UNAVAILABLE":
+      return copy.evaluationUnavailable
+    case "EVALUATION_ALREADY_READY":
+      return copy.evaluationAlreadyReady
+    case "EVALUATION_START_FAILED":
+      return copy.evaluationStartFailed
+    case "EVALUATION_IN_PROGRESS":
+      return copy.evaluationInProgress
+    case "EVALUATION_PASSED":
+      return copy.evaluationPassed
+    case "EVALUATION_COMPLETED":
+      return copy.evaluationCompleted
+    case "EVALUATION_FAILED":
+      return copy.evaluationRetryLater
+  }
+}
+
+function practiceActionMessage(
+  code: PracticeActionCode,
+  copy: ReturnType<typeof getLearnerMessages>["practice"],
+) {
+  switch (code) {
+    case "PRACTICE_UNAVAILABLE": return copy.practiceUnavailable
+    case "PRACTICE_GENERATING": return copy.practiceGenerating
+    case "PRACTICE_NOT_READY": return copy.practiceNotReady
+    case "PRACTICE_REGENERATION_CONFIRMATION_REQUIRED": return copy.newTaskDescription
+    case "PRACTICE_REGENERATION_PREPARE_FAILED": return copy.practicePrepareFailed
+    case "PRACTICE_DATA_INVALID": return copy.practiceDataInvalid
+    case "PRACTICE_FALLBACK_APPLIED": return copy.fallbackApplied
+    case "PRACTICE_SUBMISSION_INVALID": return copy.submissionInvalid
+    case "PRACTICE_SUBMISSION_TYPE_UNSUPPORTED": return copy.submissionUnsupported
+    case "PRACTICE_SUBMISSION_REQUIRED": return copy.submissionRequired
+    case "PRACTICE_SUBMISSION_ALREADY_SENT": return copy.submissionAlreadySent
+    case "PRACTICE_SUBMISSION_AWAITING_EVALUATION": return copy.submissionAwaitingEvaluation
+    case "PRACTICE_SUBMISSION_SAVE_FAILED": return copy.submissionSaveFailed
+    case "PRACTICE_DRAFT_SAVED": return copy.draftSaved
+    case "PRACTICE_SUBMISSION_SAVED": return copy.submissionSaved
+    case "AI_USER_DAILY_REQUEST_LIMIT": return copy.aiRateLimit
+    case "AI_TIMEOUT": return copy.aiTimeout
+    case "AI_INVALID_OUTPUT": return copy.aiInvalidOutput
+    case "AI_DISABLED": return copy.aiDisabled
+    case "PRACTICE_GENERATION_FAILED": return copy.generationFailed
+  }
+}
+
+function submissionTypeLabel(
+  type: string,
+  copy: ReturnType<typeof getLearnerMessages>["practice"],
+) {
+  const labels: Record<string, string> = {
+    text: copy.textAnswer,
+    code: copy.codeAnswer,
+    structured_answers: copy.structuredAnswer,
+    multiple_choice: copy.multipleChoiceAnswer,
+    file: copy.fileAnswer,
+    link: copy.linkAnswer,
+    text_with_code: copy.textWithCodeAnswer,
+  }
+  return labels[type] ?? copy.genericAnswer
+}
+
+function taskTypeLabel(type: string, copy: ReturnType<typeof getLearnerMessages>["practice"]) {
+  const labels: Record<string, string> = {
+    coding: copy.taskTypeCoding,
+    analysis: copy.taskTypeAnalysis,
+    quiz: copy.taskTypeQuiz,
+    project: copy.taskTypeProject,
+    writing: copy.taskTypeWriting,
+    short_answer: copy.taskTypeShortAnswer,
+    long_answer: copy.taskTypeLongAnswer,
+    multiple_choice: copy.taskTypeMultipleChoice,
+    classification: copy.taskTypeClassification,
+    case_analysis: copy.taskTypeCaseAnalysis,
+    code_solution: copy.taskTypeCodeSolution,
+    code_review: copy.taskTypeCodeReview,
+    debugging: copy.taskTypeDebugging,
+    step_by_step_solution: copy.taskTypeStepByStep,
+    project_submission: copy.taskTypeProjectSubmission,
+    reflection: copy.taskTypeReflection,
+  }
+  return labels[type] ?? copy.genericTask
+}
+
+function difficultyLabel(
+  difficulty: string,
+  copy: ReturnType<typeof getLearnerMessages>["practice"],
+) {
+  const labels: Record<string, string> = {
+    beginner: copy.difficultyBeginner,
+    intermediate: copy.difficultyIntermediate,
+    advanced: copy.difficultyAdvanced,
+  }
+  return labels[difficulty] ?? copy.genericTopic
+}
+
+function PracticeError({ onRetry, pending, locale }: { onRetry: () => void; pending: boolean; locale: Locale }) {
+  const copy = getLearnerMessages(locale).practice
   return (
     <MentorGenerationErrorState
-      title="Не удалось подготовить задание"
+      title={copy.failed}
       onRetry={onRetry}
       pending={pending}
     />

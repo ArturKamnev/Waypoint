@@ -12,13 +12,14 @@ import {
   FormField,
   FormItem,
   FormLabel,
-  FormMessage,
 } from "@learn2future/ui/components/ui/form"
 import { Input } from "@learn2future/ui/components/ui/input"
 
 import { signInAction } from "../actions"
+import { getAuthResultMessage } from "../copy"
 import { signInSchema, type SignInValues } from "../schemas"
 import { FormFeedback } from "./form-feedback"
+import { LocalizedFormMessage } from "./localized-form-message"
 import { PasswordInput } from "./password-input"
 import { SubmitButton } from "./submit-button"
 import { useAuthExperience } from "./auth-experience-shell"
@@ -48,10 +49,10 @@ export function SignInForm({
     startTransition(async () => {
       const result = await signInAction(values, nextPath)
       if (result.status === "error") {
-        setError(result.message)
+        setError(getAuthResultMessage(copy, result.code))
         return
       }
-      toast.success(result.message)
+      toast.success(getAuthResultMessage(copy, result.code))
       router.replace(result.redirectTo ?? "/dashboard")
       router.refresh()
     })
@@ -77,7 +78,7 @@ export function SignInForm({
                   autoComplete="email"
                   autoFocus
                   inputMode="email"
-                  placeholder="you@example.com"
+                  placeholder={copy.emailPlaceholder}
                   {...field}
                   onChange={(event) => {
                     field.onChange(event)
@@ -85,7 +86,7 @@ export function SignInForm({
                   }}
                 />
               </FormControl>
-              <FormMessage />
+              <LocalizedFormMessage />
             </FormItem>
           )}
         />
@@ -103,7 +104,7 @@ export function SignInForm({
                   {...field}
                 />
               </FormControl>
-              <FormMessage />
+              <LocalizedFormMessage />
             </FormItem>
           )}
         />

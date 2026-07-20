@@ -5,23 +5,23 @@ export const projectFormSchema = z.object({
   title: z
     .string()
     .trim()
-    .min(2, "Введите название не короче 2 символов.")
-    .max(120, "Название не должно быть длиннее 120 символов."),
+    .min(2, "PROJECT_TITLE_TOO_SHORT")
+    .max(120, "PROJECT_TITLE_TOO_LONG"),
   rawGoal: z
     .string()
     .trim()
-    .min(10, "Опишите цель минимум в 10 символах.")
-    .max(1000, "Цель не должна быть длиннее 1000 символов."),
+    .min(10, "PROJECT_GOAL_TOO_SHORT")
+    .max(1000, "PROJECT_GOAL_TOO_LONG"),
   direction: z.enum(PROJECT_DIRECTIONS),
   currentLevel: z.enum(PROJECT_LEVELS),
   weeklyHours: z
     .number()
-    .int("Укажите целое число.")
-    .min(1, "Минимум 1 час в неделю.")
-    .max(80, "Максимум 80 часов в неделю."),
+    .int("PROJECT_HOURS_INTEGER")
+    .min(1, "PROJECT_HOURS_TOO_LOW")
+    .max(80, "PROJECT_HOURS_TOO_HIGH"),
 })
 
-export const projectIdSchema = z.uuid("Некорректный идентификатор проекта.")
+export const projectIdSchema = z.uuid("PROJECT_ID_INVALID")
 export const projectStatusSchema = z.enum(PROJECT_STATUSES)
 
 export type ProjectFormValues = z.infer<typeof projectFormSchema>

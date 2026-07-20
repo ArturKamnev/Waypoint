@@ -7,53 +7,17 @@ import { getCurrentUserProfile, requireUser } from "@/features/auth/server"
 import { ThemeSwitcher } from "@/features/navigation/components/theme-switcher"
 import { ProfileForm } from "@/features/profile/components/profile-form"
 import { timezoneOptions } from "@/features/profile/schema"
+import { getCurrentLocale } from "@/i18n/server"
+import { formatDate } from "@/i18n"
+import { getLearnerMessages } from "@/i18n/learner"
 
 export const metadata: Metadata = { title: "Settings" }
-
-const copy = {
-  ru: {
-    loadError: "Не удалось загрузить профиль. Обновите страницу или попробуйте позже.",
-    settings: "Настройки",
-    profile: "Профиль",
-    appearance: "Внешний вид",
-    learning: "Обучение",
-    notifications: "Уведомления",
-    security: "Безопасность",
-    initials: "Инициалы",
-    emailUnavailable: "Эл. почта недоступна",
-    memberSince: "С нами с",
-    intro:
-      "Измените имя, язык материалов и часовой пояс. Эти данные используются во всём Waypoint.",
-    appearanceDescription:
-      "Выберите светлую, тёмную тему или режим как в системе. Изменение применяется сразу и сохраняется после обновления страницы.",
-    notificationsDescription:
-      "Напоминания об обучении пока не настроены в Waypoint. Когда они появятся, управление будет доступно здесь.",
-  },
-  en: {
-    loadError: "We couldn't load your profile. Refresh the page or try again later.",
-    settings: "Settings",
-    profile: "Profile",
-    appearance: "Appearance",
-    learning: "Learning",
-    notifications: "Notifications",
-    security: "Security",
-    initials: "Initials",
-    emailUnavailable: "Email unavailable",
-    memberSince: "Member since",
-    intro:
-      "Update your name, material language, and time zone. These details are used throughout Waypoint.",
-    appearanceDescription:
-      "Choose light, dark, or system appearance. The change applies immediately and remains after refreshing the page.",
-    notificationsDescription:
-      "Learning reminders are not configured in Waypoint yet. When they are available, you will manage them here.",
-  },
-} as const
 
 export default async function ProfileSettingsPage() {
   const user = await requireUser("/settings/profile")
   const profile = await getCurrentUserProfile()
-  const locale = profile?.language === "en" ? "en" : "ru"
-  const text = copy[locale]
+  const locale = await getCurrentLocale({ profileLanguage: profile?.language })
+  const text = getLearnerMessages(locale).settings
 
   if (!profile)
     return (
@@ -70,9 +34,7 @@ export default async function ProfileSettingsPage() {
     .map((part) => part[0])
     .join("")
     .toLocaleUpperCase(locale === "en" ? "en-US" : "ru-RU")
-  const registeredAt = new Intl.DateTimeFormat(locale === "en" ? "en-US" : "ru-RU", {
-    dateStyle: "medium",
-  }).format(new Date(user.created_at))
+  const registeredAt = formatDate(user.created_at, locale)
 
   return (
     <div className="grid gap-8 lg:grid-cols-[12rem_minmax(0,42rem)]">
@@ -124,7 +86,7 @@ export default async function ProfileSettingsPage() {
             {text.appearanceDescription}
           </p>
           <div className="mt-4">
-            <ThemeSwitcher showLabel />
+            <ThemeSwitcher showLabel locale={locale} />
           </div>
         </section>
         <section

@@ -35,6 +35,9 @@ import {
   MentorGenerationErrorState,
   MentorGenerationState,
 } from "@/components/mentor-generation-state"
+import type { Locale } from "@/i18n"
+import { formatDuration } from "@/i18n"
+import { getLearnerMessages } from "@/i18n/learner"
 
 import { acceptRoadmapAction, generateRoadmapAction } from "../actions"
 import type { RoadmapNodeView, RoadmapView } from "../roadmap.types"
@@ -44,12 +47,15 @@ export function RoadmapWorkspace({
   projectTitle,
   initialRoadmap,
   profileReady,
+  locale,
 }: {
   projectId: string
   projectTitle: string
   initialRoadmap: RoadmapView | null
   profileReady: boolean
+  locale: Locale
 }) {
+  const copy = getLearnerMessages(locale).roadmap
   const router = useRouter()
   const [confirmGenerate, setConfirmGenerate] = useState(false)
   const [confirmAccept, setConfirmAccept] = useState(false)
@@ -70,6 +76,17 @@ export function RoadmapWorkspace({
   const remainingMinutes = orderedNodes
     .filter((node) => node.status !== "passed")
     .reduce((sum, node) => sum + node.estimatedMinutes, 0)
+  function resultMessage(code: string) {
+    const messages = {
+      ROADMAP_GENERATION_IN_PROGRESS: copy.generationInProgress,
+      ROADMAP_GENERATED: copy.generated,
+      ROADMAP_FALLBACK_APPLIED: copy.fallbackApplied,
+      ROADMAP_ALREADY_ACCEPTED: copy.alreadyAccepted,
+      ROADMAP_ACCEPTED: copy.accepted,
+      ROADMAP_PROFILE_REQUIRED: copy.profileRequired,
+    } as const
+    return code in messages ? messages[code as keyof typeof messages] : copy.failed
+  }
 
   const flowNodes = useMemo<Node[]>(
     () =>
@@ -109,9 +126,9 @@ export function RoadmapWorkspace({
         setGenerationPending(false)
         return setConfirmGenerate(true)
       }
-      if (result.status === "error") toast.error("Не удалось подготовить учебный маршрут.")
-      else {
-        if (result.message) toast.success(result.message)
+      if (result.status === "error") toast.error(resultMessage(result.code))
+      else if (result.status === "success") {
+        toast.success(resultMessage(result.code))
         router.refresh()
       }
       setGenerationPending(false)
@@ -122,9 +139,9 @@ export function RoadmapWorkspace({
     if (!roadmap) return
     startTransition(async () => {
       const result = await acceptRoadmapAction(projectId, roadmap.id)
-      if (result.status === "error") toast.error("Не удалось подтвердить учебный маршрут.")
-      else {
-        if (result.message) toast.success(result.message)
+      if (result.status === "error") toast.error(resultMessage(result.code))
+      else if (result.status === "success") {
+        toast.success(resultMessage(result.code))
         router.refresh()
       }
     })
@@ -133,11 +150,11 @@ export function RoadmapWorkspace({
   if (!profileReady) {
     return (
       <EmptyState
-        title="Сначала уточните цель обучения"
-        description="Ответьте на несколько вопросов — затем Наставник подготовит последовательный план."
+        title={copy.setupFirst}
+        description={copy.setupFirstDescription}
         action={
           <Button asChild>
-            <Link href={`/projects/${projectId}/setup`}>Продолжить настройку</Link>
+            <Link href={`/projects/${projectId}/setup`}>{copy.continueSetup}</Link>
           </Button>
         }
       />
@@ -147,11 +164,11 @@ export function RoadmapWorkspace({
   if (!roadmap)
     return (
       <EmptyState
-        title="Учебный маршрут ещё не создан"
-        description="Наставник учтёт цель, уровень и доступное время. Темы будут появляться по мере обучения."
+        title={copy.empty}
+        description={copy.emptyDescription}
         action={
           <Button onClick={() => generate()} disabled={pending}>
-            {pending ? "Подготавливаем маршрут…" : "Подготовить учебный маршрут"}
+            {pending ? copy.generating : copy.generate}
           </Button>
         }
       />
@@ -160,7 +177,7 @@ export function RoadmapWorkspace({
   if (roadmap.generationState === "error")
     return (
       <MentorGenerationErrorState
-        title="Не удалось подготовить учебный маршрут"
+        title={copy.failed}
         onRetry={() => generate()}
         pending={pending}
       />
@@ -182,21 +199,21 @@ export function RoadmapWorkspace({
           <div className="flex shrink-0 items-center gap-2">
             {editable ? (
               <Button onClick={() => setConfirmAccept(true)} disabled={pending}>
-                <CheckCircle2 aria-hidden="true" /> Подтвердить маршрут
+                <CheckCircle2 aria-hidden="true" /> {copy.confirm}
               </Button>
             ) : null}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="Действия с маршрутом">
+                <Button variant="ghost" size="icon" aria-label={copy.actions}>
                   <MoreHorizontal aria-hidden="true" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem onSelect={() => setFlowOpen(true)}>
-                  <Network aria-hidden="true" /> Посмотреть схему
+                  <Network aria-hidden="true" /> {copy.viewDiagram}
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => setConfirmGenerate(true)} disabled={pending}>
-                  <RefreshCw aria-hidden="true" /> Подготовить новую версию
+                  <RefreshCw aria-hidden="true" /> {copy.regenerate}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -205,9 +222,9 @@ export function RoadmapWorkspace({
         <div className="mt-7 grid gap-4 border-t border-border/70 pt-5 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
           <div className="max-w-md">
             <div className="flex justify-between text-sm">
-              <span className="text-muted-foreground">Пройдено этапов</span>
+              <span className="text-muted-foreground">{copy.completedStages}</span>
               <span className="font-medium tabular-nums">
-                {passedCount} из {orderedNodes.length}
+                {passedCount} {getLearnerMessages(locale).setup.of} {orderedNodes.length}
               </span>
             </div>
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
@@ -218,11 +235,11 @@ export function RoadmapWorkspace({
             </div>
           </div>
           <p className="text-sm text-muted-foreground">
-            {currentNode ? `Сейчас: ${currentNode.title}` : "Все этапы завершены"}
+            {currentNode ? `${copy.current}: ${currentNode.title}` : copy.allCompleted}
           </p>
           <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <Clock3 className="size-4" aria-hidden="true" /> Осталось около{" "}
-            {formatDuration(remainingMinutes)}
+            <Clock3 className="size-4" aria-hidden="true" /> {copy.remaining}{" "}
+            {formatDuration(remainingMinutes * 60, locale)}
           </p>
         </div>
       </header>
@@ -230,10 +247,10 @@ export function RoadmapWorkspace({
       <section aria-labelledby="stages-title">
         <div className="mb-5">
           <h2 id="stages-title" className="text-xl font-semibold tracking-tight">
-            Этапы обучения
+            {copy.stages}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Каждая следующая тема открывается после проверки практического задания.
+            {copy.stagesDescription}
           </p>
         </div>
         <ol className="relative">
@@ -243,6 +260,7 @@ export function RoadmapWorkspace({
               node={node}
               projectId={projectId}
               last={index === orderedNodes.length - 1}
+              locale={locale}
             />
           ))}
         </ol>
@@ -251,7 +269,7 @@ export function RoadmapWorkspace({
       <Dialog open={flowOpen} onOpenChange={setFlowOpen}>
         <DialogContent className="max-w-5xl p-0">
           <DialogHeader className="p-6 pb-0">
-            <DialogTitle>Схема учебного маршрута</DialogTitle>
+            <DialogTitle>{copy.diagram}</DialogTitle>
           </DialogHeader>
           <div className="h-[min(66vh,38rem)]">
             <ReactFlow
@@ -272,21 +290,20 @@ export function RoadmapWorkspace({
       <AlertDialog open={confirmGenerate} onOpenChange={setConfirmGenerate}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Подготовить новую версию маршрута?</AlertDialogTitle>
+            <AlertDialogTitle>{copy.regenerateTitle}</AlertDialogTitle>
             <AlertDialogDescription>
-              Текущая версия останется в истории. Новая будет составлена на основе вашей учебной
-              цели.
+              {copy.regenerateDescription}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Отмена</AlertDialogCancel>
+            <AlertDialogCancel>{getLearnerMessages(locale).project.cancel}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 setConfirmGenerate(false)
                 generate(true)
               }}
             >
-              Подготовить маршрут
+              {copy.generate}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -294,20 +311,20 @@ export function RoadmapWorkspace({
       <AlertDialog open={confirmAccept} onOpenChange={setConfirmAccept}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Подтвердить учебный маршрут?</AlertDialogTitle>
+            <AlertDialogTitle>{copy.acceptTitle}</AlertDialogTitle>
             <AlertDialogDescription>
-              После подтверждения направление станет активным, а первая тема откроется для обучения.
+              {copy.acceptDescription}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Вернуться к проверке</AlertDialogCancel>
+            <AlertDialogCancel>{copy.returnToReview}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
                 setConfirmAccept(false)
                 accept()
               }}
             >
-              Подтвердить
+              {copy.confirm}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -320,11 +337,14 @@ function LinearStage({
   node,
   projectId,
   last,
+  locale,
 }: {
   node: RoadmapNodeView
   projectId: string
   last: boolean
+  locale: Locale
 }) {
+  const copy = getLearnerMessages(locale).roadmap
   const accessible = ["available", "in_progress", "passed"].includes(node.status)
   const current = node.status === "in_progress" || node.status === "available"
   return (
@@ -362,25 +382,25 @@ function LinearStage({
               >
                 {node.title}
               </h3>
-              <span className="text-sm text-muted-foreground">{stageStatus(node.status)}</span>
+              <span className="text-sm text-muted-foreground">{stageStatus(node.status, locale)}</span>
             </div>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
               {node.learningOutcome}
             </p>
             <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Clock3 className="size-3.5" aria-hidden="true" /> Около{" "}
-              {formatDuration(node.estimatedMinutes)} · {stageType(node.type)}
+              <Clock3 className="size-3.5" aria-hidden="true" /> {copy.about}{" "}
+              {formatDuration(node.estimatedMinutes * 60, locale)} · {stageType(node.type, locale)}
             </p>
             {node.status === "locked" ? (
               <p className="mt-3 text-sm text-muted-foreground">
-                Сначала завершите обязательные предыдущие темы.
+                {copy.lockedDescription}
               </p>
             ) : null}
           </div>
           {accessible ? (
             <Button asChild variant={current ? "default" : "ghost"} size="sm" className="shrink-0">
               <Link href={`/projects/${projectId}/learn/${node.id}`}>
-                {node.status === "passed" ? "Открыть" : current ? "Начать обучение" : "Открыть"}
+                {node.status === "passed" ? copy.open : current ? copy.start : copy.open}
               </Link>
             </Button>
           ) : null}
@@ -407,30 +427,29 @@ function EmptyState({
     </section>
   )
 }
-function formatDuration(minutes: number) {
-  return minutes >= 60 ? `${Math.round(minutes / 60)} ч` : `${minutes} мин`
-}
-function stageStatus(status: string) {
+function stageStatus(status: string, locale: Locale) {
+  const copy = getLearnerMessages(locale).roadmap
   return (
     (
       {
-        locked: "Пока закрыт",
-        available: "Доступен",
-        in_progress: "Текущий этап",
-        passed: "Завершён",
+        locked: copy.lockedDescription,
+        available: copy.open,
+        in_progress: copy.current,
+        passed: copy.allCompleted,
       } as Record<string, string>
-    )[status] ?? "Этап"
+    )[status] ?? copy.stage
   )
 }
-function stageType(type: string) {
+function stageType(type: string, locale: Locale) {
+  const copy = getLearnerMessages(locale).roadmap
   return (
     (
       {
-        theory: "Основы",
-        practice: "Практика",
-        project: "Итоговая работа",
-        checkpoint: "Проверка знаний",
+        theory: copy.typeTheory,
+        practice: copy.typePractice,
+        project: copy.typeProject,
+        checkpoint: copy.typeCheckpoint,
       } as Record<string, string>
-    )[type] ?? "Учебный этап"
+    )[type] ?? copy.stage
   )
 }
