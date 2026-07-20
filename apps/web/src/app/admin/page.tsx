@@ -25,6 +25,14 @@ export default async function AdminOverviewPage() {
     ["errors24h", errors],
     ["fallbackToday", data.fallbackToday ?? 0],
   ] as const
+  const metricLabels: Record<(typeof values)[number][0], string> = {
+    users: copy.users,
+    projects: copy.projects,
+    aiRequestsToday: copy.aiRequestsToday,
+    successfulRequests: copy.successfulRequests,
+    errors24h: copy.errors24h,
+    fallbackToday: copy.fallbackToday,
+  }
 
   return (
     <AdminPage
@@ -37,7 +45,7 @@ export default async function AdminOverviewPage() {
       >
         {values.map(([key, value]) => (
           <div key={key} className="min-w-0 px-4 py-4 first:pl-0 sm:first:pl-4 xl:first:pl-0">
-            <p className="text-xs leading-5 text-muted-foreground">{copy[key as keyof typeof copy] ?? key}</p>
+            <p className="text-xs leading-5 text-muted-foreground">{metricLabels[key]}</p>
             <p className="mt-1 text-2xl font-semibold tracking-tight">{String(value)}</p>
           </div>
         ))}

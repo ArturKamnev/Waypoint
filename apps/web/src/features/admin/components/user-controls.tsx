@@ -8,7 +8,8 @@ import { toast } from "sonner"
 import { useState, useTransition } from "react"
 
 import { updateAdminUserProfile, updateAdminUserSettings } from "../actions"
-import { useDocumentMessages } from "@/features/presentation/components/use-document-locale"
+import { getMessages } from "@/features/presentation/messages"
+import type { Locale } from "@/i18n/config"
 
 export function UserControls({
   userId,
@@ -18,6 +19,7 @@ export function UserControls({
   alphaAccess,
   plan,
   dailyAiLimit,
+  locale: documentLocale,
 }: {
   userId: string
   displayName: string | null
@@ -26,8 +28,9 @@ export function UserControls({
   alphaAccess: boolean
   plan: string
   dailyAiLimit: number | null
+  locale: Locale
 }) {
-  const { admin: copy, common } = useDocumentMessages()
+  const { admin: copy, common } = getMessages(documentLocale)
   const [pending, startTransition] = useTransition()
   const [name, setName] = useState(displayName ?? "")
   const [locale, setLocale] = useState(language)
@@ -51,8 +54,8 @@ export function UserControls({
           dailyAiLimit: limit ? Number(limit) : null,
         })
         toast.success(copy.saved)
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : copy.saveFailed)
+      } catch {
+        toast.error(copy.saveFailed)
       }
     })
   return (

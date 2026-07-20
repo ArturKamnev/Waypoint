@@ -46,19 +46,8 @@ import {
   validateAiRuntimeDraft,
 } from "../actions"
 import type { AiRuntimeConfigInput } from "../schemas"
-
-const taskLabels: Record<string, string> = {
-  goal_validation: "Проверка учебной цели",
-  interview_generation: "Вопросы интервью",
-  interview_summary: "Учебный профиль",
-  roadmap_generation: "Учебный маршрут",
-  roadmap_review: "Проверка маршрута",
-  lesson_generation: "Создание урока",
-  practice_generation: "Практическое задание",
-  answer_evaluation: "Проверка ответа",
-  evaluation_review: "Дополнительная проверка",
-  hint_generation: "Создание подсказки",
-}
+import { getMessages } from "@/features/presentation/messages"
+import type { Locale } from "@/i18n/config"
 
 type ConfigVersion = {
   id: string
@@ -69,19 +58,41 @@ type ConfigVersion = {
   activatedAt: string | null
 }
 
+function taskLabel(
+  copy: ReturnType<typeof getMessages>["admin"]["aiControl"],
+  task: string,
+): string {
+  const labels: Record<string, string> = {
+    goal_validation: copy.taskGoalValidation,
+    interview_generation: copy.taskInterviewGeneration,
+    interview_summary: copy.taskInterviewSummary,
+    roadmap_generation: copy.taskRoadmapGeneration,
+    roadmap_review: copy.taskRoadmapReview,
+    lesson_generation: copy.taskLessonGeneration,
+    practice_generation: copy.taskPracticeGeneration,
+    answer_evaluation: copy.taskAnswerEvaluation,
+    evaluation_review: copy.taskEvaluationReview,
+    hint_generation: copy.taskHintGeneration,
+  }
+  return labels[task] ?? task
+}
+
 export function AiControlCenter({
   canEdit,
   initialConfig,
   versions,
   activeId,
   controlPlaneV2 = false,
+  locale,
 }: {
   canEdit: boolean
   initialConfig: AiRuntimeConfigInput
   versions: ConfigVersion[]
   activeId: string | null
   controlPlaneV2?: boolean
+  locale: Locale
 }) {
+  const copy = getMessages(locale).admin.aiControl
   const router = useRouter()
   const [config, setConfig] = useState(initialConfig)
   const [draftId, setDraftId] = useState<string | null>(
@@ -96,28 +107,28 @@ export function AiControlCenter({
   const save = () =>
     startTransition(async () => {
       try {
-        if (!reason.trim()) throw new Error("Укажите причину изменения.")
+        if (!reason.trim()) throw new Error(copy.reasonRequired)
         if (!draftId) {
           const draft = await createAiRuntimeDraft({ config, reason })
           setDraftId(draft.id)
-          toast.success(`Создан черновик версии ${draft.version}.`)
+          toast.success(copy.draftCreated.replace("{version}", String(draft.version)))
         } else {
           await saveAiRuntimeDraft({ configId: draftId, config, reason })
-          toast.success("Черновик сохранён.")
+          toast.success(copy.draftSaved)
         }
         router.refresh()
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Не удалось сохранить черновик.")
+      } catch {
+        toast.error(copy.saveFailed)
       }
     })
   const validate = () =>
     startTransition(async () => {
       try {
-        if (!draftId) throw new Error("Сначала создайте черновик.")
+        if (!draftId) throw new Error(copy.draftRequired)
         const result = await validateAiRuntimeDraft({ configId: draftId })
-        toast.success(`Проверка пройдена: ${result.taskCount} типов задач.`)
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Проверка не пройдена.")
+        toast.success(copy.validationPassed.replace("{count}", String(result.taskCount)))
+      } catch {
+        toast.error(copy.validationFailed)
       }
     })
   const changeTask = (task: string, field: string, value: string | number | boolean) =>
@@ -165,16 +176,16 @@ export function AiControlCenter({
   const routingReadonly = readonly || controlPlaneV2
   const summary = useMemo(
     () =>
-      `${config.mode === "free_alpha" ? "Бесплатный альфа-режим" : "Стабильный режим"} · ${config.enabled ? "Наставник включён" : "Наставник выключен"}`,
-    [config.enabled, config.mode],
+      `${config.mode === "free_alpha" ? copy.freeAlphaMode : copy.stableMode} · ${config.enabled ? copy.mentorEnabled : copy.mentorDisabled}`,
+    [config.enabled, config.mode, copy],
   )
   return (
     <div className="space-y-5">
       <Card>
         <CardHeader>
-          <CardTitle>Общее состояние</CardTitle>
+          <CardTitle>{copy.generalStatus}</CardTitle>
           <CardDescription>
-            {summary}. Активная версия: {active ? active.version : "конфигурация сервера"}.
+            {summary}. {copy.activeVersion.replace("{version}", String(active?.version ?? copy.serverConfiguration))}
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 md:grid-cols-2">
@@ -184,10 +195,10 @@ export function AiControlCenter({
               disabled={readonly}
               onCheckedChange={(enabled) => update({ enabled })}
             />
-            Наставник включён
+            {copy.mentorEnabled}
           </label>
           <div className="space-y-1">
-            <Label>Режим</Label>
+            <Label>{copy.mode}</Label>
             <select
               disabled={readonly}
               value={config.mode}
@@ -196,51 +207,48 @@ export function AiControlCenter({
               }
               className="h-9 w-full rounded-md border bg-background px-3 text-sm"
             >
-              <option value="free_alpha">Бесплатный альфа-режим</option>
-              <option value="stable">Стабильный режим</option>
+              <option value="free_alpha">{copy.freeAlphaMode}</option>
+              <option value="stable">{copy.stableMode}</option>
             </select>
           </div>
-          <p className="text-sm">Подключение сервисов определяется конфигурацией сервера.</p>
+          <p className="text-sm">{copy.serverConfigurationNotice}</p>
         </CardContent>
       </Card>
       <Tabs defaultValue="models">
         <TabsList className="flex h-auto flex-wrap">
-          <TabsTrigger value="models">Маршрутизация моделей</TabsTrigger>
-          <TabsTrigger value="limits">Лимиты и бюджеты</TabsTrigger>
-          <TabsTrigger value="reliability">Надёжность</TabsTrigger>
-          <TabsTrigger value="versions">История версий</TabsTrigger>
+          <TabsTrigger value="models">{copy.modelsTab}</TabsTrigger>
+          <TabsTrigger value="limits">{copy.limitsTab}</TabsTrigger>
+          <TabsTrigger value="reliability">{copy.reliabilityTab}</TabsTrigger>
+          <TabsTrigger value="versions">{copy.versionsTab}</TabsTrigger>
         </TabsList>
         <TabsContent value="models" className="space-y-4">
           {controlPlaneV2 ? (
             <Card>
               <CardContent className="pt-6 text-sm text-muted-foreground">
-                Маршруты и пулы публикуются из реестра Control Plane V2. Произвольные slug
-                в snapshot отключены: совместимость определяется probe, health и capabilities
-                зарегистрированной модели.
+                {copy.controlPlaneNotice}
               </CardContent>
             </Card>
           ) : null}
           <Card>
             <CardHeader>
-              <CardTitle>Модели по типам задач</CardTitle>
+              <CardTitle>{copy.taskModels}</CardTitle>
               <CardDescription>
-                Резервные модели указываются через запятую, не более двух. Настройки сохраняются
-                только после проверки конфигурации.
+                {copy.taskModelsDescription}
               </CardDescription>
             </CardHeader>
             <CardContent className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Задача</TableHead>
-                    <TableHead>Вкл.</TableHead>
-                    <TableHead>Сервис</TableHead>
-                    <TableHead>Основная модель</TableHead>
-                    <TableHead>Резервные модели</TableHead>
-                    <TableHead>Тайм-аут</TableHead>
-                    <TableHead>Лимит ответа</TableHead>
-                    <TableHead>Восстановление</TableHead>
-                    <TableHead>Резерв</TableHead>
+                    <TableHead>{getMessages(locale).admin.task}</TableHead>
+                    <TableHead>{copy.enabledColumn}</TableHead>
+                    <TableHead>{copy.provider}</TableHead>
+                    <TableHead>{copy.primaryModel}</TableHead>
+                    <TableHead>{copy.fallbackModels}</TableHead>
+                    <TableHead>{copy.timeout}</TableHead>
+                    <TableHead>{copy.outputLimit}</TableHead>
+                    <TableHead>{copy.responseHealing}</TableHead>
+                    <TableHead>{copy.fallback}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -256,7 +264,7 @@ export function AiControlCenter({
                     }
                     return (
                       <TableRow key={task}>
-                        <TableCell className="min-w-44 font-medium">{taskLabels[task]}</TableCell>
+                        <TableCell className="min-w-44 font-medium">{taskLabel(copy, task)}</TableCell>
                         <TableCell>
                           <Switch
                             checked={setting.enabled}
@@ -338,15 +346,15 @@ export function AiControlCenter({
         <TabsContent value="limits" className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle>Лимиты пользователей</CardTitle>
+              <CardTitle>{copy.userLimits}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               {(
                 [
-                  ["user", "Обычный пользователь"],
-                  ["alpha", "Альфа-пользователь"],
-                  ["admin", "Администратор"],
-                  ["adminTest", "Тестовые запросы"],
+                  ["user", copy.regularUser],
+                  ["alpha", copy.alphaUser],
+                  ["admin", copy.adminUser],
+                  ["adminTest", copy.testRequests],
                 ] as const
               ).map(([key, label]) => (
                 <div key={key} className="space-y-1">
@@ -368,12 +376,12 @@ export function AiControlCenter({
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>Бюджеты</CardTitle>
-              <CardDescription>Environment лимит остаётся верхней границей.</CardDescription>
+              <CardTitle>{copy.budgets}</CardTitle>
+              <CardDescription>{copy.environmentLimitNotice}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div>
-                <Label>Дневной бюджет, USD</Label>
+                <Label>{copy.dailyBudget}</Label>
                 <Input
                   disabled={readonly}
                   type="number"
@@ -388,7 +396,7 @@ export function AiControlCenter({
                 />
               </div>
               <div>
-                <Label>Месячный бюджет, USD</Label>
+                <Label>{copy.monthlyBudget}</Label>
                 <Input
                   disabled={readonly}
                   type="number"
@@ -401,7 +409,7 @@ export function AiControlCenter({
                   }
                 />
               </div>
-              <Label>Порог предупреждения: {config.budgets.warningPercent}%</Label>
+              <Label>{copy.warningThreshold.replace("{percent}", String(config.budgets.warningPercent))}</Label>
               <Slider
                 disabled={readonly}
                 min={1}
@@ -420,7 +428,7 @@ export function AiControlCenter({
                     update({ budgets: { ...config.budgets, hardStop } })
                   }
                 />
-                Жёсткая остановка бюджета
+                {copy.hardBudgetStop}
               </label>
             </CardContent>
           </Card>
@@ -428,7 +436,7 @@ export function AiControlCenter({
         <TabsContent value="reliability" className="grid gap-4 lg:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle>Надёжность и резерв</CardTitle>
+              <CardTitle>{copy.reliabilityAndFallback}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               <label className="flex items-center gap-3">
@@ -437,7 +445,7 @@ export function AiControlCenter({
                   disabled={readonly}
                   onCheckedChange={(repairEnabled) => update({ repairEnabled })}
                 />
-                Восстановление ответа
+                {copy.responseHealing}
               </label>
               <label className="flex items-center gap-3">
                 <Switch
@@ -447,7 +455,7 @@ export function AiControlCenter({
                     update({ deterministicFallbackEnabled })
                   }
                 />
-                Предсказуемый резервный сценарий
+                {copy.deterministicFallback}
               </label>
               <label className="flex items-center gap-3">
                 <Switch
@@ -457,10 +465,10 @@ export function AiControlCenter({
                     update({ reliability: { ...config.reliability, circuitBreakerEnabled } })
                   }
                 />
-                Автоматическая защита от сбоев
+                {copy.circuitBreaker}
               </label>
               <div>
-                <Label>Ошибок до срабатывания защиты</Label>
+                <Label>{copy.failuresBeforeCircuit}</Label>
                 <Input
                   disabled={readonly}
                   type="number"
@@ -478,7 +486,7 @@ export function AiControlCenter({
                 />
               </div>
               <div>
-                <Label>Кэш сведений о возможностях, секунд</Label>
+                <Label>{copy.capabilitiesCache}</Label>
                 <Input
                   disabled={readonly}
                   type="number"
@@ -494,11 +502,11 @@ export function AiControlCenter({
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle>Пороговые значения проверки</CardTitle>
+              <CardTitle>{copy.evaluationThresholds}</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
               <div>
-                <Label>Низкая уверенность</Label>
+                <Label>{copy.lowConfidence}</Label>
                 <Input
                   disabled={readonly}
                   type="number"
@@ -510,7 +518,7 @@ export function AiControlCenter({
                 />
               </div>
               <div>
-                <Label>Порог дополнительной проверки</Label>
+                <Label>{copy.secondaryReviewThreshold}</Label>
                 <Input
                   disabled={readonly}
                   type="number"
@@ -524,7 +532,7 @@ export function AiControlCenter({
                 />
               </div>
               <div>
-                <Label>Проходной балл по умолчанию</Label>
+                <Label>{copy.defaultPassingScore}</Label>
                 <Input
                   disabled={readonly}
                   type="number"
@@ -547,8 +555,8 @@ export function AiControlCenter({
         <TabsContent value="versions" className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle>История версий</CardTitle>
-              <CardDescription>Активная версия не редактируется напрямую.</CardDescription>
+              <CardTitle>{copy.versionHistory}</CardTitle>
+              <CardDescription>{getMessages(locale).admin.mentorSettingsDescription}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
               {versions.map((version) => (
@@ -557,18 +565,18 @@ export function AiControlCenter({
                   className="flex flex-wrap items-center justify-between gap-3 rounded-md border p-3 text-sm"
                 >
                   <span>
-                    Версия {version.version} · {version.changeReason}
+                    {copy.version.replace("{version}", String(version.version)).replace("{reason}", version.changeReason)}
                   </span>
                   <span className="flex items-center gap-2">
                     <Badge>
-                      {version.status === "active"
-                        ? "Активна"
+                      {version.status === "active" || version.status === "published"
+                        ? copy.active
                         : version.status === "draft"
-                          ? "Черновик"
-                          : "Архив"}
+                          ? copy.draft
+                          : copy.archived}
                     </Badge>
                     <span>
-                      {new Date(version.activatedAt ?? version.createdAt).toLocaleString("ru-RU", {
+                      {new Date(version.activatedAt ?? version.createdAt).toLocaleString(locale === "ru" ? "ru-RU" : "en-US", {
                         timeZone: "UTC",
                       })}
                     </span>
@@ -581,49 +589,49 @@ export function AiControlCenter({
       </Tabs>
       <Card>
         <CardHeader>
-          <CardTitle>Работа с черновиком</CardTitle>
+          <CardTitle>{copy.draftWorkspace}</CardTitle>
           <CardDescription>
             {canEdit
-              ? "Изменения сохраняются только в черновик. Для опасных действий требуется причина и подтверждение."
-              : "Режим чтения: изменять конфигурацию может только суперадминистратор."}
+              ? copy.draftWorkspaceEditable
+              : copy.draftWorkspaceReadonly}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-end gap-3">
           <div className="min-w-72 flex-1 space-y-1">
-            <Label>Причина изменения</Label>
+            <Label>{copy.changeReason}</Label>
             <Input
               disabled={readonly}
               value={reason}
               onChange={(event) => setReason(event.target.value)}
-              placeholder="Например: проверка резервной модели"
+              placeholder={copy.changeReasonPlaceholder}
             />
           </div>
           <Button disabled={readonly} onClick={save}>
-            {draftId ? "Сохранить черновик" : "Создать черновик"}
+            {draftId ? copy.saveDraft : copy.createDraft}
           </Button>
           <Button variant="outline" disabled={readonly || !draftId} onClick={validate}>
-            Проверить конфигурацию
+            {copy.validateConfiguration}
           </Button>
           {draftId && (
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="outline" disabled={readonly}>
-                  Отменить изменения
+                  {copy.discardChanges}
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Отменить черновик?</AlertDialogTitle>
+                  <AlertDialogTitle>{copy.discardDraftTitle}</AlertDialogTitle>
                   <AlertDialogDescription>
-                    Черновик будет архивирован. Введите «ОТМЕНИТЬ» в поле подтверждения.
+                    {copy.discardDraftDescription.replace("{confirmation}", copy.discardConfirmation)}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <Label htmlFor="discard-confirmation" className="sr-only">
-                  Подтверждение отмены черновика
+                  {copy.discardConfirmationLabel}
                 </Label>
-                <Input id="discard-confirmation" placeholder="ОТМЕНИТЬ" />
+                <Input id="discard-confirmation" placeholder={copy.discardConfirmation} />
                 <AlertDialogFooter>
-                  <AlertDialogCancel>Назад</AlertDialogCancel>
+                  <AlertDialogCancel>{copy.back}</AlertDialogCancel>
                   <AlertDialogAction
                     onClick={() => {
                       const confirmation =
@@ -633,23 +641,19 @@ export function AiControlCenter({
                         try {
                           await discardAiRuntimeDraft({
                             configId: draftId,
-                            reason: reason || "Черновик отменён",
+                            reason: reason || copy.discardChanges,
                             confirmation,
                           })
                           setDraftId(null)
                           router.refresh()
-                          toast.success("Черновик архивирован.")
-                        } catch (error) {
-                          toast.error(
-                            error instanceof Error
-                              ? error.message
-                              : "Не удалось отменить черновик.",
-                          )
+                          toast.success(copy.discardSuccess)
+                        } catch {
+                          toast.error(copy.discardFailed)
                         }
                       })
                     }}
                   >
-                    Подтвердить
+                    {copy.confirm}
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
@@ -659,31 +663,31 @@ export function AiControlCenter({
       </Card>
       <Card className="border-destructive/40">
         <CardHeader>
-          <CardTitle>Опасная зона</CardTitle>
+          <CardTitle>{copy.dangerZone}</CardTitle>
           <CardDescription>
-            Активация и rollback выполняются только суперадминистратором с audit log.
+            {copy.dangerZoneDescription}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-3">
           <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="destructive" disabled={readonly || !draftId}>
-                Активировать черновик
+                {copy.activateDraft}
               </Button>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Активировать новую версию?</AlertDialogTitle>
+                <AlertDialogTitle>{copy.activateTitle}</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Текущая активная версия будет архивирована. Введите «АКТИВИРОВАТЬ».
+                  {copy.activateDescription.replace("{confirmation}", copy.activateConfirmation)}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <Label htmlFor="activate-confirmation" className="sr-only">
-                Подтверждение активации версии
+                {copy.activateConfirmationLabel}
               </Label>
-              <Input id="activate-confirmation" placeholder="АКТИВИРОВАТЬ" />
+              <Input id="activate-confirmation" placeholder={copy.activateConfirmation} />
               <AlertDialogFooter>
-                <AlertDialogCancel>Отмена</AlertDialogCancel>
+                <AlertDialogCancel>{copy.cancel}</AlertDialogCancel>
                 <AlertDialogAction
                   className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                   onClick={() => {
@@ -694,21 +698,19 @@ export function AiControlCenter({
                       try {
                         await activateAiRuntimeConfig({
                           configId: draftId!,
-                          reason: reason || "Активация AI-конфигурации",
+                          reason: reason || copy.activateDraft,
                           confirmation,
                         })
                         setDraftId(null)
                         router.refresh()
-                        toast.success("Конфигурация активирована.")
-                      } catch (error) {
-                        toast.error(
-                          error instanceof Error ? error.message : "Активация не выполнена.",
-                        )
+                        toast.success(copy.activateSuccess)
+                      } catch {
+                        toast.error(copy.activateFailed)
                       }
                     })
                   }}
                 >
-                  Активировать
+                  {copy.activateDraft}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -717,22 +719,22 @@ export function AiControlCenter({
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="outline" disabled={readonly}>
-                  Вернуть предыдущую версию
+                  {copy.rollback}
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Создать черновик отката?</AlertDialogTitle>
+                  <AlertDialogTitle>{copy.rollbackTitle}</AlertDialogTitle>
                   <AlertDialogDescription>
-                    Будет создан новый черновик на основе архивной версии. Введите «ОТКАТИТЬ».
+                    {copy.rollbackDescription.replace("{confirmation}", copy.rollbackConfirmation)}
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <Label htmlFor="rollback-confirmation" className="sr-only">
-                  Подтверждение создания черновика отката
+                  {copy.rollbackConfirmationLabel}
                 </Label>
-                <Input id="rollback-confirmation" placeholder="ОТКАТИТЬ" />
+                <Input id="rollback-confirmation" placeholder={copy.rollbackConfirmation} />
                 <AlertDialogFooter>
-                  <AlertDialogCancel>Отмена</AlertDialogCancel>
+                  <AlertDialogCancel>{copy.cancel}</AlertDialogCancel>
                   <AlertDialogAction
                     onClick={() => {
                       const confirmation =
@@ -745,19 +747,19 @@ export function AiControlCenter({
                         try {
                           const draft = await rollbackAiRuntimeConfig({
                             configId: latestArchived.id,
-                            reason: reason || "Откат конфигурации",
+                            reason: reason || copy.rollback,
                             confirmation,
                           })
                           setDraftId(draft.id)
                           router.refresh()
-                          toast.success("Создан черновик отката.")
-                        } catch (error) {
-                          toast.error(error instanceof Error ? error.message : "Откат не создан.")
+                          toast.success(copy.rollbackSuccess)
+                        } catch {
+                          toast.error(copy.rollbackFailed)
                         }
                       })
                     }}
                   >
-                    Создать откат
+                    {copy.rollback}
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>

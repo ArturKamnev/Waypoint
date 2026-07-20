@@ -15,8 +15,19 @@ import {
 } from "./schemas"
 import { newAdminRequestId, requireAdmin, requireSuperAdmin } from "./server"
 import { invalidateAiRuntimeConfigCache } from "@/features/ai/runtime-config"
+import { getMessages } from "@/features/presentation/messages"
+import { getCurrentLocale } from "@/i18n/server"
 
 type AuditData = { [key: string]: Json | undefined } | null
+
+async function adminConfirmation(kind: "discard" | "activate" | "rollback") {
+  const copy = getMessages(await getCurrentLocale()).admin.aiControl
+  return kind === "discard"
+    ? copy.discardConfirmation
+    : kind === "activate"
+      ? copy.activateConfirmation
+      : copy.rollbackConfirmation
+}
 
 function aiConfigStore() {
   const v2 = parseAiEnvironment(process.env).AI_CONTROL_PLANE_V2
@@ -357,7 +368,8 @@ export async function discardAiRuntimeDraft(input: {
 }) {
   const actor = await requireSuperAdmin("/admin/ai")
   const values = adminDangerConfirmationSchema.extend({ configId: z.uuid() }).parse(input)
-  if (values.confirmation !== "ОТМЕНИТЬ") throw new Error("Введите «ОТМЕНИТЬ» для подтверждения.")
+  if (values.confirmation !== (await adminConfirmation("discard")))
+    throw new Error("ADMIN_CONFIRMATION_INVALID")
   const db = createServiceSupabaseClient()
   const store = aiConfigStore()
   const { error } = await db
@@ -383,8 +395,8 @@ export async function activateAiRuntimeConfig(input: {
 }) {
   const actor = await requireSuperAdmin("/admin/ai")
   const values = adminDangerConfirmationSchema.extend({ configId: z.uuid() }).parse(input)
-  if (values.confirmation !== "АКТИВИРОВАТЬ")
-    throw new Error("Введите «АКТИВИРОВАТЬ» для подтверждения.")
+  if (values.confirmation !== (await adminConfirmation("activate")))
+    throw new Error("ADMIN_CONFIRMATION_INVALID")
   const db = createServiceSupabaseClient()
   const store = aiConfigStore()
   const { data: draft, error: draftError } = await db
@@ -435,7 +447,8 @@ export async function rollbackAiRuntimeConfig(input: {
 }) {
   const actor = await requireSuperAdmin("/admin/ai")
   const values = adminDangerConfirmationSchema.extend({ configId: z.uuid() }).parse(input)
-  if (values.confirmation !== "ОТКАТИТЬ") throw new Error("Введите «ОТКАТИТЬ» для подтверждения.")
+  if (values.confirmation !== (await adminConfirmation("rollback")))
+    throw new Error("ADMIN_CONFIRMATION_INVALID")
   const db = createServiceSupabaseClient()
   const store = aiConfigStore()
   const { data: source, error: sourceError } = await db

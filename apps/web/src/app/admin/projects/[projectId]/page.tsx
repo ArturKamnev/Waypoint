@@ -3,24 +3,45 @@ import { notFound } from "next/navigation"
 
 import { AdminPage } from "@/features/admin/components/page"
 import { getAdminProject } from "@/features/admin/repository"
+import { getMessages } from "@/features/presentation/messages"
+import { getCurrentLocale } from "@/i18n/server"
+
+function formatAdminProjectStatus(
+  copy: ReturnType<typeof getMessages>["admin"]["projectDetails"],
+  status: string,
+) {
+  const labels: Record<string, string> = {
+    draft: copy.statusDraft,
+    active: copy.statusActive,
+    paused: copy.statusPaused,
+    archived: copy.statusArchived,
+    locked: copy.statusLocked,
+    available: copy.statusAvailable,
+    completed: copy.statusCompleted,
+  }
+  return labels[status] ?? copy.statusUnknown
+}
 
 export default async function AdminProjectPage({
   params,
 }: {
   params: Promise<{ projectId: string }>
 }) {
-  const { projectId } = await params
+  const [{ projectId }, locale] = await Promise.all([params, getCurrentLocale()])
   const data = await getAdminProject(projectId)
   if (!data) notFound()
+  const details = getMessages(locale).admin.projectDetails
   return (
     <AdminPage
       title={data.project.title}
-      description={`Владелец: ${data.project.user_id} · статус: ${data.project.status}`}
+      description={details.description
+        .replace("{owner}", data.project.user_id)
+        .replace("{status}", formatAdminProjectStatus(details, data.project.status))}
     >
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Цель и профиль обучения</CardTitle>
+            <CardTitle>{details.goalAndProfile}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
             <p>{data.project.raw_goal}</p>
@@ -31,40 +52,38 @@ export default async function AdminProjectPage({
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Маршруты и узлы</CardTitle>
+            <CardTitle>{details.roadmapsAndNodes}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <p>Версии маршрута: {data.roadmaps.length}</p>
+            <p>{details.roadmapVersions.replace("{count}", String(data.roadmaps.length))}</p>
             {data.nodes.map((node) => (
               <p key={node.id}>
-                {node.order_index}. {node.title} · {node.status}
+                {node.order_index}. {node.title} · {formatAdminProjectStatus(details, node.status)}
               </p>
             ))}
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Уроки и задания</CardTitle>
+            <CardTitle>{details.lessonsAndTasks}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <p>Уроков: {data.lessons.length}</p>
-            <p>Заданий: {data.tasks.length}</p>
+            <p>{details.lessonsCount.replace("{count}", String(data.lessons.length))}</p>
+            <p>{details.tasksCount.replace("{count}", String(data.tasks.length))}</p>
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Отправки и проверки</CardTitle>
+            <CardTitle>{details.submissionsAndEvaluations}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
-            <p>Отправок: {data.submissions.length}</p>
-            <p>Проверок: {data.evaluations.length}</p>
+            <p>{details.submissionsCount.replace("{count}", String(data.submissions.length))}</p>
+            <p>{details.evaluationsCount.replace("{count}", String(data.evaluations.length))}</p>
           </CardContent>
         </Card>
       </div>
       <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
-        Редактирование графа, оценок и повторные генерации допускаются только доверенными серверными
-        операциями с Zod-проверкой, связями, транзакцией и причиной. Произвольный SQL из панели не
-        предусмотрен.
+        {details.safetyNotice}
       </p>
     </AdminPage>
   )

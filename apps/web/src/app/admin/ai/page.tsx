@@ -125,6 +125,7 @@ export default async function AdminAiPage() {
         versions={versions}
         activeId={active?.id ?? null}
         controlPlaneV2={useControlPlaneV2}
+        locale={locale}
       />
     </AdminPage>
   )
