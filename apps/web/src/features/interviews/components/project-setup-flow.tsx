@@ -36,6 +36,9 @@ import {
   startProjectInterviewAction,
 } from "../actions"
 import { generateRoadmapAction } from "@/features/roadmaps/actions"
+import type { Locale } from "@/i18n"
+import { formatDuration } from "@/i18n"
+import { getLearnerMessages } from "@/i18n/learner"
 import type { InterviewAnswers, InterviewQuestion } from "../interview.schemas"
 import type { ProjectInterviewView } from "../interview.types"
 
@@ -63,6 +66,7 @@ interface ProjectSetupFlowProps {
   projectId: string
   projectTitle: string
   initialInterview: ProjectInterviewView | null
+  locale: Locale
 }
 
 interface AnswerFormValues {
@@ -73,7 +77,9 @@ export function ProjectSetupFlow({
   projectId,
   projectTitle,
   initialInterview,
+  locale,
 }: ProjectSetupFlowProps) {
+  const copy = getLearnerMessages(locale).setup
   const router = useRouter()
   const [interview, setInterview] = useState(initialInterview)
   const [step, setStep] = useState(0)
@@ -107,7 +113,7 @@ export function ProjectSetupFlow({
       return
     }
     applyInterview(result.interview)
-    toast.success(result.message ?? "Вопросы подготовлены.")
+    toast.success(result.message ?? copy.questionsReady)
   }
 
   async function saveAnswers(nextStep?: number) {
@@ -120,7 +126,7 @@ export function ProjectSetupFlow({
     }
     applyInterview(result.interview)
     if (nextStep !== undefined) setStep(nextStep)
-    toast.success(result.message ?? "Ответы сохранены.")
+    toast.success(result.message ?? copy.answersSaved)
   }
 
   async function completeInterview() {
@@ -132,7 +138,7 @@ export function ProjectSetupFlow({
       return
     }
     applyInterview(result.interview)
-    toast.success(result.message ?? "Профиль обучения готов.")
+    toast.success(result.message ?? copy.profileReady)
     setPendingAction("completing")
     const roadmapResult = await generateRoadmapAction(projectId)
     setPendingAction(null)
@@ -150,14 +156,14 @@ export function ProjectSetupFlow({
     return (
       <Card className="max-w-2xl">
         <CardHeader>
-          <CardTitle>Настроим обучение под вашу цель</CardTitle>
+          <CardTitle>{copy.title}</CardTitle>
           <CardDescription>
-            Учебный помощник изучит цель «{projectTitle}» и задаст несколько уточняющих вопросов.
+            {copy.description} «{projectTitle}».
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <Button onClick={() => void startInterview()} disabled={isWorking}>
-            {isWorking ? "Изучаем цель…" : "Начать настройку"}
+            {isWorking ? copy.studying : copy.start}
           </Button>
         </CardContent>
       </Card>
@@ -170,22 +176,22 @@ export function ProjectSetupFlow({
       <Card className="max-w-2xl">
         <CardHeader>
           <CardTitle>
-            {isInvalidGoal ? "Нужно уточнить цель" : "Не удалось подготовить вопросы"}
+            {isInvalidGoal ? copy.clarifyGoal : copy.questionsFailed}
           </CardTitle>
           <CardDescription>
             {isInvalidGoal
-              ? "Сначала сделаем цель понятной и реалистичной, а затем продолжим настройку."
-              : "Ваши данные сохранены. Можно повторить попытку позже."}
+              ? copy.clarifyDescription
+              : copy.failedDescription}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <Alert variant={isInvalidGoal ? "default" : "destructive"}>
             <AlertTitle>
-              {isInvalidGoal ? "Рекомендация" : "Проверка временно недоступна"}
+              {isInvalidGoal ? copy.recommendation : copy.unavailable}
             </AlertTitle>
             <AlertDescription className="space-y-2">
               <p>
-                {interview.validatorResult?.clarification ?? "Попробуйте повторить попытку позже."}
+                {interview.validatorResult?.clarification ?? copy.failedDescription}
               </p>
               {validationWarnings.length > 0 ? (
                 <ul className="list-disc space-y-1 pl-4">
@@ -198,7 +204,7 @@ export function ProjectSetupFlow({
           </Alert>
           {interview.validatorResult?.normalizedGoal ? (
             <div className="rounded-lg border bg-muted/40 p-4 text-sm">
-              <p className="font-medium">Предлагаемая формулировка</p>
+              <p className="font-medium">{copy.suggestedGoal}</p>
               <p className="mt-1 text-muted-foreground">
                 {interview.validatorResult.normalizedGoal}
               </p>
@@ -207,11 +213,11 @@ export function ProjectSetupFlow({
           <div className="flex flex-wrap gap-3">
             {isInvalidGoal ? (
               <Button asChild variant="outline">
-                <Link href={`/projects/${projectId}`}>Изменить цель</Link>
+                <Link href={`/projects/${projectId}`}>{copy.editGoal}</Link>
               </Button>
             ) : null}
             <Button onClick={() => void startInterview()} disabled={isWorking}>
-              {isWorking ? "Повторяем…" : "Повторить попытку"}
+              {isWorking ? copy.retrying : copy.retry}
             </Button>
           </div>
         </CardContent>
@@ -226,8 +232,8 @@ export function ProjectSetupFlow({
   if (!currentQuestion) {
     return (
       <Alert variant="destructive" className="max-w-2xl">
-        <AlertTitle>Вопросы недоступны</AlertTitle>
-        <AlertDescription>Запустите подготовку вопросов ещё раз.</AlertDescription>
+        <AlertTitle>{copy.noQuestions}</AlertTitle>
+        <AlertDescription>{copy.noQuestionsDescription}</AlertDescription>
       </Alert>
     )
   }
@@ -237,12 +243,12 @@ export function ProjectSetupFlow({
       <Card>
         <CardHeader className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle>Уточним детали</CardTitle>
+            <CardTitle>{copy.details}</CardTitle>
             <span className="text-sm text-muted-foreground">
-              Вопрос {step + 1} из {questions.length}
+              {copy.question} {step + 1} {copy.of} {questions.length}
             </span>
           </div>
-          <Progress value={progress} aria-label={`Прогресс настройки: ${progress}%`} />
+          <Progress value={progress} aria-label={`${copy.progress}: ${progress}%`} />
           {interview.validatorResult ? (
             <CardDescription>{interview.validatorResult.normalizedGoal}</CardDescription>
           ) : null}
@@ -265,7 +271,7 @@ export function ProjectSetupFlow({
                   disabled={isWorking || step === 0}
                   onClick={() => setStep((current) => Math.max(current - 1, 0))}
                 >
-                  Назад
+                  {copy.previous}
                 </Button>
                 <div className="flex flex-wrap gap-3">
                   <Button
@@ -274,10 +280,10 @@ export function ProjectSetupFlow({
                     disabled={isWorking}
                     onClick={() => void saveAnswers()}
                   >
-                    {pendingAction === "saving" ? "Сохраняем…" : "Сохранить"}
+                    {pendingAction === "saving" ? copy.saving : copy.save}
                   </Button>
                   <Button type="submit" disabled={isWorking}>
-                    {step === questions.length - 1 ? "Завершить настройку" : "Продолжить"}
+                    {step === questions.length - 1 ? copy.complete : copy.next}
                   </Button>
                 </div>
               </div>
@@ -286,7 +292,7 @@ export function ProjectSetupFlow({
         </CardContent>
       </Card>
       <p className="text-sm text-muted-foreground" aria-live="polite">
-        Сохранено ответов: {Object.keys(interview.answers).length} из {questions.length}
+        {copy.answersSavedCount}: {Object.keys(interview.answers).length} {copy.of} {questions.length}
       </p>
     </div>
   )
@@ -314,7 +320,7 @@ function QuestionField({
         <Textarea
           value={typeof value === "string" ? value : ""}
           onChange={(event) => form.setValue(name, event.target.value, { shouldDirty: true })}
-          placeholder="Напишите ответ"
+          placeholder={copy.answerPlaceholder}
           rows={5}
         />
       ) : null}
@@ -324,7 +330,7 @@ function QuestionField({
           inputMode="numeric"
           value={typeof value === "string" ? value : ""}
           onChange={(event) => form.setValue(name, event.target.value, { shouldDirty: true })}
-          placeholder="Введите число"
+          placeholder={copy.numberPlaceholder}
         />
       ) : null}
       {question.type === "single_choice" ? (
@@ -376,7 +382,7 @@ function QuestionField({
           onValueChange={(nextValue) => form.setValue(name, nextValue, { shouldDirty: true })}
         >
           <SelectTrigger>
-            <SelectValue placeholder="Выберите вариант" />
+            <SelectValue placeholder={copy.selectAnswer} />
           </SelectTrigger>
           <SelectContent>
             {options.map((option) => (
@@ -401,15 +407,15 @@ function LearningProfileSummary({
   return (
     <Card className="max-w-2xl">
       <CardHeader>
-        <CardTitle>Ваш учебный профиль готов</CardTitle>
+        <CardTitle>{copy.profileReadyTitle}</CardTitle>
         <CardDescription>{profile.summary}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
         <dl className="grid gap-4 sm:grid-cols-2">
-          <ProfileItem label="Цель" value={profile.goal} />
+          <ProfileItem label={copy.goal} value={profile.goal} />
           <ProfileItem label="Направление" value={directionLabels[profile.direction]} />
           <ProfileItem label="Текущий уровень" value={levelLabels[profile.currentLevel]} />
-          <ProfileItem label="Время в неделю" value={`${profile.weeklyHours} ч`} />
+          <ProfileItem label={copy.weeklyHours} value={formatDuration(profile.weeklyHours * 3600, locale)} />
           <ProfileItem
             label="Предпочтительный формат"
             value={formatLabels[profile.preferredFormat]}
@@ -420,7 +426,7 @@ function LearningProfileSummary({
         <ProfileList label="Что стоит повторить" values={profile.missingPrerequisites} />
         <ProfileList label="Ограничения" values={profile.constraints} />
         <Button asChild>
-          <Link href={`/projects/${projectId}/roadmap`}>Открыть учебный маршрут</Link>
+          <Link href={`/projects/${projectId}/roadmap`}>{copy.openRoute}</Link>
         </Button>
       </CardContent>
     </Card>

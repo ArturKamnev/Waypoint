@@ -14,6 +14,7 @@ import { requireUser } from "@/features/auth/server"
 import { learningProfileOutputSchema } from "@/features/interviews/interview.schemas"
 import { RoadmapWorkspace } from "@/features/roadmaps/components/roadmap-workspace"
 import { toRoadmapView } from "@/features/roadmaps/roadmap.types"
+import { getCurrentLocale } from "@/i18n/server"
 
 export const metadata: Metadata = { title: "Учебный маршрут" }
 
@@ -23,6 +24,7 @@ export default async function ProjectRoadmapPage({ params }: { params: Promise<{
   const supabase = await createServerSupabaseClient()
   const { data: project } = await getLearningProject(supabase, user.id, id)
   if (!project) notFound()
+  const locale = await getCurrentLocale()
 
   const [{ data: interview }, { data: roadmap }] = await Promise.all([
     getProjectInterview(supabase, user.id, project.id),
@@ -43,6 +45,7 @@ export default async function ProjectRoadmapPage({ params }: { params: Promise<{
       projectId={project.id}
       projectTitle={project.title}
       profileReady={profileReady}
+      locale={locale}
       initialRoadmap={
         roadmap ? toRoadmapView(roadmap, nodesResult.data ?? [], edgesResult.data ?? []) : null
       }

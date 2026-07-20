@@ -7,6 +7,8 @@ import { createServerSupabaseClient } from "@learn2future/database/server"
 import { requireUser } from "@/features/auth/server"
 import { ProjectSetupFlow } from "@/features/interviews/components/project-setup-flow"
 import { toInterviewView } from "@/features/interviews/interview.view"
+import { getCurrentLocale } from "@/i18n/server"
+import { getLearnerMessages } from "@/i18n/learner"
 
 export const metadata: Metadata = { title: "Уточнение цели" }
 
@@ -16,23 +18,25 @@ export default async function ProjectSetupPage({ params }: { params: Promise<{ i
   const supabase = await createServerSupabaseClient()
   const { data: project } = await getLearningProject(supabase, user.id, id)
   if (!project) notFound()
+  const locale = await getCurrentLocale()
+  const copy = getLearnerMessages(locale).setup
   const { data: interview } = await getProjectInterview(supabase, user.id, project.id)
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <header className="space-y-2">
-        <p className="text-sm font-medium text-primary">Направление: {project.title}</p>
+        <p className="text-sm font-medium text-primary">{copy.pageDirection}: {project.title}</p>
         <h1 className="text-balance text-3xl font-semibold tracking-tight">
-          Уточним ваш учебный маршрут
+          {copy.pageTitle}
         </h1>
         <p className="max-w-2xl text-pretty leading-6 text-muted-foreground">
-          Ответьте на несколько коротких вопросов. Это поможет персональному наставнику подобрать
-          комфортный темп и стартовую точку.
+          {copy.pageDescription}
         </p>
       </header>
       <ProjectSetupFlow
         projectId={project.id}
         projectTitle={project.title}
         initialInterview={interview ? toInterviewView(interview) : null}
+        locale={locale}
       />
     </div>
   )
