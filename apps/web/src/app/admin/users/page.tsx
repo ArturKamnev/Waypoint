@@ -21,13 +21,16 @@ import Link from "next/link"
 
 import { AdminPage, formatDate } from "@/features/admin/components/page"
 import { listAdminUsers } from "@/features/admin/repository"
+import { getMessages } from "@/features/presentation/messages"
+import { getCurrentLocale } from "@/i18n/server"
 
 export default async function AdminUsersPage({
   searchParams,
 }: {
   searchParams: Promise<{ q?: string; role?: string; status?: string; page?: string }>
 }) {
-  const params = await searchParams
+  const [params, locale] = await Promise.all([searchParams, getCurrentLocale()])
+  const { admin: copy } = getMessages(locale)
   const page = Math.max(1, Number(params.page ?? "1") || 1)
   const { users, total } = await listAdminUsers({
     ...(params.q ? { query: params.q } : {}),
@@ -40,22 +43,22 @@ export default async function AdminUsersPage({
     `/admin/users?${new URLSearchParams({ ...(params.q ? { q: params.q } : {}), ...(params.role ? { role: params.role } : {}), ...(params.status ? { status: params.status } : {}), page: String(next) })}`
   return (
     <AdminPage
-      title="Пользователи"
-      description={`Всего записей Auth: ${total}. Поиск, фильтрация и пагинация выполняются на сервере.`}
+      title={copy.users}
+      description={copy.usersDescription.replace("{count}", String(total))}
     >
-      <form className="flex flex-wrap gap-2" aria-label="Фильтры пользователей">
+      <form className="flex flex-wrap gap-2" aria-label={copy.userFilters}>
         <label htmlFor="user-search" className="sr-only">
-          Поиск пользователей
+          {copy.searchUsers}
         </label>
         <Input
           id="user-search"
           name="q"
           defaultValue={params.q}
-          placeholder="Почта или имя"
+          placeholder={copy.emailOrName}
           className="max-w-sm"
         />
         <label htmlFor="user-role" className="sr-only">
-          Роль
+          {copy.role}
         </label>
         <select
           id="user-role"
@@ -63,13 +66,13 @@ export default async function AdminUsersPage({
           defaultValue={params.role}
           className="h-9 rounded-md border bg-background px-3 text-sm"
         >
-          <option value="">Все роли</option>
-          <option value="user">Пользователь</option>
-          <option value="admin">Администратор</option>
-          <option value="superadmin">Суперадминистратор</option>
+          <option value="">{copy.allRoles}</option>
+          <option value="user">{copy.user}</option>
+          <option value="admin">{copy.administrator}</option>
+          <option value="superadmin">{copy.superadmin}</option>
         </select>
         <label htmlFor="user-status" className="sr-only">
-          Статус аккаунта
+          {copy.status}
         </label>
         <select
           id="user-status"
@@ -77,24 +80,18 @@ export default async function AdminUsersPage({
           defaultValue={params.status}
           className="h-9 rounded-md border bg-background px-3 text-sm"
         >
-          <option value="">Все статусы</option>
-          <option value="active">Активен</option>
-          <option value="suspended">Заблокирован</option>
-          <option value="archived">Архивирован</option>
+          <option value="">{copy.allStatuses}</option>
+          <option value="active">{copy.active}</option>
+          <option value="suspended">{copy.suspended}</option>
+          <option value="archived">{copy.archived}</option>
         </select>
-        <Button type="submit">Найти</Button>
+        <Button type="submit">{copy.find}</Button>
       </form>
       <div className="overflow-x-auto border-y border-border/70">
         <Table>
           <TableHeader className="sticky top-0 bg-background">
             <TableRow>
-              <TableHead>Пользователь</TableHead>
-              <TableHead>Роль</TableHead>
-              <TableHead>Статус</TableHead>
-              <TableHead>Тариф</TableHead>
-              <TableHead>Проекты</TableHead>
-              <TableHead>Запросы сегодня</TableHead>
-              <TableHead>Последний вход</TableHead>
+              <TableHead>{copy.user}</TableHead><TableHead>{copy.role}</TableHead><TableHead>{copy.status}</TableHead><TableHead>{copy.plan}</TableHead><TableHead>{copy.projectsCount}</TableHead><TableHead>{copy.requestsToday}</TableHead><TableHead>{copy.lastSignIn}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -113,21 +110,19 @@ export default async function AdminUsersPage({
                   <TableCell>
                     <Badge variant="secondary">
                       {user.role === "superadmin"
-                        ? "Суперадминистратор"
+                        ? copy.superadmin
                         : user.role === "admin"
-                          ? "Администратор"
-                          : "Пользователь"}
+                          ? copy.administrator : copy.user}
                     </Badge>
                   </TableCell>
                   <TableCell>
                     {user.accountStatus === "active"
-                      ? "Активен"
+                      ? copy.active
                       : user.accountStatus === "suspended"
-                        ? "Заблокирован"
-                        : "Архивирован"}
+                        ? copy.suspended : copy.archived}
                   </TableCell>
                   <TableCell>
-                    {user.plan === "alpha" ? "Альфа" : user.plan === "pro" ? "Про" : "Бесплатный"}
+                    {user.plan === "alpha" ? copy.alpha : user.plan === "pro" ? copy.pro : copy.free}
                   </TableCell>
                   <TableCell>{user.projectCount}</TableCell>
                   <TableCell>
@@ -140,7 +135,7 @@ export default async function AdminUsersPage({
             ) : (
               <TableRow>
                 <TableCell colSpan={7} className="py-10 text-center text-muted-foreground">
-                  Пользователи не найдены.
+                  {copy.usersNotFound}
                 </TableCell>
               </TableRow>
             )}

@@ -11,22 +11,16 @@ import {
 import { createServiceSupabaseClient } from "@learn2future/database/server"
 
 import { AdminPage, formatDate } from "@/features/admin/components/page"
-
-const taskLabels: Record<string, string> = {
-  roadmap_generation: "Учебный маршрут",
-  roadmap_review: "Проверка маршрута",
-  lesson_generation: "Создание урока",
-  practice_generation: "Практическое задание",
-  answer_evaluation: "Проверка ответа",
-  evaluation_review: "Дополнительная проверка",
-}
+import { getMessages } from "@/features/presentation/messages"
+import { getCurrentLocale } from "@/i18n/server"
 
 export default async function AdminAiRequestsPage({
   searchParams,
 }: {
   searchParams: Promise<{ q?: string; status?: string }>
 }) {
-  const params = await searchParams
+  const [params, locale] = await Promise.all([searchParams, getCurrentLocale()])
+  const { admin: copy } = getMessages(locale)
   const db = createServiceSupabaseClient()
   let request = db
     .from("ai_requests")
@@ -42,22 +36,22 @@ export default async function AdminAiRequestsPage({
   if (error) throw error
   return (
     <AdminPage
-      title="Запросы наставника"
-      description="Журнал содержит только безопасные служебные метаданные и не включает личные ответы."
+      title={copy.aiRequests}
+      description={copy.aiRequestsDescription}
     >
-      <form className="flex flex-wrap gap-2" aria-label="Фильтры запросов наставника">
+      <form className="flex flex-wrap gap-2" aria-label={copy.requestFilters}>
         <label htmlFor="request-search" className="sr-only">
-          Идентификатор запроса или пользователя
+          {copy.requestOrUser}
         </label>
         <Input
           id="request-search"
           name="q"
           defaultValue={params.q}
-          placeholder="Идентификатор запроса или пользователя"
+          placeholder={copy.requestOrUser}
           className="max-w-sm"
         />
         <label htmlFor="request-status" className="sr-only">
-          Статус запроса
+          {copy.status}
         </label>
         <select
           id="request-status"
@@ -65,23 +59,15 @@ export default async function AdminAiRequestsPage({
           defaultValue={params.status}
           className="h-9 rounded-md border bg-background px-3 text-sm"
         >
-          <option value="">Все статусы</option>
-          <option value="success">Успех</option>
-          <option value="error">Ошибка</option>
+          <option value="">{copy.allRequestStatuses}</option><option value="success">{copy.success}</option><option value="error">{copy.error}</option>
         </select>
-        <Button type="submit">Фильтровать</Button>
+        <Button type="submit">{copy.filter}</Button>
       </form>
       <div className="overflow-x-auto border-y border-border/70">
         <Table>
           <TableHeader className="sticky top-0 bg-background">
             <TableRow>
-              <TableHead>Идентификатор</TableHead>
-              <TableHead>Задача</TableHead>
-              <TableHead>Модель</TableHead>
-              <TableHead>Статус</TableHead>
-              <TableHead>Ошибка</TableHead>
-              <TableHead>Задержка</TableHead>
-              <TableHead>Дата</TableHead>
+              <TableHead>{copy.requestId}</TableHead><TableHead>{copy.task}</TableHead><TableHead>{copy.model}</TableHead><TableHead>{copy.status}</TableHead><TableHead>{copy.error}</TableHead><TableHead>{copy.latency}</TableHead><TableHead>{copy.date}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -89,9 +75,9 @@ export default async function AdminAiRequestsPage({
               data.map((row) => (
                 <TableRow key={row.request_id}>
                   <TableCell className="font-mono text-xs">{row.request_id}</TableCell>
-                  <TableCell>{taskLabels[row.task_type] ?? "Служебная задача"}</TableCell>
+                  <TableCell>{copy.serviceTask}</TableCell>
                   <TableCell>{row.actual_model ?? row.requested_model}</TableCell>
-                  <TableCell>{row.status === "success" ? "Успех" : "Ошибка"}</TableCell>
+                  <TableCell>{row.status === "success" ? copy.success : copy.error}</TableCell>
                   <TableCell>{row.error_code ?? "—"}</TableCell>
                   <TableCell>{row.latency_ms} мс</TableCell>
                   <TableCell>{formatDate(row.created_at)}</TableCell>
@@ -100,7 +86,7 @@ export default async function AdminAiRequestsPage({
             ) : (
               <TableRow>
                 <TableCell colSpan={7} className="py-10 text-center text-muted-foreground">
-                  Запросы не найдены.
+                  {copy.requestsNotFound}
                 </TableCell>
               </TableRow>
             )}

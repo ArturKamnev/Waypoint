@@ -21,13 +21,16 @@ import Link from "next/link"
 import { AdminPage, formatDate } from "@/features/admin/components/page"
 import { getStatusLabel } from "@/features/presentation/vocabulary"
 import { listAdminProjects } from "@/features/admin/repository"
+import { getMessages } from "@/features/presentation/messages"
+import { getCurrentLocale } from "@/i18n/server"
 
 export default async function AdminProjectsPage({
   searchParams,
 }: {
   searchParams: Promise<{ q?: string; page?: string }>
 }) {
-  const params = await searchParams
+  const [params, locale] = await Promise.all([searchParams, getCurrentLocale()])
+  const { admin: copy } = getMessages(locale)
   const page = Math.max(1, Number(params.page ?? "1") || 1)
   const { projects, total } = await listAdminProjects({
     ...(params.q ? { query: params.q } : {}),
@@ -38,30 +41,27 @@ export default async function AdminProjectsPage({
     `/admin/projects?${new URLSearchParams({ ...(params.q ? { q: params.q } : {}), page: String(next) })}`
   return (
     <AdminPage
-      title="Учебные проекты"
-      description={`Найдено: ${total}. Данные загружаются постранично.`}
+      title={copy.projects}
+      description={copy.projectsDescription.replace("{count}", String(total))}
     >
-      <form className="flex gap-2" aria-label="Поиск направлений">
+      <form className="flex gap-2" aria-label={copy.projectSearch}>
         <label htmlFor="project-search" className="sr-only">
-          Название направления
+          {copy.projectTitle}
         </label>
         <Input
           id="project-search"
           name="q"
           defaultValue={params.q}
-          placeholder="Название проекта"
+          placeholder={copy.projectTitle}
           className="max-w-sm"
         />
-        <Button type="submit">Найти</Button>
+        <Button type="submit">{copy.find}</Button>
       </form>
       <div className="overflow-x-auto border-y border-border/70">
         <Table>
           <TableHeader className="sticky top-0 bg-background">
             <TableRow>
-              <TableHead>Проект</TableHead>
-              <TableHead>Статус</TableHead>
-              <TableHead>Владелец</TableHead>
-              <TableHead>Обновлён</TableHead>
+              <TableHead>{copy.projects}</TableHead><TableHead>{copy.status}</TableHead><TableHead>{copy.owner}</TableHead><TableHead>{copy.updated}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -87,7 +87,7 @@ export default async function AdminProjectsPage({
             ) : (
               <TableRow>
                 <TableCell colSpan={4} className="py-10 text-center text-muted-foreground">
-                  Проекты не найдены.
+                  {copy.projectsNotFound}
                 </TableCell>
               </TableRow>
             )}
