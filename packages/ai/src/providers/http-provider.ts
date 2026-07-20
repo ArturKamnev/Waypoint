@@ -63,7 +63,15 @@ export async function requestChatCompletion(
             }
           : undefined,
         ...(request.input.requireParameters
-          ? { provider: { require_parameters: true, allow_fallbacks: true } }
+          ? {
+              provider: {
+                require_parameters: true,
+                // One configured model needs no provider-side fallback routing.
+                // Sending both flags with Luna's strict schema yields OpenRouter's
+                // "No endpoints found" route-selection response.
+                ...(request.models?.length ? { allow_fallbacks: true } : {}),
+              },
+            }
           : {}),
         ...(request.input.responseHealing ? { plugins: [{ id: "response-healing" }] } : {}),
       }),

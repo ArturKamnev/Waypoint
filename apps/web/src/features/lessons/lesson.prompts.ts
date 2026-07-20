@@ -6,11 +6,14 @@ import { lessonOutputSchema, type LessonRegenerationReason } from "./lesson.sche
 
 export const LESSON_PROMPT_VERSION = "lesson-v1"
 export function buildLessonGenerationInput(input: {
-  project: LearningProject
-  profile: LearningProfileOutput
-  node: RoadmapNode
-  prerequisites: RoadmapNode[]
-  completedNodes: RoadmapNode[]
+  project: Pick<LearningProject, "raw_goal">
+  profile: Pick<LearningProfileOutput, "currentLevel" | "preferredFormat" | "knownTopics" | "constraints">
+  node: Pick<
+    RoadmapNode,
+    "title" | "description" | "learning_outcome" | "difficulty" | "estimated_minutes" | "type"
+  >
+  prerequisites: readonly Pick<RoadmapNode, "title" | "learning_outcome">[]
+  completedNodes: readonly Pick<RoadmapNode, "title" | "learning_outcome">[]
   reason?: LessonRegenerationReason | undefined
 }): AiTaskInput {
   return {
@@ -18,7 +21,7 @@ export function buildLessonGenerationInput(input: {
       {
         role: "system",
         content:
-          "You are Waypoint's personal learning mentor. Return only the requested JSON. Prepare one clear, concise lesson for the current roadmap topic. Do not create a practice task, evaluation, course, or future lessons. Explain technical terms plainly for the learner; code examples are explanatory only.",
+          "You are Waypoint's personal learning mentor. Return only the requested JSON. Prepare one clear, concise lesson for the current roadmap topic. Do not create a practice task, evaluation, course, or future lessons. Explain technical terms plainly for the learner; code examples are explanatory only. Include at least two sections and at least two knowledge-check questions. Free-text questions use null options; choice questions include two to six options.",
       },
       {
         role: "user",
