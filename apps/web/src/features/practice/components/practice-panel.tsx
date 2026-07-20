@@ -256,13 +256,13 @@ function PracticeContent({
     <section className="space-y-5 border-t pt-8" aria-labelledby="practice-title">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-medium text-primary">Практическое задание</p>
+          <p className="text-sm font-medium text-primary">{copy.label}</p>
           <h2 id="practice-title" className="mt-1 text-2xl font-semibold tracking-tight">
-            Закрепите тему на практике
+            {copy.title}
           </h2>
         </div>
         <span className="text-sm text-muted-foreground">
-          Попытка {submission?.attemptNumber ?? 1}
+          {copy.attempt} {submission?.attemptNumber ?? 1}
         </span>
       </div>
 
@@ -270,7 +270,7 @@ function PracticeContent({
         <Alert aria-live="polite">
           <CheckCircle2 className="size-4" />
           <AlertTitle>
-            {submission?.status === "evaluating" ? "Проверяем ответ" : "Ответ отправлен"}
+            {submission?.status === "evaluating" ? copy.checking : copy.submitted}
           </AlertTitle>
           <AlertDescription>
             {submission?.status === "evaluating"
@@ -283,9 +283,9 @@ function PracticeContent({
       {evaluation ? <EvaluationResult evaluation={evaluation} task={task} locale={locale} /> : null}
 
       <Tabs defaultValue="task" className="space-y-4">
-        <TabsList aria-label="Разделы задания">
-          <TabsTrigger value="task">Задание</TabsTrigger>
-          <TabsTrigger value="rubric">Критерии проверки</TabsTrigger>
+        <TabsList aria-label={copy.sections}>
+          <TabsTrigger value="task">{copy.task}</TabsTrigger>
+          <TabsTrigger value="rubric">{copy.rubric}</TabsTrigger>
         </TabsList>
         <TabsContent value="task" className="space-y-4">
           <Card>

@@ -256,7 +256,7 @@ function LessonContent({
 
           {lesson.commonMistakes.length > 0 ? (
             <section className="border-l-2 border-warning bg-muted/40 px-5 py-4">
-              <h2 className="font-medium">Частые ошибки</h2>
+              <h2 className="font-medium">{copy.mistakes}</h2>
               <div className="mt-3">
                 <ul className="list-disc space-y-2 pl-5 text-base leading-7 text-muted-foreground">
                   {lesson.commonMistakes.map((mistake) => (
@@ -269,9 +269,9 @@ function LessonContent({
 
           {lesson.knowledgeCheck.length > 0 ? (
             <section className="border-l-2 border-border bg-muted/40 px-5 py-4">
-              <h2 className="font-medium">Проверьте себя</h2>
+              <h2 className="font-medium">{copy.selfCheck}</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Ответьте мысленно — проверка будет в практическом задании.
+                {copy.selfCheckDescription}
               </p>
               <div className="mt-4 space-y-4">
                 {lesson.knowledgeCheck.map((question, index) => (
@@ -302,10 +302,10 @@ function LessonContent({
             </div>
             <div className="mt-5 flex flex-wrap gap-2">
               <Button asChild>
-                <a href="#practice-title">Перейти к заданию</a>
+                <a href="#practice-title">{copy.goPractice}</a>
               </Button>
               <Button asChild variant="ghost">
-                <Link href={`/projects/${projectId}/roadmap`}>К маршруту</Link>
+                <Link href={`/projects/${projectId}/roadmap`}>{copy.route}</Link>
               </Button>
             </div>
           </section>
