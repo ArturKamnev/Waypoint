@@ -38,8 +38,8 @@ import type { Locale } from "@/i18n"
 import { getLearnerMessages } from "@/i18n/learner"
 import {
   retryPracticeEvaluationAction,
-  type EvaluationActionCode,
 } from "../../evaluations/actions"
+import type { EvaluationActionCode } from "../../evaluations/evaluation-action.types"
 import {
   ensurePracticeTaskAction,
   regeneratePracticeTaskAction,

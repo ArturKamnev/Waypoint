@@ -18,6 +18,7 @@
     "test:auth": "node scripts/run-auth-e2e.mjs",
     "test:rls": "supabase test db",
     "i18n:check": "node --experimental-strip-types scripts/check-i18n.ts",
+    "server-actions:check": "node --experimental-strip-types scripts/check-server-actions.ts",
     "supabase:start": "supabase start",
     "supabase:stop": "supabase stop",
     "supabase:reset": "supabase db reset",

@@ -5,11 +5,8 @@ import { updateProfile } from "@learn2future/database"
 import { createServerSupabaseClient } from "@learn2future/database/server"
 
 import { profileSchema } from "./schema"
+import type { ProfileActionResult } from "./profile-action.types"
 import { setCurrentLocale } from "@/i18n/actions"
-
-export type ProfileActionResult =
-  | { status: "error"; code: "PROFILE_VALIDATION" | "PROFILE_SESSION" | "PROFILE_SAVE_FAILED" }
-  | { status: "success"; code: "PROFILE_SAVED" }
 
 export async function updateProfileAction(input: unknown): Promise<ProfileActionResult> {
   const parsed = profileSchema.safeParse(input)
