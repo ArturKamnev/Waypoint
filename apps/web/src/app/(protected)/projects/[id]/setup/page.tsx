@@ -10,7 +10,10 @@ import { toInterviewView } from "@/features/interviews/interview.view"
 import { getCurrentLocale } from "@/i18n/server"
 import { getLearnerMessages } from "@/i18n/learner"
 
-export const metadata: Metadata = { title: "Уточнение цели" }
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getCurrentLocale()
+  return { title: locale === "en" ? "Clarify your goal" : "Уточнение цели" }
+}
 
 export default async function ProjectSetupPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params

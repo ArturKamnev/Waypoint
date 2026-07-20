@@ -29,6 +29,7 @@ const ru = {
   },
   theme: { label: "Оформление", change: "Изменить тему", light: "Светлая", dark: "Тёмная", system: "Как в системе" },
   shell: { emailUnavailable: "Эл. почта недоступна" },
+  settings: { loadError: "Не удалось загрузить профиль. Обновите страницу или попробуйте позже.", settings: "Настройки", profile: "Профиль", appearance: "Внешний вид", learning: "Обучение", notifications: "Уведомления", security: "Безопасность", initials: "Инициалы", emailUnavailable: "Эл. почта недоступна", memberSince: "С нами с", intro: "Измените имя, язык материалов и часовой пояс. Эти данные используются во всём Waypoint.", appearanceDescription: "Выберите светлую, тёмную тему или режим как в системе. Изменение применяется сразу и сохраняется после обновления страницы.", notificationsDescription: "Напоминания об обучении пока не настроены в Waypoint. Когда они появятся, управление будет доступно здесь." },
 } as const
 
 type LearnerDictionary = { [Section in keyof typeof ru]: { [Key in keyof (typeof ru)[Section]]: string } }
@@ -54,6 +55,7 @@ const en: LearnerDictionary = {
   },
   theme: { label: "Appearance", change: "Change theme", light: "Light", dark: "Dark", system: "System" },
   shell: { emailUnavailable: "Email unavailable" },
+  settings: { loadError: "We couldn't load your profile. Refresh the page or try again later.", settings: "Settings", profile: "Profile", appearance: "Appearance", learning: "Learning", notifications: "Notifications", security: "Security", initials: "Initials", emailUnavailable: "Email unavailable", memberSince: "Member since", intro: "Update your name, material language, and time zone. These details are used throughout Waypoint.", appearanceDescription: "Choose light, dark, or system appearance. The change applies immediately and remains after refreshing the page.", notificationsDescription: "Learning reminders are not configured in Waypoint yet. When they are available, you will manage them here." },
 }
 
 export const learnerMessages = { ru, en } as const satisfies Record<Locale, LearnerDictionary>

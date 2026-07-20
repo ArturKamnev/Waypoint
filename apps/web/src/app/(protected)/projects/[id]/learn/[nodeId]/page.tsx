@@ -12,7 +12,10 @@ import { requireUser } from "@/features/auth/server"
 import { LessonWorkspace } from "@/features/lessons/components/lesson-workspace"
 import { getCurrentLocale } from "@/i18n/server"
 
-export const metadata: Metadata = { title: "Урок" }
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getCurrentLocale()
+  return { title: locale === "en" ? "Lesson" : "Урок" }
+}
 
 export default async function LessonPage({
   params,

@@ -16,7 +16,10 @@ import { RoadmapWorkspace } from "@/features/roadmaps/components/roadmap-workspa
 import { toRoadmapView } from "@/features/roadmaps/roadmap.types"
 import { getCurrentLocale } from "@/i18n/server"
 
-export const metadata: Metadata = { title: "Учебный маршрут" }
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getCurrentLocale()
+  return { title: locale === "en" ? "Learning route" : "Учебный маршрут" }
+}
 
 export default async function ProjectRoadmapPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params

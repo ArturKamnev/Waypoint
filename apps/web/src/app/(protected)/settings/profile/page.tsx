@@ -9,6 +9,7 @@ import { ProfileForm } from "@/features/profile/components/profile-form"
 import { timezoneOptions } from "@/features/profile/schema"
 import { getCurrentLocale } from "@/i18n/server"
 import { formatDate } from "@/i18n"
+import { getLearnerMessages } from "@/i18n/learner"
 
 export const metadata: Metadata = { title: "Settings" }
 
@@ -55,7 +56,7 @@ export default async function ProfileSettingsPage() {
   const user = await requireUser("/settings/profile")
   const profile = await getCurrentUserProfile()
   const locale = await getCurrentLocale({ profileLanguage: profile?.language })
-  const text = copy[locale]
+  const text = getLearnerMessages(locale).settings
 
   if (!profile)
     return (
