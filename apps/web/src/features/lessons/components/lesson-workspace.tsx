@@ -91,7 +91,7 @@ export function LessonWorkspace({
         return
       }
       setResult(next)
-      if (next.status === "ready") toast.success("Материал обновлён.")
+      if (next.status === "ready") toast.success(copy.updated)
       else if (next.status === "error") toast.error(next.message)
     })
   }
@@ -220,7 +220,7 @@ function LessonContent({
 
       <section
         className="mx-auto grid max-w-[64rem] gap-10 lg:grid-cols-[minmax(0,50rem)_12rem]"
-        aria-label="Содержание урока"
+        aria-label={copy.contents}
       >
         <div className="min-w-0 space-y-8">
           <div className="space-y-5 text-[1rem] leading-8">
@@ -315,7 +315,7 @@ function LessonContent({
 
         <aside className="hidden lg:block">
           <div className="sticky top-6 border-l border-border pl-4">
-            <p className="text-sm font-medium">В этом уроке</p>
+            <p className="text-sm font-medium">{copy.inThisLesson}</p>
             <div className="mt-3">{contents}</div>
           </div>
         </aside>
@@ -332,11 +332,11 @@ function LessonContent({
           <DialogHeader>
             <DialogTitle>{copy.updateTitle}</DialogTitle>
             <DialogDescription>
-              Текущая версия сохранится в архиве, а для темы будет подготовлен новый вариант.
+              {copy.updateDescription}
             </DialogDescription>
           </DialogHeader>
           <Select value={reason} onValueChange={(value) => setReason(value as typeof reason)}>
-            <SelectTrigger aria-label="Причина обновления материала">
+            <SelectTrigger aria-label={copy.updateReason}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -349,9 +349,9 @@ function LessonContent({
           </Select>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>
-              Отмена
+              {copy.cancel}
             </Button>
-            <Button onClick={onConfirmed}>Подготовить новый вариант</Button>
+            <Button onClick={onConfirmed}>{copy.newVersion}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -370,9 +370,9 @@ function CodeBlock({ code }: { code: string }) {
         variant="ghost"
         size="icon"
         className="absolute right-2 top-2"
-        aria-label="Скопировать код"
+        aria-label={copy.copyCode}
         onClick={() =>
-          void navigator.clipboard.writeText(code).then(() => toast.success("Код скопирован."))
+          void navigator.clipboard.writeText(code).then(() => toast.success(copy.codeCopied))
         }
       >
         <Clipboard aria-hidden="true" />
