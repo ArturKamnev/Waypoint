@@ -1,12 +1,51 @@
 import { reconcileEvaluations, type EvaluatorAssessment } from "@learn2future/core"
 
+import type { Locale } from "@/i18n"
+
 import type { PracticeTaskView } from "../practice/practice.types"
 import type { EvaluationToolResult } from "./evaluation.tools"
+
+const evaluationFallbacks = {
+  en: {
+    missingEvidence: "The answer does not provide enough evidence for this criterion.",
+    reviseCriterion: "Revise this criterion before your next attempt.",
+    matchesExpected: "The answer matches the expected format.",
+    doesNotMatchExpected: "The answer does not match the expected value.",
+    criterionMet: "Criterion met.",
+    checkAndRetry: "Check the answer and try again.",
+    automatedCheckPassed: "The answer passed the automated check.",
+    automatedCheckFailed: "The answer did not pass the automated check.",
+    answerChecked: "The answer was checked automatically.",
+    reviseAndResubmit: "Revise the answer and submit it again.",
+    nextStep: "Continue to the next step.",
+    reviseAnswer: "Revise your answer against the task criteria.",
+  },
+  ru: {
+    missingEvidence: "В ответе недостаточно подтверждений по этому критерию.",
+    reviseCriterion: "Доработайте этот критерий перед следующей попыткой.",
+    matchesExpected: "Ответ соответствует проверяемому формату.",
+    doesNotMatchExpected: "Ответ не совпал с ожидаемым значением.",
+    criterionMet: "Критерий выполнен.",
+    checkAndRetry: "Проверьте ответ и повторите попытку.",
+    automatedCheckPassed: "Ответ прошёл автоматическую проверку.",
+    automatedCheckFailed: "Ответ не прошёл автоматическую проверку.",
+    answerChecked: "Ответ проверен автоматически.",
+    reviseAndResubmit: "Скорректируйте ответ и отправьте его снова.",
+    nextStep: "Переходите к следующему шагу.",
+    reviseAnswer: "Уточните ответ по критериям задания.",
+  },
+} as const satisfies Record<Locale, Record<string, string>>
+
+export function evaluationFallbackText(locale: Locale) {
+  return evaluationFallbacks[locale]
+}
 
 export function normalizeAssessment(
   task: Pick<PracticeTaskView, "rubric" | "passingScore">,
   assessment: EvaluatorAssessment,
+  locale: Locale,
 ): EvaluatorAssessment {
+  const copy = evaluationFallbackText(locale)
   const byId = new Map(assessment.criteriaResults.map((result) => [result.criterionId, result]))
   const criteriaResults = task.rubric.criteria.map((criterion) => {
     const result = byId.get(criterion.id)
@@ -16,8 +55,8 @@ export function normalizeAssessment(
       score,
       maxScore: criterion.weight,
       passed: Boolean(result?.passed) && score > 0,
-      evidence: result?.evidence ?? "В ответе нет достаточного подтверждения по этому критерию.",
-      feedback: result?.feedback ?? "Доработайте этот критерий в следующей попытке.",
+      evidence: result?.evidence ?? copy.missingEvidence,
+      feedback: result?.feedback ?? copy.reviseCriterion,
     }
   })
   const score = Math.min(

@@ -61,12 +61,12 @@ export async function startProjectInterviewAction(
   projectId: string,
 ): Promise<InterviewActionResult> {
   const context = await getOwnedProject(projectId)
-  if (!context) return { status: "error", message: "Проект не найден или недоступен." }
+  if (!context) return { status: "error", code: "INTERVIEW_PROJECT_UNAVAILABLE" }
 
   const { project, supabase, user } = context
   const { data: existing } = await getProjectInterview(supabase, user.id, project.id)
   if (existing && existing.status !== "failed") {
-    return { status: "success", interview: toInterviewView(existing) }
+    return { status: "success", interview: toInterviewView(existing), code: "INTERVIEW_QUESTIONS_READY" }
   }
 
   let interview: ProjectInterview
@@ -92,7 +92,7 @@ export async function startProjectInterviewAction(
       if (error || !data) {
         const { data: reservedInterview } = await getProjectInterview(supabase, user.id, project.id)
         if (reservedInterview)
-          return { status: "success", interview: toInterviewView(reservedInterview) }
+          return { status: "success", interview: toInterviewView(reservedInterview), code: "INTERVIEW_QUESTIONS_READY" }
         throw new Error("Interview reservation failed")
       }
       interview = data
@@ -143,7 +143,7 @@ export async function startProjectInterviewAction(
     }
 
     revalidateInterviewPaths(project.id)
-    return { status: "success", interview: toInterviewView(data) }
+    return { status: "success", interview: toInterviewView(data), code: "INTERVIEW_QUESTIONS_READY" }
   } catch (error) {
     if (shouldUseDeterministicFallback(error)) {
       try {
@@ -182,7 +182,7 @@ export async function startProjectInterviewAction(
             return {
               status: "success",
               interview: toInterviewView(data),
-              message: "AI временно недоступен, поэтому подготовлены базовые вопросы для старта.",
+              code: "INTERVIEW_FALLBACK_APPLIED",
             }
           }
         }
@@ -199,7 +199,7 @@ export async function startProjectInterviewAction(
     } catch {
       // The user-facing response remains safe even if failure metadata cannot be persisted.
     }
-    return { status: "error", message: getInterviewErrorMessage(error) }
+    return { status: "error", code: getInterviewErrorCode(error) }
   }
 }
 
@@ -208,12 +208,12 @@ export async function saveProjectInterviewAnswersAction(
   answers: unknown,
 ): Promise<InterviewActionResult> {
   const context = await getOwnedProject(projectId)
-  if (!context) return { status: "error", message: "Проект не найден или недоступен." }
+  if (!context) return { status: "error", code: "INTERVIEW_PROJECT_UNAVAILABLE" }
 
   const { project, supabase, user } = context
   const { data: interview } = await getProjectInterview(supabase, user.id, project.id)
   const prepared = prepareAnswers(interview, answers, false)
-  if (!prepared.success) return { status: "error", message: prepared.message }
+  if (!prepared.success) return { status: "error", code: prepared.code }
 
   const { data, error } = await saveProjectInterviewAnswers(
     supabase,
@@ -223,10 +223,10 @@ export async function saveProjectInterviewAnswersAction(
     prepared.answers,
   )
   if (error || !data)
-    return { status: "error", message: "Не удалось сохранить ответы. Повторите попытку." }
+    return { status: "error", code: "INTERVIEW_ANSWER_SAVE_FAILED" }
 
   revalidateInterviewPaths(project.id)
-  return { status: "success", interview: toInterviewView(data), message: "Ответы сохранены." }
+  return { status: "success", interview: toInterviewView(data), code: "INTERVIEW_ANSWERS_SAVED" }
 }
 
 export async function completeProjectInterviewAction(
@@ -234,12 +234,12 @@ export async function completeProjectInterviewAction(
   answers: unknown,
 ): Promise<InterviewActionResult> {
   const context = await getOwnedProject(projectId)
-  if (!context) return { status: "error", message: "Проект не найден или недоступен." }
+  if (!context) return { status: "error", code: "INTERVIEW_PROJECT_UNAVAILABLE" }
 
   const { project, supabase, user } = context
   const { data: interview } = await getProjectInterview(supabase, user.id, project.id)
   const prepared = prepareAnswers(interview, answers, true)
-  if (!prepared.success) return { status: "error", message: prepared.message }
+  if (!prepared.success) return { status: "error", code: prepared.code }
 
   const { data: saved, error: saveError } = await saveProjectInterviewAnswers(
     supabase,
@@ -249,7 +249,7 @@ export async function completeProjectInterviewAction(
     prepared.answers,
   )
   if (saveError || !saved)
-    return { status: "error", message: "Не удалось сохранить ответы. Повторите попытку." }
+    return { status: "error", code: "INTERVIEW_ANSWER_SAVE_FAILED" }
 
   try {
     const trustedClient = createServiceSupabaseClient()
@@ -286,7 +286,7 @@ export async function completeProjectInterviewAction(
     if (error || !data) throw new Error("Learning profile persistence failed")
 
     revalidateInterviewPaths(project.id)
-    return { status: "success", interview: toInterviewView(data) }
+    return { status: "success", interview: toInterviewView(data), code: "INTERVIEW_PROFILE_READY" }
   } catch (error) {
     if (shouldUseDeterministicFallback(error)) {
       const fallback = LearningProfileFallbackFactory.create(
@@ -316,17 +316,17 @@ export async function completeProjectInterviewAction(
         return {
           status: "success",
           interview: toInterviewView(data),
-          message: "AI временно недоступен, поэтому использован базовый резервный учебный профиль.",
+          code: "INTERVIEW_FALLBACK_APPLIED",
         }
       }
     }
-    return { status: "error", message: getInterviewErrorMessage(error) }
+    return { status: "error", code: getInterviewErrorCode(error) }
   }
 }
 
 function prepareAnswers(interview: ProjectInterview | null, answers: unknown, requireAll: boolean) {
   if (!interview || interview.status !== "questions_ready") {
-    return { success: false as const, message: "Интервью пока не готово к ответам." }
+    return { success: false as const, code: "INTERVIEW_NOT_READY" as const }
   }
   const questions = interviewQuestionSchema.array().safeParse(interview.questions)
   const validation = goalValidationOutputSchema.safeParse(interview.validator_result)
@@ -334,11 +334,11 @@ function prepareAnswers(interview: ProjectInterview | null, answers: unknown, re
   if (!questions.success || !validation.success || !parsedAnswers.success) {
     return {
       success: false as const,
-      message: "Данные интервью повреждены. Запустите проверку цели заново.",
+      code: "INTERVIEW_DATA_INVALID" as const,
     }
   }
   const checked = validateInterviewAnswers(questions.data, parsedAnswers.data, { requireAll })
-  if (!checked.success) return checked
+  if (!checked.success) return { success: false as const, code: "INTERVIEW_ANSWERS_INVALID" as const }
 
   return {
     success: true as const,
@@ -349,15 +349,15 @@ function prepareAnswers(interview: ProjectInterview | null, answers: unknown, re
   }
 }
 
-function getInterviewErrorMessage(error: unknown) {
+function getInterviewErrorCode(error: unknown) {
   if (error instanceof AiRouterError) {
     if (error.code === "AI_USER_DAILY_REQUEST_LIMIT") {
-      return "Лимит AI-запросов на сегодня исчерпан. Попробуйте позже."
+      return "AI_USER_DAILY_REQUEST_LIMIT" as const
     }
-    if (error.code === "AI_DISABLED") return "AI-наставник временно недоступен."
+    if (error.code === "AI_DISABLED") return "AI_DISABLED" as const
     if (error.code === "AI_INVALID_OUTPUT" || error.code === "AI_INVALID_JSON") {
-      return "Наставник вернул неполный ответ. Повторите запрос."
+      return "AI_INVALID_OUTPUT" as const
     }
   }
-  return "Не удалось получить ответ AI-наставника. Попробуйте ещё раз."
+  return "AI_REQUEST_FAILED" as const
 }

@@ -36,7 +36,10 @@ import {
 } from "@/components/mentor-generation-state"
 import type { Locale } from "@/i18n"
 import { getLearnerMessages } from "@/i18n/learner"
-import { retryPracticeEvaluationAction } from "../../evaluations/actions"
+import {
+  retryPracticeEvaluationAction,
+  type EvaluationActionCode,
+} from "../../evaluations/actions"
 import {
   ensurePracticeTaskAction,
   regeneratePracticeTaskAction,
@@ -229,7 +232,7 @@ function PracticeContent({
           task.id,
           submission.id,
         )
-        if (result.status === "error") toast.error(result.message)
+        if (result.status === "error") toast.error(evaluationActionMessage(result.code, copy))
         else onResult(await ensurePracticeTaskAction(projectId, nodeId))
       } finally {
         requestInFlight.current = false
@@ -508,6 +511,28 @@ function parseStructuredAnswers(value: string): Record<string, string> | null {
       : null
   } catch {
     return null
+  }
+}
+
+function evaluationActionMessage(
+  code: EvaluationActionCode,
+  copy: ReturnType<typeof getLearnerMessages>["practice"],
+) {
+  switch (code) {
+    case "EVALUATION_UNAVAILABLE":
+      return copy.evaluationUnavailable
+    case "EVALUATION_ALREADY_READY":
+      return copy.evaluationAlreadyReady
+    case "EVALUATION_START_FAILED":
+      return copy.evaluationStartFailed
+    case "EVALUATION_IN_PROGRESS":
+      return copy.evaluationInProgress
+    case "EVALUATION_PASSED":
+      return copy.evaluationPassed
+    case "EVALUATION_COMPLETED":
+      return copy.evaluationCompleted
+    case "EVALUATION_FAILED":
+      return copy.evaluationRetryLater
   }
 }
 

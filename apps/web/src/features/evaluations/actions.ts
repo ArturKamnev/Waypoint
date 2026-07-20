@@ -1,7 +1,11 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
-import { finalizeAssessment, normalizeAssessment } from "./evaluation.service"
+import {
+  evaluationFallbackText,
+  finalizeAssessment,
+  normalizeAssessment,
+} from "./evaluation.service"
 import { buildEvaluationInput } from "./evaluation.prompts"
 import { EVALUATION_PROMPT_VERSION } from "./evaluation.prompts"
 import {
@@ -33,6 +37,7 @@ import {
 } from "@learn2future/database/server"
 import { executeConfiguredStructuredAiTask } from "@/features/ai/runtime-config"
 import { getCurrentAiLocale } from "@/features/ai/locale"
+import type { Locale } from "@/i18n"
 
 import { learningProfileOutputSchema } from "../interviews/interview.schemas"
 import { lessonOutputSchema } from "../lessons/lesson.schemas"
@@ -42,8 +47,20 @@ import { toPracticeTaskView } from "../practice/practice.types"
 
 export type EvaluationActionResult = {
   status: "evaluated" | "evaluating" | "evaluation_failed" | "error"
-  message: string
+  code: EvaluationActionCode
 }
+
+export const EVALUATION_ACTION_CODES = [
+  "EVALUATION_UNAVAILABLE",
+  "EVALUATION_ALREADY_READY",
+  "EVALUATION_START_FAILED",
+  "EVALUATION_IN_PROGRESS",
+  "EVALUATION_PASSED",
+  "EVALUATION_COMPLETED",
+  "EVALUATION_FAILED",
+] as const
+
+export type EvaluationActionCode = (typeof EVALUATION_ACTION_CODES)[number]
 
 export async function evaluatePracticeSubmissionAction(
   projectId: string,
@@ -52,18 +69,18 @@ export async function evaluatePracticeSubmissionAction(
   submissionId: string,
 ): Promise<EvaluationActionResult> {
   const context = await evaluationContext(projectId, nodeId, taskId, submissionId)
-  if (!context) return { status: "error", message: "Проверка недоступна для этого ответа." }
+  if (!context) return { status: "error", code: "EVALUATION_UNAVAILABLE" }
   const { data: existing } = await getEvaluationForSubmission(
     context.trusted,
     context.submission.id,
   )
-  if (existing) return { status: "evaluated", message: "Результат проверки уже готов." }
+  if (existing) return { status: "evaluated", code: "EVALUATION_ALREADY_READY" }
   const { data: claimed, error: claimError } = await claimSubmissionEvaluationFromServer(
     context.trusted,
     context.submission.id,
   )
-  if (claimError) return { status: "error", message: "Не удалось начать проверку ответа." }
-  if (!claimed) return { status: "evaluating", message: "Ответ уже проверяется или проверен." }
+  if (claimError) return { status: "error", code: "EVALUATION_START_FAILED" }
+  if (!claimed) return { status: "evaluating", code: "EVALUATION_IN_PROGRESS" }
   try {
     const toolResults = await runTools(context)
     const objectiveRun = toolResults.find((result) => result.tool === "objective_answer")
@@ -100,7 +117,7 @@ export async function evaluatePracticeSubmissionAction(
     revalidate(projectId, nodeId)
     return {
       status: "evaluated",
-      message: final.status === "passed" ? "Ответ принят, тема пройдена." : "Проверка готова.",
+      code: final.status === "passed" ? "EVALUATION_PASSED" : "EVALUATION_COMPLETED",
     }
   } catch {
     await markSubmissionEvaluationStateFromServer(
@@ -111,7 +128,7 @@ export async function evaluatePracticeSubmissionAction(
     revalidate(projectId, nodeId)
     return {
       status: "evaluation_failed",
-      message: "Проверка временно недоступна. Ответ сохранён — повторите позже.",
+      code: "EVALUATION_FAILED",
     }
   }
 }
@@ -191,6 +208,7 @@ async function evaluationContext(
     submission,
     lesson: lessonContent.data,
     profile: profile.data,
+    locale: await getCurrentAiLocale(user.id),
     trusted: createServiceSupabaseClient(),
   }
 }
@@ -266,9 +284,9 @@ async function runEvaluator(
         false,
       ),
     },
-    await getCurrentAiLocale(context.user.id),
+    context.locale,
   )
-  const normalized = assessmentFromAiResponse(context.task, result.data)
+  const normalized = assessmentFromAiResponse(context.task, result.data, context.locale)
   const assessment = tools.some((tool) => tool.status === "tool_unavailable")
     ? { ...normalized, confidence: Math.min(normalized.confidence, 0.6) }
     : normalized
@@ -279,6 +297,7 @@ function objectiveAssessment(
   context: NonNullable<Awaited<ReturnType<typeof evaluationContext>>>,
   result: EvaluationToolResult,
 ) {
+  const copy = evaluationFallbackText(context.locale)
   const score = typeof result.evidence.score === "number" ? result.evidence.score : 0
   const passed = result.evidence.passed === true
   const criteriaResults = context.task.rubric.criteria.map((criterion) => ({
@@ -287,30 +306,31 @@ function objectiveAssessment(
     maxScore: criterion.weight,
     passed,
     evidence: passed
-      ? "Ответ соответствует проверяемому формату."
-      : "Ответ не совпал с ожидаемым значением.",
-    feedback: passed ? "Критерий выполнен." : "Проверьте ответ и повторите попытку.",
+      ? copy.matchesExpected
+      : copy.doesNotMatchExpected,
+    feedback: passed ? copy.criterionMet : copy.checkAndRetry,
   }))
   const assessment = normalizeAssessment(context.task, {
     status: passed ? "passed" : "needs_revision",
     score,
     confidence: result.confidence,
     criteriaResults,
-    strengths: passed ? ["Ответ прошёл автоматическую проверку."] : [],
-    mistakes: passed ? [] : ["Ответ не прошёл автоматическую проверку."],
+    strengths: passed ? [copy.automatedCheckPassed] : [],
+    mistakes: passed ? [] : [copy.automatedCheckFailed],
     missingConcepts: [],
     feedback: passed
-      ? "Ответ проверен автоматически."
-      : "Ответ сохранён. Скорректируйте его и отправьте снова.",
-    nextAction: passed ? "Переходите к следующему шагу." : "Уточните ответ по критериям задания.",
+      ? copy.answerChecked
+      : copy.reviseAndResubmit,
+    nextAction: passed ? copy.nextStep : copy.reviseAnswer,
     requiresSecondaryReview: false,
-  })
+  }, context.locale)
   return { assessment, provider: "system", model: result.tool, requestId: null }
 }
 
 function assessmentFromAiResponse(
   task: NonNullable<Awaited<ReturnType<typeof evaluationContext>>>["task"],
   response: EvaluatorAiResponse,
+  locale: Locale,
 ) {
   const byId = new Map(response.criterionResults.map((result) => [result.criterionId, result]))
   const criteriaResults = task.rubric.criteria.map((criterion) => {
@@ -323,8 +343,8 @@ function assessmentFromAiResponse(
       score,
       maxScore: criterion.weight,
       passed: score >= Math.ceil(criterion.weight * 0.7),
-      evidence: result?.evidence ?? "В ответе нет достаточного подтверждения по этому критерию.",
-      feedback: result?.feedback ?? "Доработайте этот критерий в следующей попытке.",
+      evidence: result?.evidence ?? evaluationFallbackText(locale).missingEvidence,
+      feedback: result?.feedback ?? evaluationFallbackText(locale).reviseCriterion,
     }
   })
   const score = criteriaResults.reduce((total, criterion) => total + criterion.score, 0)
@@ -347,8 +367,8 @@ function assessmentFromAiResponse(
     feedback: response.summary,
     nextAction:
       score >= task.passingScore && requiredPassed
-        ? "Переходите к следующему шагу."
-        : "Уточните ответ по критериям задания.",
+        ? evaluationFallbackText(locale).nextStep
+        : evaluationFallbackText(locale).reviseAnswer,
     requiresSecondaryReview: false,
   }
 }
@@ -371,7 +391,7 @@ async function persistToolRun(
     feedback: practiceJson({}),
     requiresSecondaryReview: result.status === "tool_unavailable",
     aiRequestId: null,
-    contentLocale: await getCurrentAiLocale(context.user.id),
+    contentLocale: context.locale,
   })
 }
 async function persistEvaluatorRun(
@@ -394,7 +414,7 @@ async function persistEvaluatorRun(
     feedback: practiceJson(result.assessment),
     requiresSecondaryReview: result.assessment.requiresSecondaryReview,
     aiRequestId: result.requestId,
-    contentLocale: await getCurrentAiLocale(context.user.id),
+    contentLocale: context.locale,
   })
   if (error || !data) throw new Error("Evaluation run persistence failed")
   return data
