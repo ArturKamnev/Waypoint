@@ -83,7 +83,10 @@ export function ProjectSetupFlow({ projectId, projectTitle, initialInterview, lo
     const result = await startProjectInterviewAction(projectId)
     window.clearTimeout(questionPhase)
     setPendingAction(null)
-    if (result.status === "error") return toast.error(getActionMessage(copy, result.code))
+    if (result.status === "error") {
+      toast.error(getActionMessage(copy, result.code))
+      return
+    }
     applyInterview(result.interview)
     if (result.code === "INTERVIEW_FALLBACK_APPLIED") toast.info(getActionMessage(copy, result.code))
     else toast.success(getActionMessage(copy, result.code))
@@ -93,7 +96,10 @@ export function ProjectSetupFlow({ projectId, projectTitle, initialInterview, lo
     setPendingAction("saving")
     const result = await saveProjectInterviewAnswersAction(projectId, form.getValues().answers)
     setPendingAction(null)
-    if (result.status === "error") return toast.error(getActionMessage(copy, result.code))
+    if (result.status === "error") {
+      toast.error(getActionMessage(copy, result.code))
+      return
+    }
     applyInterview(result.interview)
     if (nextStep !== undefined) setStep(nextStep)
     toast.success(getActionMessage(copy, result.code))
@@ -103,7 +109,10 @@ export function ProjectSetupFlow({ projectId, projectTitle, initialInterview, lo
     setPendingAction("roadmap")
     const result = await completeProjectInterviewAction(projectId, form.getValues().answers)
     setPendingAction(null)
-    if (result.status === "error") return toast.error(getActionMessage(copy, result.code))
+    if (result.status === "error") {
+      toast.error(getActionMessage(copy, result.code))
+      return
+    }
     applyInterview(result.interview)
     if (result.code === "INTERVIEW_FALLBACK_APPLIED") toast.info(getActionMessage(copy, result.code))
     else toast.success(getActionMessage(copy, result.code))
@@ -140,7 +149,7 @@ function QuestionField({ copy, form, question, disabled }: { copy: SetupCopy; fo
   const name = `answers.${question.id}` as const
   const value = form.watch(name)
   const options = question.options ?? []
-  return <fieldset className="space-y-4" disabled={disabled}><legend className="text-lg font-medium leading-7">{question.text} {question.required ? <span className="text-destructive">*</span> : null}</legend>{question.type === "text" ? <Textarea value={typeof value === "string" ? value : ""} onChange={(event) => form.setValue(name, event.target.value, { shouldDirty: true })} placeholder={copy.answerPlaceholder} rows={5} /> : null}{question.type === "number" ? <Input type="number" inputMode="numeric" value={typeof value === "string" ? value : ""} onChange={(event) => form.setValue(name, event.target.value, { shouldDirty: true })} placeholder={copy.numberPlaceholder} /> : null}{question.type === "single_choice" ? <RadioGroup value={typeof value === "string" ? value : undefined} onValueChange={(nextValue) => form.setValue(name, nextValue, { shouldDirty: true })}>{options.map((option) => <label key={option} className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm transition-colors hover:bg-muted/50"><RadioGroupItem value={option} />{option}</label>)}</RadioGroup> : null}{question.type === "multiple_choice" ? <div className="space-y-3">{options.map((option) => { const selected = Array.isArray(value) ? value : []; const checkboxId = `${question.id}-${option}`; return <label key={option} htmlFor={checkboxId} className="flex cursor-pointer items-center gap-3 rounded-lg px-1 py-2 text-sm"><Checkbox id={checkboxId} checked={selected.includes(option)} onCheckedChange={(checked) => form.setValue(name, checked ? [...selected, option] : selected.filter((selectedOption) => selectedOption !== option), { shouldDirty: true })} />{option}</label> })}</div> : null}{question.type === "select" ? <Select {...(typeof value === "string" ? { value } : {})} onValueChange={(nextValue) => form.setValue(name, nextValue, { shouldDirty: true })}><SelectTrigger><SelectValue placeholder={copy.selectAnswer} /></SelectTrigger><SelectContent>{options.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent></Select> : null}</fieldset>
+  return <fieldset className="space-y-4" disabled={disabled}><legend className="text-lg font-medium leading-7">{question.text} {question.required ? <span className="text-destructive">*</span> : null}</legend>{question.type === "text" ? <Textarea value={typeof value === "string" ? value : ""} onChange={(event) => form.setValue(name, event.target.value, { shouldDirty: true })} placeholder={copy.answerPlaceholder} rows={5} /> : null}{question.type === "number" ? <Input type="number" inputMode="numeric" value={typeof value === "string" ? value : ""} onChange={(event) => form.setValue(name, event.target.value, { shouldDirty: true })} placeholder={copy.numberPlaceholder} /> : null}{question.type === "single_choice" ? <RadioGroup value={typeof value === "string" ? value : null} onValueChange={(nextValue) => form.setValue(name, nextValue, { shouldDirty: true })}>{options.map((option) => <label key={option} className="flex cursor-pointer items-center gap-3 rounded-lg border p-3 text-sm transition-colors hover:bg-muted/50"><RadioGroupItem value={option} />{option}</label>)}</RadioGroup> : null}{question.type === "multiple_choice" ? <div className="space-y-3">{options.map((option) => { const selected = Array.isArray(value) ? value : []; const checkboxId = `${question.id}-${option}`; return <label key={option} htmlFor={checkboxId} className="flex cursor-pointer items-center gap-3 rounded-lg px-1 py-2 text-sm"><Checkbox id={checkboxId} checked={selected.includes(option)} onCheckedChange={(checked) => form.setValue(name, checked ? [...selected, option] : selected.filter((selectedOption) => selectedOption !== option), { shouldDirty: true })} />{option}</label> })}</div> : null}{question.type === "select" ? <Select {...(typeof value === "string" ? { value } : {})} onValueChange={(nextValue) => form.setValue(name, nextValue, { shouldDirty: true })}><SelectTrigger><SelectValue placeholder={copy.selectAnswer} /></SelectTrigger><SelectContent>{options.map((option) => <SelectItem key={option} value={option}>{option}</SelectItem>)}</SelectContent></Select> : null}</fieldset>
 }
 
 function LearningProfileSummary({ copy, locale, profile, projectId }: { copy: SetupCopy; locale: Locale; profile: NonNullable<ProjectInterviewView["learningProfile"]>; projectId: string }) {

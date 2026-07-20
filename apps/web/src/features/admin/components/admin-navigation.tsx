@@ -79,6 +79,16 @@ export function AdminNavigation({ email }: { email: string }) {
   const { admin: copy } = useDocumentMessages()
   const [open, setOpen] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const commandItems = [
+    [copy.overview, "/admin"],
+    [copy.users, "/admin/users"],
+    [copy.projects, "/admin/projects"],
+    [copy.aiSettings, "/admin/ai"],
+    [copy.aiRequests, "/admin/ai/requests"],
+    [copy.content, "/admin/content"],
+    [copy.audit, "/admin/audit"],
+    [copy.system, "/admin/system"],
+  ] as const
   return (
     <>
       <Sidebar className="sticky top-0 hidden w-[17rem] border-sidebar bg-sidebar text-sidebar-foreground md:flex">
@@ -148,7 +158,7 @@ export function AdminNavigation({ email }: { email: string }) {
             <CommandList>
               <CommandEmpty>{copy.nothingFound}</CommandEmpty>
               <CommandGroup heading={copy.sections}>
-                {items.map(([label, href]) => (
+                {commandItems.map(([label, href]) => (
                   <CommandItem
                     key={href}
                     value={label}
