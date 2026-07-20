@@ -299,13 +299,13 @@ function PracticeContent({
             </CardHeader>
             <CardContent className="space-y-6">
               <div>
-                <h3 className="font-medium">Что нужно сделать</h3>
+                <h3 className="font-medium">{copy.requirements}</h3>
                 <p className="mt-2 whitespace-pre-wrap text-base leading-7 text-muted-foreground">
                   {task.instructions}
                 </p>
               </div>
               <div>
-                <h3 className="font-medium">Что отправить</h3>
+                <h3 className="font-medium">{copy.deliverable}</h3>
                 <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-muted-foreground">
                   {task.requirements.map((item) => (
                     <li key={item}>{item}</li>
@@ -319,7 +319,7 @@ function PracticeContent({
               ) : null}
               {task.examples.length > 0 ? (
                 <div>
-                  <h3 className="font-medium">Подсказки</h3>
+                  <h3 className="font-medium">{copy.hints}</h3>
                   <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-6 text-muted-foreground">
                     {task.examples.map((item) => (
                       <li key={item}>{item}</li>
@@ -335,15 +335,15 @@ function PracticeContent({
               <form className="space-y-4" onSubmit={(event) => event.preventDefault()}>
                 <Card className="border-t border-border/70">
                   <CardHeader>
-                    <CardTitle className="text-lg">Ваш ответ</CardTitle>
-                    <CardDescription>Черновик можно сохранить и продолжить позже.</CardDescription>
+                    <CardTitle className="text-lg">{copy.answer}</CardTitle>
+                    <CardDescription>{copy.draftDescription}</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     <RadioGroup
                       value={submissionType}
                       onValueChange={setSubmissionType}
                       className="flex flex-wrap gap-3"
-                      aria-label="Формат ответа"
+                      aria-label={copy.answerFormat}
                     >
                       {task.submissionTypes.map((type) => (
                         <label
@@ -361,8 +361,8 @@ function PracticeContent({
                         onChange={(event) => setTextContent(event.target.value)}
                         maxLength={12000}
                         rows={8}
-                        placeholder="Напишите ответ…"
-                        aria-label="Текст ответа"
+                        placeholder={copy.answerPlaceholder}
+                        aria-label={copy.textAnswer}
                       />
                     ) : null}
                     {submissionType === "code" || submissionType === "text_with_code" ? (
@@ -372,8 +372,8 @@ function PracticeContent({
                         maxLength={24000}
                         rows={10}
                         className="font-mono text-sm"
-                        placeholder="Вставьте код"
-                        aria-label="Код ответа"
+                        placeholder={copy.codePlaceholder}
+                        aria-label={copy.codeAnswer}
                       />
                     ) : null}
                     {submissionType === "structured_answers" ||
@@ -382,8 +382,8 @@ function PracticeContent({
                         value={structuredText}
                         onChange={(event) => setStructuredText(event.target.value)}
                         rows={6}
-                        placeholder='Например: {"answer":"..."}'
-                        aria-label="Структурированный ответ"
+                        placeholder={copy.structuredPlaceholder}
+                        aria-label={copy.structuredAnswer}
                       />
                     ) : null}
                     {submissionType === "link" ? (
@@ -392,15 +392,15 @@ function PracticeContent({
                         value={externalLink}
                         onChange={(event) => setExternalLink(event.target.value)}
                         placeholder="https://…"
-                        aria-label="Ссылка на ответ"
+                        aria-label={copy.linkAnswer}
                       />
                     ) : null}
                     {submissionType === "file" ? (
                       <Alert>
                         <FileText className="size-4" />
-                        <AlertTitle>Файлы будут доступны позже</AlertTitle>
+                        <AlertTitle>{copy.filesLater}</AlertTitle>
                         <AlertDescription>
-                          Пока выберите другой доступный формат ответа.
+                          {copy.filesLaterDescription}
                         </AlertDescription>
                       </Alert>
                     ) : null}
@@ -409,7 +409,7 @@ function PracticeContent({
                         checked={checked}
                         onCheckedChange={(value) => setChecked(value === true)}
                       />
-                      Я сверил ответ с требованиями задания.
+                      {copy.confirm}
                     </label>
                     <div className="flex flex-wrap gap-3">
                       <Button
@@ -418,7 +418,7 @@ function PracticeContent({
                         disabled={pending}
                         onClick={() => save("draft")}
                       >
-                        Сохранить черновик
+                        {copy.saveDraft}
                       </Button>
                       <Button
                         type="button"
@@ -426,7 +426,7 @@ function PracticeContent({
                         onClick={() => save("submitted")}
                       >
                         <Send className="size-4" aria-hidden="true" />
-                        Отправить на проверку
+                        {copy.submit}
                       </Button>
                     </div>
                   </CardContent>
@@ -438,10 +438,9 @@ function PracticeContent({
         <TabsContent value="rubric">
           <Card>
             <CardHeader>
-              <CardTitle>Как будет проверяться работа</CardTitle>
+              <CardTitle>{copy.checkingRules}</CardTitle>
               <CardDescription>
-                Для прохождения нужно набрать не менее {task.passingScore}%. Обязательные критерии
-                проверяются отдельно.
+                {copy.threshold} {task.passingScore}%. {copy.requiredCriteria}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -453,14 +452,14 @@ function PracticeContent({
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="font-medium">{criterion.name}</h3>
                     <span className="text-sm text-muted-foreground">
-                      Вес критерия: {criterion.weight}%
+                      {copy.criterionWeight}: {criterion.weight}%
                     </span>
                   </div>
                   <p className="mt-1 text-sm leading-6 text-muted-foreground">
                     {criterion.description}
                   </p>
                   <p className="mt-2 text-sm text-muted-foreground">
-                    {criterion.required ? "Обязательный критерий" : "Дополнительный критерий"}
+                    {criterion.required ? copy.criterionRequired : copy.criterionOptional}
                   </p>
                 </div>
               ))}
@@ -472,24 +471,24 @@ function PracticeContent({
       {!isFinal ? (
         <Button variant="ghost" disabled={pending} onClick={() => setDialogOpen(true)}>
           <RefreshCw className="size-4" aria-hidden="true" />
-          Подобрать другое задание
+          {copy.newTask}
         </Button>
       ) : null}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Подобрать другое задание?</DialogTitle>
+            <DialogTitle>{copy.newTaskTitle}</DialogTitle>
             <DialogDescription>
-              Текущий вариант сохранится в архиве. Черновик относится к текущему заданию.
+              {copy.newTaskDescription}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>
-              Отмена
+              {copy.cancel}
             </Button>
             <Button disabled={pending} onClick={regenerate}>
-              Подобрать задание
+              {copy.newTask}
             </Button>
           </DialogFooter>
         </DialogContent>

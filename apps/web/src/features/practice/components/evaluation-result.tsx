@@ -43,10 +43,10 @@ export function EvaluationResult({
           <div className="flex justify-between text-sm">
             <span className="text-muted-foreground">{copy.score}</span>
             <span className="font-semibold">
-              {evaluation.score} из 100 · проходной {task.passingScore}
+              {evaluation.score} / 100 · {task.passingScore}
             </span>
           </div>
-          <Progress value={evaluation.score} aria-label={`Оценка ${evaluation.score} из 100`} />
+          <Progress value={evaluation.score} aria-label={`${copy.score}: ${evaluation.score} / 100`} />
         </div>
       </div>
       <div className="mt-6 space-y-5">
@@ -86,7 +86,7 @@ export function EvaluationResult({
           <h3 className="font-medium">{copy.nextAction}</h3>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">
             {evaluation.feedback.nextAction}
-            {passed && evaluation.unlockApplied ? " Следующие доступные темы уже открыты." : ""}
+            {passed && evaluation.unlockApplied ? ` ${copy.unlocked}` : ""}
           </p>
         </div>
       </div>
