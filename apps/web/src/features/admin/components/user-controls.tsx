@@ -8,6 +8,7 @@ import { toast } from "sonner"
 import { useState, useTransition } from "react"
 
 import { updateAdminUserProfile, updateAdminUserSettings } from "../actions"
+import { useDocumentMessages } from "@/features/presentation/components/use-document-locale"
 
 export function UserControls({
   userId,
@@ -26,6 +27,7 @@ export function UserControls({
   plan: string
   dailyAiLimit: number | null
 }) {
+  const { admin: copy, common } = useDocumentMessages()
   const [pending, startTransition] = useTransition()
   const [name, setName] = useState(displayName ?? "")
   const [locale, setLocale] = useState(language)
@@ -48,62 +50,62 @@ export function UserControls({
           plan: selectedPlan as "free" | "alpha" | "pro",
           dailyAiLimit: limit ? Number(limit) : null,
         })
-        toast.success("Безопасные поля пользователя обновлены.")
+        toast.success(copy.saved)
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Не удалось сохранить изменения.")
+        toast.error(error instanceof Error ? error.message : copy.saveFailed)
       }
     })
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       <div className="space-y-1">
-        <Label htmlFor="admin-name">Отображаемое имя</Label>
+        <Label htmlFor="admin-name">{copy.displayName}</Label>
         <Input id="admin-name" value={name} onChange={(event) => setName(event.target.value)} />
       </div>
       <div className="space-y-1">
-        <Label htmlFor="admin-zone">Часовой пояс</Label>
+        <Label htmlFor="admin-zone">{copy.timezone}</Label>
         <Input id="admin-zone" value={zone} onChange={(event) => setZone(event.target.value)} />
       </div>
       <div className="space-y-1">
-        <Label htmlFor="admin-language">Язык</Label>
+        <Label htmlFor="admin-language">{copy.language}</Label>
         <select
           id="admin-language"
           value={locale}
           onChange={(event) => setLocale(event.target.value)}
           className="h-9 w-full rounded-md border bg-background px-3 text-sm"
         >
-          <option value="ru">Русский</option>
-          <option value="en">Английский</option>
+          <option value="ru">{common.russian}</option>
+          <option value="en">{common.english}</option>
         </select>
       </div>
       <div className="space-y-1">
-        <Label htmlFor="admin-plan">Тариф</Label>
+        <Label htmlFor="admin-plan">{copy.plan}</Label>
         <select
           id="admin-plan"
           value={selectedPlan}
           onChange={(event) => setSelectedPlan(event.target.value)}
           className="h-9 w-full rounded-md border bg-background px-3 text-sm"
         >
-          <option value="free">Бесплатный</option>
-          <option value="alpha">Альфа</option>
-          <option value="pro">Про</option>
+          <option value="free">{copy.free}</option>
+          <option value="alpha">{copy.alpha}</option>
+          <option value="pro">{copy.pro}</option>
         </select>
       </div>
       <div className="space-y-1">
-        <Label htmlFor="admin-limit">Дневной AI-лимит</Label>
+        <Label htmlFor="admin-limit">{copy.dailyAiLimit}</Label>
         <Input
           id="admin-limit"
           inputMode="numeric"
           value={limit}
           onChange={(event) => setLimit(event.target.value)}
-          placeholder="Лимит из конфигурации"
+          placeholder={copy.limitFromConfig}
         />
       </div>
       <label className="flex items-center gap-3 self-end rounded-md border p-2 text-sm">
         <Switch checked={alpha} onCheckedChange={setAlpha} />
-        Альфа-доступ
+        {copy.alphaAccess}
       </label>
       <Button onClick={save} disabled={pending} className="sm:col-span-2">
-        {pending ? "Сохранение…" : "Сохранить безопасные поля"}
+        {pending ? copy.saving : copy.saveSafeFields}
       </Button>
     </div>
   )

@@ -5,6 +5,8 @@ import { AiControlCenter } from "@/features/admin/components/ai-control-center"
 import { AdminPage } from "@/features/admin/components/page"
 import { aiRuntimeConfigSchema, type AiRuntimeConfigInput } from "@/features/admin/schemas"
 import { requireAdmin } from "@/features/admin/server"
+import { getMessages } from "@/features/presentation/messages"
+import { getCurrentLocale } from "@/i18n/server"
 
 function environmentRuntimeConfig(): AiRuntimeConfigInput {
   const router = createAiRouterConfig(parseAiEnvironment(process.env))
@@ -77,7 +79,8 @@ function environmentRuntimeConfig(): AiRuntimeConfigInput {
 }
 
 export default async function AdminAiPage() {
-  const actor = await requireAdmin("/admin/ai")
+  const [actor, locale] = await Promise.all([requireAdmin("/admin/ai"), getCurrentLocale()])
+  const { admin: copy } = getMessages(locale)
   const db = createServiceSupabaseClient()
   const useControlPlaneV2 = parseAiEnvironment(process.env).AI_CONTROL_PLANE_V2
   const result = useControlPlaneV2
@@ -113,8 +116,8 @@ export default async function AdminAiPage() {
   }))
   return (
     <AdminPage
-      title="Настройки наставника"
-      description="Версионируемая конфигурация. Активная версия неизменяема; ограничения окружения остаются верхней границей безопасности."
+      title={copy.mentorSettingsTitle}
+      description={copy.mentorSettingsDescription}
     >
       <AiControlCenter
         canEdit={actor.role === "superadmin"}
