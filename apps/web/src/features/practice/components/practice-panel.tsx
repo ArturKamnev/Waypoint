@@ -34,6 +34,8 @@ import {
   MentorGenerationState,
   type MentorGenerationOperation,
 } from "@/components/mentor-generation-state"
+import type { Locale } from "@/i18n"
+import { getLearnerMessages } from "@/i18n/learner"
 import { retryPracticeEvaluationAction } from "../../evaluations/actions"
 import {
   ensurePracticeTaskAction,
@@ -73,7 +75,8 @@ const difficultyLabels: Record<string, string> = {
   advanced: "Продвинутый",
 }
 
-export function PracticePanel({ projectId, nodeId }: { projectId: string; nodeId: string }) {
+export function PracticePanel({ projectId, nodeId, locale }: { projectId: string; nodeId: string; locale: Locale }) {
+  const copy = getLearnerMessages(locale).practice
   const [result, setResult] = useState<PracticeActionResult | null>(null)
   const [pending, startTransition] = useTransition()
   const load = useCallback(
@@ -93,7 +96,7 @@ export function PracticePanel({ projectId, nodeId }: { projectId: string; nodeId
   if (!result || result.status === "generating")
     return <MentorGenerationState operation="practice" />
   if (result.status === "error") {
-    return <PracticeError onRetry={load} pending={pending} />
+    return <PracticeError onRetry={load} pending={pending} locale={locale} />
   }
   if (result.status === "ready") {
     return (
@@ -102,6 +105,7 @@ export function PracticePanel({ projectId, nodeId }: { projectId: string; nodeId
         projectId={projectId}
         nodeId={nodeId}
         initial={result}
+        locale={locale}
         onResult={setResult}
       />
     )
@@ -114,12 +118,15 @@ function PracticeContent({
   nodeId,
   initial,
   onResult,
+  locale,
 }: {
   projectId: string
   nodeId: string
   initial: Extract<PracticeActionResult, { status: "ready" }>
   onResult: (result: PracticeActionResult) => void
+  locale: Locale
 }) {
+  const copy = getLearnerMessages(locale).practice
   const [task, setTask] = useState<PracticeTaskView>(initial.task)
   const [submission, setSubmission] = useState<PracticeSubmissionView | null>(initial.submission)
   const evaluation: EvaluationView | null = initial.evaluation
@@ -273,7 +280,7 @@ function PracticeContent({
         </Alert>
       ) : null}
 
-      {evaluation ? <EvaluationResult evaluation={evaluation} task={task} /> : null}
+      {evaluation ? <EvaluationResult evaluation={evaluation} task={task} locale={locale} /> : null}
 
       <Tabs defaultValue="task" className="space-y-4">
         <TabsList aria-label="Разделы задания">
@@ -505,10 +512,11 @@ function parseStructuredAnswers(value: string): Record<string, string> | null {
   }
 }
 
-function PracticeError({ onRetry, pending }: { onRetry: () => void; pending: boolean }) {
+function PracticeError({ onRetry, pending, locale }: { onRetry: () => void; pending: boolean; locale: Locale }) {
+  const copy = getLearnerMessages(locale).practice
   return (
     <MentorGenerationErrorState
-      title="Не удалось подготовить задание"
+      title={copy.failed}
       onRetry={onRetry}
       pending={pending}
     />

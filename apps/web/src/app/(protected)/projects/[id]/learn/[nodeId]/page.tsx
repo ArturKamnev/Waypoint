@@ -10,6 +10,7 @@ import { createServerSupabaseClient } from "@learn2future/database/server"
 
 import { requireUser } from "@/features/auth/server"
 import { LessonWorkspace } from "@/features/lessons/components/lesson-workspace"
+import { getCurrentLocale } from "@/i18n/server"
 
 export const metadata: Metadata = { title: "Урок" }
 
@@ -27,5 +28,6 @@ export default async function LessonPage({
   if (!roadmap) notFound()
   const { data: node } = await getRoadmapNode(supabase, roadmap.id, nodeId)
   if (!node) notFound()
-  return <LessonWorkspace projectId={project.id} nodeId={node.id} nodeTitle={node.title} />
+  const locale = await getCurrentLocale()
+  return <LessonWorkspace projectId={project.id} nodeId={node.id} nodeTitle={node.title} locale={locale} />
 }

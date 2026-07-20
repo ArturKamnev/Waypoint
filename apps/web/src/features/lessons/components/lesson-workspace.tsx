@@ -35,6 +35,8 @@ import {
   MentorGenerationErrorState,
   MentorGenerationState,
 } from "@/components/mentor-generation-state"
+import type { Locale } from "@/i18n"
+import { getLearnerMessages } from "@/i18n/learner"
 
 import { PracticePanel } from "../../practice/components/practice-panel"
 import { ensureLessonAction, regenerateLessonAction } from "../actions"
@@ -52,11 +54,14 @@ export function LessonWorkspace({
   projectId,
   nodeId,
   nodeTitle,
+  locale,
 }: {
   projectId: string
   nodeId: string
   nodeTitle: string
+  locale: Locale
 }) {
+  const copy = getLearnerMessages(locale).lesson
   const [result, setResult] = useState<LessonActionResult | null>(null)
   const [reason, setReason] = useState<(typeof reasons)[number]["value"]>("unclear")
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -96,10 +101,10 @@ export function LessonWorkspace({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button asChild variant="ghost" className="-ml-3">
           <Link href={`/projects/${projectId}/roadmap`}>
-            <ArrowLeft className="size-4" aria-hidden="true" />К учебному маршруту
+            <ArrowLeft className="size-4" aria-hidden="true" />{copy.back}
           </Link>
         </Button>
-        <span className="text-sm text-muted-foreground">Текущая тема: {nodeTitle}</span>
+        <span className="text-sm text-muted-foreground">{copy.current}: {nodeTitle}</span>
       </div>
 
       {!result || result.status === "generating" ? (
@@ -170,16 +175,16 @@ function LessonContent({
     <>
       <header className="mx-auto max-w-[50rem] space-y-4">
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-sm text-muted-foreground">Урок · текущая тема</span>
+          <span className="text-sm text-muted-foreground">{copy.lesson}</span>
           <Sheet open={tocOpen} onOpenChange={setTocOpen}>
             <SheetTrigger asChild>
               <Button variant="ghost" size="sm" className="lg:hidden">
-                <List aria-hidden="true" /> Содержание
+                <List aria-hidden="true" /> {copy.contents}
               </Button>
             </SheetTrigger>
             <SheetContent side="right">
               <SheetHeader>
-                <SheetTitle>В этом уроке</SheetTitle>
+                <SheetTitle>{copy.inThisLesson}</SheetTitle>
               </SheetHeader>
               <div className="mt-6">{contents}</div>
             </SheetContent>
@@ -191,17 +196,17 @@ function LessonContent({
         <p className="text-pretty text-lg leading-8 text-muted-foreground">{lesson.introduction}</p>
         <div className="max-w-xl space-y-2">
           <div className="flex justify-between text-sm text-muted-foreground">
-            <span>Тема открыта</span>
-            <span>Следующий шаг — задание</span>
+            <span>{copy.opened}</span>
+            <span>{copy.nextPractice}</span>
           </div>
-          <Progress value={50} aria-label="Прогресс по текущей теме" />
+          <Progress value={50} aria-label={copy.progress} />
         </div>
       </header>
 
       <section className="mx-auto max-w-[50rem] border-l-2 border-primary bg-muted/40 px-5 py-4">
-        <h2 className="font-medium">Цель урока</h2>
+        <h2 className="font-medium">{copy.goal}</h2>
         <p className="mt-1 text-sm leading-6 text-muted-foreground">
-          После материала вы сможете применить эти знания в задании.
+          {copy.goalDescription}
         </p>
         <ul className="mt-4 space-y-3">
           {lesson.learningObjectives.map((item) => (
@@ -231,7 +236,7 @@ function LessonContent({
 
           {lesson.examples.length > 0 ? (
             <section className="space-y-4">
-              <h2 className="text-xl font-semibold">Примеры</h2>
+              <h2 className="text-xl font-semibold">{copy.examples}</h2>
               {lesson.examples.map((example) => (
                 <article key={example.title} className="border-l-2 border-border pl-5">
                   <h3 className="text-base font-medium">{example.title}</h3>
@@ -291,7 +296,7 @@ function LessonContent({
           ) : null}
 
           <section className="border-t border-border/70 pt-7">
-            <h2 className="font-medium">Краткий итог</h2>
+            <h2 className="font-medium">{copy.summary}</h2>
             <div className="mt-3">
               <p className="text-base leading-7 text-muted-foreground">{lesson.summary}</p>
             </div>
@@ -305,7 +310,7 @@ function LessonContent({
             </div>
           </section>
 
-          <PracticePanel projectId={projectId} nodeId={nodeId} />
+          <PracticePanel projectId={projectId} nodeId={nodeId} locale={locale} />
         </div>
 
         <aside className="hidden lg:block">
@@ -320,12 +325,12 @@ function LessonContent({
         <DialogTrigger asChild>
           <Button variant="ghost" disabled={pending} onClick={onRegenerate}>
             <RefreshCw className="size-4" aria-hidden="true" />
-            Обновить материал
+            {copy.update}
           </Button>
         </DialogTrigger>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Обновить учебный материал?</DialogTitle>
+            <DialogTitle>{copy.updateTitle}</DialogTitle>
             <DialogDescription>
               Текущая версия сохранится в архиве, а для темы будет подготовлен новый вариант.
             </DialogDescription>
@@ -379,7 +384,7 @@ function CodeBlock({ code }: { code: string }) {
 function LessonError({ onRetry, pending }: { onRetry: () => void; pending: boolean }) {
   return (
     <MentorGenerationErrorState
-      title="Не удалось подготовить урок"
+      title={copy.failed}
       onRetry={onRetry}
       pending={pending}
     />

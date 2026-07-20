@@ -7,16 +7,21 @@ import {
   AccordionTrigger,
 } from "@learn2future/ui/components/ui/accordion"
 import { Progress } from "@learn2future/ui/components/ui/progress"
+import type { Locale } from "@/i18n"
+import { getLearnerMessages } from "@/i18n/learner"
 
 import type { EvaluationView, PracticeTaskView } from "../practice.types"
 
 export function EvaluationResult({
   evaluation,
   task,
+  locale,
 }: {
   evaluation: EvaluationView
   task: PracticeTaskView
+  locale: Locale
 }) {
+  const copy = getLearnerMessages(locale).practice
   const passed = evaluation.status === "passed"
   return (
     <section className="border-t border-border/70 pt-7" aria-live="polite">
@@ -28,10 +33,10 @@ export function EvaluationResult({
             ) : (
               <CircleAlert className="size-5 text-warning" aria-hidden="true" />
             )}
-            Результат проверки
+            {copy.result}
           </h2>
           <span className="text-sm text-muted-foreground">
-            {passed ? "Тема пройдена" : "Можно улучшить ответ"}
+            {passed ? copy.passed : copy.improve}
           </span>
         </div>
         <div className="space-y-2">
