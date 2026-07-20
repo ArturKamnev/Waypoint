@@ -6,33 +6,36 @@ import { Button } from "@learn2future/ui/components/ui/button"
 
 import { requireUser } from "@/features/auth/server"
 import { ProjectForm } from "@/features/projects/components/project-form"
+import { getCurrentLocale } from "@/i18n/server"
+import { getLearnerMessages } from "@/i18n/learner"
 
-export const metadata: Metadata = { title: "Создать направление" }
+export const metadata: Metadata = { title: "Create direction" }
 
 export default async function NewProjectPage() {
   await requireUser("/projects/new")
+  const locale = await getCurrentLocale()
+  const copy = getLearnerMessages(locale).project
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <Button asChild variant="ghost" className="-ml-3">
         <Link href="/projects">
-          <ArrowLeft aria-hidden="true" /> К направлениям
+          <ArrowLeft aria-hidden="true" /> {copy.back}
         </Link>
       </Button>
       <section className="max-w-2xl">
         <div className="space-y-3">
-          <p className="text-sm font-medium text-primary">Новая цель</p>
+          <p className="text-sm font-medium text-primary">{copy.newGoal}</p>
           <div>
             <h1 className="text-balance text-3xl tracking-tight">
-              Расскажите, чему хотите научиться
+              {copy.createTitle}
             </h1>
           </div>
           <p className="max-w-2xl text-pretty leading-6 text-muted-foreground">
-            Сохраните цель и исходные условия. Затем наставник задаст несколько вопросов, чтобы
-            подготовить ваш учебный маршрут.
+            {copy.createDescription}
           </p>
         </div>
         <div className="mt-8">
-          <ProjectForm />
+          <ProjectForm locale={locale} />
         </div>
       </section>
     </div>

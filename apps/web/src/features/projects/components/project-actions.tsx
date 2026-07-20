@@ -41,15 +41,19 @@ import {
 } from "../actions"
 import { projectToFormValues } from "../project.types"
 import { ProjectForm } from "./project-form"
+import type { Locale } from "@/i18n"
+import { getLearnerMessages } from "@/i18n/learner"
 
-export function ProjectActions({ project }: { project: LearningProject }) {
+export function ProjectActions({ project, locale }: { project: LearningProject; locale: Locale }) {
+  const copy = getLearnerMessages(locale).project
+  const errors = getLearnerMessages(locale).errors
   const [editOpen, setEditOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
 
   async function runAction(action: () => ReturnType<typeof pauseProjectAction>) {
     const result = await action()
-    if (result.status === "error") toast.error(result.message)
-    else toast.success(result.message)
+    if (result.status === "error") toast.error(errors[result.code === "AUTH_SESSION_EXPIRED" ? "session" : result.code === "PROJECT_NOT_FOUND" ? "projectUnavailable" : result.code === "PROJECT_ID_INVALID" ? "invalidProject" : "stateFailed"])
+    else toast.success(errors[result.code === "PROJECT_PAUSED" ? "projectPaused" : result.code === "PROJECT_ARCHIVED" ? "projectArchived" : result.code === "PROJECT_RESTORED" ? "projectRestored" : "projectDeleted"])
   }
 
   return (
@@ -58,24 +62,25 @@ export function ProjectActions({ project }: { project: LearningProject }) {
         <DialogTrigger asChild>
           <Button variant="outline" size="sm">
             <Pencil />
-            Редактировать
+            {copy.edit}
           </Button>
         </DialogTrigger>
         <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Редактировать проект</DialogTitle>
-            <DialogDescription>Измените исходную цель и параметры обучения.</DialogDescription>
+            <DialogTitle>{copy.editTitle}</DialogTitle>
+            <DialogDescription>{copy.editDescription}</DialogDescription>
           </DialogHeader>
           <ProjectForm
             projectId={project.id}
             initialValues={projectToFormValues(project)}
             onSuccess={() => setEditOpen(false)}
+            locale={locale}
           />
         </DialogContent>
       </Dialog>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="icon" aria-label="Действия с проектом">
+          <Button variant="outline" size="icon" aria-label={copy.actions}>
             <Ellipsis />
           </Button>
         </DropdownMenuTrigger>
@@ -85,7 +90,7 @@ export function ProjectActions({ project }: { project: LearningProject }) {
               onSelect={() => void runAction(() => restoreProjectAction(project.id))}
             >
               <RotateCcw />
-              Восстановить
+              {copy.restore}
             </DropdownMenuItem>
           ) : (
             <>
@@ -94,13 +99,13 @@ export function ProjectActions({ project }: { project: LearningProject }) {
                 onSelect={() => void runAction(() => pauseProjectAction(project.id))}
               >
                 <Pause />
-                Поставить на паузу
+                {copy.pause}
               </DropdownMenuItem>
               <DropdownMenuItem
                 onSelect={() => void runAction(() => archiveProjectAction(project.id))}
               >
                 <Archive />
-                Архивировать
+                {copy.archive}
               </DropdownMenuItem>
             </>
           )}
@@ -112,23 +117,23 @@ export function ProjectActions({ project }: { project: LearningProject }) {
                 onSelect={(event) => event.preventDefault()}
               >
                 <Trash2 />
-                Удалить
+                {copy.delete}
               </DropdownMenuItem>
             </AlertDialogTrigger>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Удалить проект?</AlertDialogTitle>
+                <AlertDialogTitle>{copy.deleteTitle}</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Проект будет скрыт из интерфейса. Это soft delete без удаления данных из базы.
+                  {copy.deleteDescription}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Отмена</AlertDialogCancel>
+                <AlertDialogCancel>{copy.cancel}</AlertDialogCancel>
                 <AlertDialogAction
                   className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                   onClick={() => void runAction(() => deleteProjectAction(project.id))}
                 >
-                  Удалить
+                  {copy.delete}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
