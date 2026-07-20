@@ -2,17 +2,17 @@ import { readdir, readFile } from "node:fs/promises"
 import path from "node:path"
 
 const sourceRoot = path.resolve("apps/web/src")
-const allowedPathFragments = [
-  `${path.sep}i18n${path.sep}`,
-  `${path.sep}features${path.sep}presentation${path.sep}messages.ts`,
-  `${path.sep}fixtures${path.sep}`,
-  `${path.sep}demo-data${path.sep}`,
-  `${path.sep}features${path.sep}demo${path.sep}data.ts`,
-]
+const allowedDirectories = [path.join(sourceRoot, "i18n")]
+const allowedFiles = new Set([
+  path.join(sourceRoot, "features", "presentation", "messages.ts"),
+  // Prepared bilingual material is intentionally not UI copy.
+  path.join(sourceRoot, "features", "demo", "data.ts"),
+])
 
 function isExcluded(file: string) {
   return (
-    allowedPathFragments.some((fragment) => file.includes(fragment)) ||
+    allowedDirectories.some((directory) => file.startsWith(`${directory}${path.sep}`)) ||
+    allowedFiles.has(file) ||
     file.endsWith(".prompts.ts") ||
     file.includes(".test.") ||
     file.includes(".spec.")
@@ -38,9 +38,10 @@ for (const file of files) {
   if (isExcluded(file)) continue
   const lines = (await readFile(file, "utf8")).split(/\r?\n/)
   lines.forEach((line, index) => {
-    // A compact guardrail, not a parser: it intentionally reports obvious
-    // Cyrillic UI literals for review while documented content stays excluded.
-    if (/\p{Script=Cyrillic}/u.test(line)) {
+    const trimmed = line.trim()
+    // A compact guardrail, not a parser: comments are not UI copy, while
+    // obvious Cyrillic literals elsewhere remain reviewable by file and line.
+    if (!trimmed.startsWith("//") && !trimmed.startsWith("*") && /\p{Script=Cyrillic}/u.test(line)) {
       findings.push({
         file: path.relative(process.cwd(), file).replaceAll("\\", "/"),
         line: index + 1,

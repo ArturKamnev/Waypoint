@@ -23,6 +23,7 @@ import {
 import { useHydrated } from "@/components/use-hydrated"
 import type { Locale } from "@/i18n"
 import { getLearnerMessages } from "@/i18n/learner"
+import { useDocumentLocale } from "@/features/presentation/components/use-document-locale"
 
 export function ThemeSwitcher({
   className,
@@ -35,11 +36,12 @@ export function ThemeSwitcher({
 }) {
   const { theme, resolvedTheme, setTheme } = useTheme()
   const mounted = useHydrated()
+  const documentLocale = useDocumentLocale()
 
   if (!mounted) return <span className="block size-9" aria-hidden="true" />
 
   const Icon = resolvedTheme === "dark" ? Moon : Sun
-  const copy = getLearnerMessages(locale).theme
+  const copy = getLearnerMessages(locale ?? documentLocale).theme
   const themeLabels = { light: copy.light, dark: copy.dark, system: copy.system }
   const label = `${copy.label}: ${themeLabels[(theme ?? "system") as keyof typeof themeLabels]}`
 

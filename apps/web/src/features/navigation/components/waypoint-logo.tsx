@@ -3,6 +3,8 @@
 import Image from "next/image"
 import { cn } from "@learn2future/ui/lib/utils"
 
+import { useDocumentMessages } from "@/features/presentation/components/use-document-locale"
+
 type WaypointLogoSize = "compact" | "sidebar" | "navigation" | "auth" | "hero"
 
 const dimensions: Record<WaypointLogoSize, number> = {
@@ -28,12 +30,13 @@ export function WaypointLogo({
   markOnly = false,
 }: WaypointLogoProps) {
   const dimension = dimensions[size]
+  const { common: copy } = useDocumentMessages()
 
   if (markOnly) {
     return (
       <span className={cn("relative block size-10 shrink-0 overflow-hidden", className)}>
-        <LogoImage theme="light" priority={priority} className="top-[-29px]" />
-        <LogoImage theme="dark" priority={priority} className="top-[-29px]" />
+        <LogoImage theme="light" priority={priority} alt={copy.logoAlt} className="top-[-29px]" />
+        <LogoImage theme="dark" priority={priority} alt="" className="top-[-29px]" />
       </span>
     )
   }
@@ -43,8 +46,8 @@ export function WaypointLogo({
       className={cn("relative block shrink-0 overflow-hidden", className)}
       style={{ width: dimension, height: dimension }}
     >
-      <LogoImage theme="light" priority={priority} dimension={dimension} />
-      <LogoImage theme="dark" priority={priority} dimension={dimension} />
+      <LogoImage theme="light" priority={priority} dimension={dimension} alt={copy.logoAlt} />
+      <LogoImage theme="dark" priority={priority} dimension={dimension} alt="" />
     </span>
   )
 }
@@ -57,6 +60,7 @@ function LogoImage({
 }: {
   theme: "light" | "dark"
   priority: boolean
+  alt: string
   dimension?: number
   className?: string
 }) {
@@ -64,7 +68,7 @@ function LogoImage({
   return (
     <Image
       src={theme === "dark" ? "/brand/waypoint-logo-light.png" : "/brand/waypoint-logo-dark.png"}
-      alt={theme === "light" ? "Waypoint — персональный навигатор в обучении" : ""}
+      alt={alt}
       width={dimension}
       height={dimension}
       priority={priority}
