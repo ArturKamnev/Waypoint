@@ -20,17 +20,18 @@ export async function getCurrentAiLocale(userId: string): Promise<Locale> {
   return getCurrentLocale({ profileLanguage: await getProfileLocale(userId) })
 }
 
-export function languageInstruction(locale: Locale) {
+/** The sole language contract appended to every AI task. */
+export function getAiLanguageInstruction(locale: Locale) {
   return locale === "en"
-    ? "Return all learner-facing prose in English. Keep IDs, enums, code, URLs, and technology names unchanged. Return only the requested JSON."
-    : "Возвращай весь текст для ученика на русском языке. Не переводи ID, enum-значения, код, URL и названия технологий. Верни только запрошенный JSON."
+    ? "Respond only in English. All learner-facing text fields must be in English. Do not add Russian headings or explanations. Do not translate code, identifiers, library names, URLs, or user-provided text. Return only the requested JSON."
+    : "Отвечай только на русском языке. Все пользовательские текстовые поля должны быть на русском. Не добавляй английские пояснения и заголовки. Не переводи код, идентификаторы, названия библиотек, URL и текст пользователя. Верни только запрошенный JSON."
 }
 
 /** Appends one authoritative instruction so every structured task has the same locale contract. */
 export function withLocaleInstruction(input: AiTaskInput, locale: Locale): AiTaskInput {
   return {
     ...input,
-    messages: [...input.messages, { role: "system", content: languageInstruction(locale) }],
+    messages: [...input.messages, { role: "system", content: getAiLanguageInstruction(locale) }],
   }
 }
 

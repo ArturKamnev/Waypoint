@@ -25,6 +25,10 @@ export class LessonFallbackFactory {
             heading: "Topic goal",
             content: `${input.learning_outcome} Start with one clear action and compare the result with the goal.`,
           },
+          {
+            heading: "Core idea",
+            content: `Describe the main idea of “${topic}” in your own words, then connect it to one practical situation you can check yourself.`,
+          },
         ],
         examples: [
           {
@@ -45,6 +49,13 @@ export class LessonFallbackFactory {
             type: "free_text",
             options: null,
             expectedConcepts: ["topic goal", "practical application"],
+          },
+          {
+            id: "fallback-example",
+            question: `Which simple example would help you practise “${topic}” today?`,
+            type: "free_text",
+            options: null,
+            expectedConcepts: ["example", "practical step"],
           },
         ],
         summary: `You defined the goal of “${topic}” and prepared a simple example to practise.`,

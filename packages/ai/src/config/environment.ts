@@ -12,6 +12,20 @@ export const OPENROUTER_FREE_MODEL = "openrouter/free"
 export const DEFAULT_OPENROUTER_ROADMAP_PRIMARY_MODEL = "nvidia/nemotron-3-super-120b-a12b:free"
 /** Text-only reserve. It is deliberately never included in structured routes. */
 export const DEFAULT_OPENROUTER_TEXT_MODEL = "tencent/hunyuan-a13b-instruct:free"
+/** Build Week has one paid OpenRouter model; task builders never select it directly. */
+export const BUILD_WEEK_OPENROUTER_MODEL = "openai/gpt-5.6-luna"
+const BUILD_WEEK_TASK_OUTPUT_LIMITS = {
+  goal_validation: 450,
+  interview_generation: 700,
+  interview_summary: 700,
+  roadmap_generation: 1200,
+  roadmap_review: 700,
+  lesson_generation: 1500,
+  practice_generation: 900,
+  answer_evaluation: 700,
+  evaluation_review: 700,
+  hint_generation: 400,
+} as const satisfies Partial<Record<AiTaskType, number>>
 
 const openRouterFreePricing: AiPricingConfig = {
   pricingVersion: "openrouter-free-2026-07",
@@ -56,6 +70,15 @@ function createFreeAlphaRoutingRules(
             primary: { provider: "openrouter", model: textModel },
             fallback: { provider: "openrouter", model: freeRouterModel },
           },
+    ]),
+  ) as AiRoutingRules
+}
+
+function createBuildWeekRoutingRules(): AiRoutingRules {
+  return Object.fromEntries(
+    AI_TASK_TYPES.map((taskType) => [
+      taskType,
+      { primary: { provider: "openrouter", model: BUILD_WEEK_OPENROUTER_MODEL } },
     ]),
   ) as AiRoutingRules
 }
@@ -125,6 +148,16 @@ const aiEnvironmentSchema = z
       .enum(["true", "false"])
       .default("false")
       .transform((value) => value === "true"),
+    /** Temporary, server-only single-model routing guard for OpenAI Build Week. */
+    AI_BUILD_WEEK_MODE: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+    /** Prevents a free-only policy from being combined with the paid Build Week route. */
+    AI_FREE_ONLY: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
     AI_PROVIDER_MODE: z.enum(["standard", "openrouter_free"]).default("standard"),
     AI_RELIABILITY_MODE: z.enum(["stable", "free_alpha"]).optional(),
     OPENROUTER_ROADMAP_PRIMARY_MODEL: z
@@ -161,6 +194,13 @@ const aiEnvironmentSchema = z
       .transform((value) => value === "true"),
   })
   .superRefine((environment, context) => {
+    if (environment.AI_BUILD_WEEK_MODE && environment.AI_FREE_ONLY) {
+      context.addIssue({
+        code: "custom",
+        path: ["AI_FREE_ONLY"],
+        message: "AI_FREE_ONLY must be false while AI_BUILD_WEEK_MODE is enabled.",
+      })
+    }
     const reliabilityMode =
       environment.AI_RELIABILITY_MODE ??
       (environment.AI_PROVIDER_MODE === "openrouter_free" ? "free_alpha" : "stable")
@@ -207,7 +247,9 @@ export function createAiRouterConfig(environment: AiEnvironment): AiRouterConfig
       : environment.OPENROUTER_FREE_SECONDARY_MODEL
 
   return {
-    routingRules: isFreeAlpha
+    routingRules: environment.AI_BUILD_WEEK_MODE
+      ? createBuildWeekRoutingRules()
+      : isFreeAlpha
       ? createFreeAlphaRoutingRules(
           freePrimary,
           freeTextModel,
@@ -237,6 +279,8 @@ export function createAiRouterConfig(environment: AiEnvironment): AiRouterConfig
       circuitBreakerEnabled: true,
     },
     reliabilityMode,
+    responseHealingEnabled: !environment.AI_BUILD_WEEK_MODE,
+    ...(environment.AI_BUILD_WEEK_MODE ? { taskOutputLimits: BUILD_WEEK_TASK_OUTPUT_LIMITS } : {}),
   }
 }
 

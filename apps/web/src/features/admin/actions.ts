@@ -13,39 +13,13 @@ import {
   adminUserSettingsSchema,
   aiRuntimeConfigSchema,
 } from "./schemas"
+import type { AdminActionErrorCode } from "./admin-action.types"
 import { newAdminRequestId, requireAdmin, requireSuperAdmin } from "./server"
 import { invalidateAiRuntimeConfigCache } from "@/features/ai/runtime-config"
 import { getMessages } from "@/features/presentation/messages"
 import { getCurrentLocale } from "@/i18n/server"
 
 type AuditData = { [key: string]: Json | undefined } | null
-
-export type AdminActionErrorCode =
-  | "ADMIN_INVALID_INPUT"
-  | "ADMIN_OPERATION_FAILED"
-  | "ADMIN_AUDIT_WRITE_FAILED"
-  | "ADMIN_USER_PROFILE_READ_FAILED"
-  | "ADMIN_USER_PROFILE_UPDATE_FAILED"
-  | "ADMIN_USER_SETTINGS_UPDATE_FAILED"
-  | "ADMIN_USER_CONFIRMATION_INVALID"
-  | "ADMIN_ROLE_CHANGE_FORBIDDEN"
-  | "ADMIN_ROLE_READ_FAILED"
-  | "ADMIN_ROLE_UPDATE_FAILED"
-  | "ADMIN_ACCOUNT_STATUS_UPDATE_FAILED"
-  | "AI_CONFIG_INVALID"
-  | "AI_CONFIG_CONFLICT"
-  | "AI_CONFIG_LIMIT_EXCEEDED"
-  | "AI_CONFIG_READ_FAILED"
-  | "AI_CONFIG_CREATE_FAILED"
-  | "AI_CONFIG_DRAFT_REQUIRED"
-  | "AI_CONFIG_DRAFT_UPDATE_FAILED"
-  | "AI_CONFIG_DRAFT_VALIDATE_FAILED"
-  | "AI_CONFIG_DRAFT_DISCARD_FAILED"
-  | "AI_CONFIG_DRAFT_NOT_READY"
-  | "AI_CONFIG_ARCHIVE_FAILED"
-  | "AI_CONFIG_ACTIVATE_FAILED"
-  | "AI_CONFIG_ROLLBACK_SOURCE_INVALID"
-  | "ADMIN_CONFIRMATION_INVALID"
 
 function fail(code: AdminActionErrorCode): never {
   throw new Error(code)

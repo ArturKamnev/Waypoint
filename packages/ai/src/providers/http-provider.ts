@@ -28,6 +28,9 @@ const completionSchema = z.object({
 
 export type FetchImplementation = typeof fetch
 
+/** Build Week uses one explicit OpenRouter model without provider-side routing. */
+const BUILD_WEEK_LUNA_MODEL = "openai/gpt-5.6-luna"
+
 export async function requestChatCompletion(
   endpoint: string,
   apiKey: string,
@@ -36,6 +39,7 @@ export async function requestChatCompletion(
   additionalHeaders: Record<string, string> = {},
 ): Promise<AiProviderResponse> {
   let response: Response
+  const isBuildWeekSingleModel = request.model === BUILD_WEEK_LUNA_MODEL && !request.models?.length
 
   try {
     response = await fetchImplementation(endpoint, {
@@ -50,7 +54,7 @@ export async function requestChatCompletion(
         ...(request.models?.length ? { models: request.models } : {}),
         messages: request.input.messages,
         max_tokens: request.maxOutputTokens,
-        temperature: 0,
+        ...(isBuildWeekSingleModel ? {} : { temperature: 0 }),
         stream: false,
         response_format: request.input.structuredOutput
           ? {
@@ -62,8 +66,16 @@ export async function requestChatCompletion(
               },
             }
           : undefined,
-        ...(request.input.requireParameters
-          ? { provider: { require_parameters: true, allow_fallbacks: true } }
+        ...(!isBuildWeekSingleModel && request.input.requireParameters
+          ? {
+              provider: {
+                require_parameters: true,
+                // One configured model needs no provider-side fallback routing.
+                // Sending both flags with Luna's strict schema yields OpenRouter's
+                // "No endpoints found" route-selection response.
+                ...(request.models?.length ? { allow_fallbacks: true } : {}),
+              },
+            }
           : {}),
         ...(request.input.responseHealing ? { plugins: [{ id: "response-healing" }] } : {}),
       }),

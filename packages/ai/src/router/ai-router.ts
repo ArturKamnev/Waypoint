@@ -12,6 +12,7 @@ import type {
   AiRouterConfig,
   AiRouterExecuteInput,
   AiRouterResult,
+  AiTaskType,
   AiUsageStore,
 } from "./types"
 
@@ -89,7 +90,12 @@ export class AiRouter {
 
       for (const [candidateIndex, candidate] of candidates.entries()) {
         const activeInput = input.input.structuredOutput
-          ? { ...input.input, requireParameters: true, responseHealing: true }
+          ? {
+              ...input.input,
+              requireParameters: true,
+              responseHealing:
+                this.config.responseHealingEnabled === false ? false : input.input.responseHealing === true,
+            }
           : input.input
         for (let retry = 0; retry < 1; retry += 1) {
           let attemptStartedAt = this.now()
@@ -132,7 +138,10 @@ export class AiRouter {
               attempt: ++attemptSequence,
             })
             const provider = this.providers.get(candidate.provider)
-            if (activeInput.structuredOutput && !(await this.supportsStructuredOutput(provider, candidate, activeInput))) {
+            if (
+              activeInput.structuredOutput &&
+              !(await this.supportsStructuredOutput(provider, candidate, input.taskType, activeInput))
+            ) {
               lastError = new AiRouterError("AI_MODEL_CAPABILITY_MISMATCH")
               this.recordCapabilityMismatch(candidate)
               this.log("info", {
@@ -375,6 +384,7 @@ export class AiRouter {
   ): Promise<ProviderAttempt & { content?: string; structuredOutput?: unknown }> {
     const provider = this.providers.get(candidate.provider)
     if (!provider) throw new AiRouterError("AI_PROVIDER_NOT_CONFIGURED")
+    const maxOutputTokens = this.outputTokenLimit(input.taskType, input.input)
 
     const response = await withTimeout(
       (signal) =>
@@ -382,14 +392,14 @@ export class AiRouter {
           model: candidate.model,
           ...(models.length ? { models } : {}),
           input: input.input,
-          maxOutputTokens: input.input.maxOutputTokens ?? this.config.limits.maxOutputTokens,
+          maxOutputTokens,
           signal,
         }),
       this.config.limits.taskTimeoutMs?.[input.taskType] ?? this.config.limits.timeoutMs,
     )
     const inputTokens = response.usage?.inputTokens ?? 0
     const outputTokens = response.usage?.outputTokens ?? 0
-    if (outputTokens > (input.input.maxOutputTokens ?? this.config.limits.maxOutputTokens)) {
+    if (outputTokens > maxOutputTokens) {
       throw new AiRouterError("AI_RESPONSE_TOKEN_LIMIT")
     }
 
@@ -427,6 +437,7 @@ export class AiRouter {
   private async supportsStructuredOutput(
     provider: AiProvider | undefined,
     candidate: AiRouteCandidate,
+    taskType: AiTaskType,
     taskInput: AiRouterExecuteInput<z.ZodType>["input"],
   ) {
     if (!provider) return false
@@ -454,7 +465,7 @@ export class AiRouter {
             (capabilities.promptPrice === 0 && capabilities.completionPrice === 0 &&
               (!capabilities.expirationDate || Date.parse(capabilities.expirationDate) > this.now().getTime()))) &&
           (capabilities.maxOutputTokens === undefined ||
-            (taskInput.maxOutputTokens ?? this.config.limits.maxOutputTokens) <= capabilities.maxOutputTokens),
+            this.outputTokenLimit(taskType, taskInput) <= capabilities.maxOutputTokens),
       )
     }
     return provider.isStructuredOutputModelAvailable
@@ -468,6 +479,12 @@ export class AiRouter {
     return taskInput.structuredOutput
       ? ["text", "structured_output", "production_allowed"]
       : ["text", "production_allowed"]
+  }
+
+  private outputTokenLimit(taskType: AiTaskType, taskInput: AiRouterExecuteInput<z.ZodType>["input"]) {
+    const configuredOutputLimit =
+      this.config.taskOutputLimits?.[taskType] ?? this.config.limits.maxOutputTokens
+    return Math.min(taskInput.maxOutputTokens ?? configuredOutputLimit, configuredOutputLimit)
   }
 
   private capabilityRejectionReason(candidate: AiRouteCandidate) {
