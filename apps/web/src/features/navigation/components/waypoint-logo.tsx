@@ -55,6 +55,7 @@ export function WaypointLogo({
 function LogoImage({
   theme,
   priority,
+  alt,
   dimension = 120,
   className,
 }: {

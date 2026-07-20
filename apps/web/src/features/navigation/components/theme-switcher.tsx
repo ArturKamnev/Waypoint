@@ -28,7 +28,7 @@ import { useDocumentLocale } from "@/features/presentation/components/use-docume
 export function ThemeSwitcher({
   className,
   showLabel = false,
-  locale = "en",
+  locale,
 }: {
   className?: string
   showLabel?: boolean
