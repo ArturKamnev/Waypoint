@@ -13,12 +13,13 @@ import {
   FormField,
   FormItem,
   FormLabel,
-  FormMessage,
 } from "@learn2future/ui/components/ui/form"
 
 import { updatePasswordAction } from "../actions"
+import { getAuthResultMessage } from "../copy"
 import { updatePasswordSchema, type UpdatePasswordValues } from "../schemas"
 import { FormFeedback } from "./form-feedback"
+import { LocalizedFormMessage } from "./localized-form-message"
 import { PasswordInput } from "./password-input"
 import { SubmitButton } from "./submit-button"
 import { useAuthExperience } from "./auth-experience-shell"
@@ -37,10 +38,10 @@ export function UpdatePasswordForm() {
     startTransition(async () => {
       const result = await updatePasswordAction(values)
       if (result.status === "error") {
-        setError(result.message)
+        setError(getAuthResultMessage(copy, result.code))
         return
       }
-      toast.success(result.message)
+      toast.success(getAuthResultMessage(copy, result.code))
       router.replace(result.redirectTo ?? "/dashboard")
       router.refresh()
     })
@@ -69,7 +70,7 @@ export function UpdatePasswordForm() {
                 />
               </FormControl>
               <FormDescription>{copy.passwordHint}</FormDescription>
-              <FormMessage />
+              <LocalizedFormMessage />
             </FormItem>
           )}
         />
@@ -87,7 +88,7 @@ export function UpdatePasswordForm() {
                   {...field}
                 />
               </FormControl>
-              <FormMessage />
+              <LocalizedFormMessage />
             </FormItem>
           )}
         />

@@ -39,7 +39,7 @@ import type { DemoFixture } from "../data"
 export function DemoWorkspace({ fixture }: { fixture: DemoFixture }) {
   return (
     <div className="grid gap-6 lg:grid-cols-[13rem_minmax(0,1fr)]">
-      <aside className="lg:sticky lg:top-6 lg:h-fit" aria-label="Demo navigation">
+      <aside className="lg:sticky lg:top-6 lg:h-fit" aria-label={fixture.navigationLabel}>
         <nav className="rounded-xl border bg-card p-2">
           {fixture.navigation.map((item, index) => (
             <a

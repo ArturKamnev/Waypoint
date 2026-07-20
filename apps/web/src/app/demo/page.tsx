@@ -1,26 +1,22 @@
 import type { Metadata } from "next"
-import { cookies, headers } from "next/headers"
 
 import { DemoWorkspace } from "@/features/demo/components/demo-workspace"
 import { demoFixtures } from "@/features/demo/data"
 import { ThemeSwitcher } from "@/features/navigation/components/theme-switcher"
 import { WaypointLogo } from "@/features/navigation/components/waypoint-logo"
 import { LocalePreference } from "@/features/presentation/components/locale-preference"
-import { LocaleSwitcher } from "@/features/presentation/components/locale-switcher"
-import { LOCALE_COOKIE, resolveLocale } from "@/features/presentation/locale"
-
-export const metadata: Metadata = {
-  title: "Waypoint demo",
-  description: "A prepared, read-only Waypoint learning project.",
-}
+import { LanguageSwitcher } from "@/features/presentation/components/language-switcher"
+import { getMessages } from "@/features/presentation/messages"
+import { getCurrentLocale } from "@/i18n/server"
 
 /** This public route reads only the shared locale preference and local typed fixtures. */
+export async function generateMetadata(): Promise<Metadata> {
+  const copy = getMessages(await getCurrentLocale()).common
+  return { title: copy.demoTitle, description: copy.demoDescription }
+}
+
 export default async function DemoPage() {
-  const [cookieStore, requestHeaders] = await Promise.all([cookies(), headers()])
-  const locale = resolveLocale({
-    cookie: cookieStore.get(LOCALE_COOKIE)?.value,
-    acceptLanguage: requestHeaders.get("accept-language"),
-  })
+  const locale = await getCurrentLocale()
   const fixture = demoFixtures[locale]
 
   return (
@@ -36,7 +32,7 @@ export default async function DemoPage() {
             <span className="text-lg font-semibold tracking-tight">Waypoint</span>
           </div>
           <div className="flex items-center gap-1">
-            <LocaleSwitcher locale={locale} />
+            <LanguageSwitcher locale={locale} />
             <ThemeSwitcher />
           </div>
         </header>

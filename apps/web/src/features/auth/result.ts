@@ -1,22 +1,37 @@
-import { getMessages } from "@/features/presentation/messages"
-import type { Locale } from "@/features/presentation/locale"
-
 export type AuthActionResult =
-  | { status: "error"; message: string }
-  | { status: "success"; message: string; redirectTo?: string }
+  | { status: "error"; code: AuthResultCode }
+  | { status: "success"; code: AuthResultCode; redirectTo?: string }
 
-type AuthMessageKey = keyof ReturnType<typeof getMessages>["auth"]
+export type AuthResultCode =
+  | "INVALID_CREDENTIALS"
+  | "EMAIL_NOT_CONFIRMED"
+  | "EMAIL_EXISTS"
+  | "WEAK_PASSWORD"
+  | "EMAIL_RATE_LIMITED"
+  | "REQUEST_RATE_LIMITED"
+  | "SAME_PASSWORD"
+  | "AUTH_LINK_EXPIRED"
+  | "AUTH_OPERATION_FAILED"
+  | "AUTH_SIGN_UP_INVALID"
+  | "AUTH_SIGN_IN_INVALID"
+  | "AUTH_EMAIL_INVALID"
+  | "AUTH_PASSWORD_INVALID"
+  | "AUTH_ACCOUNT_CREATED"
+  | "AUTH_CONFIRMATION_SENT"
+  | "AUTH_SIGNED_IN"
+  | "AUTH_RECOVERY_SENT"
+  | "AUTH_PASSWORD_UPDATED"
 
-const authErrorMessageKeys: Readonly<Record<string, AuthMessageKey>> = {
-  invalid_credentials: "invalidCredentials",
-  email_not_confirmed: "emailNotConfirmed",
-  user_already_exists: "emailExists",
-  email_exists: "emailExists",
-  weak_password: "weakPassword",
-  over_email_send_rate_limit: "emailRateLimited",
-  over_request_rate_limit: "requestRateLimited",
-  same_password: "samePassword",
-  session_not_found: "expiredLink",
+const authErrorCodes: Readonly<Record<string, AuthResultCode>> = {
+  invalid_credentials: "INVALID_CREDENTIALS",
+  email_not_confirmed: "EMAIL_NOT_CONFIRMED",
+  user_already_exists: "EMAIL_EXISTS",
+  email_exists: "EMAIL_EXISTS",
+  weak_password: "WEAK_PASSWORD",
+  over_email_send_rate_limit: "EMAIL_RATE_LIMITED",
+  over_request_rate_limit: "REQUEST_RATE_LIMITED",
+  same_password: "SAME_PASSWORD",
+  session_not_found: "AUTH_LINK_EXPIRED",
 }
 
 function getErrorCode(error: unknown) {
@@ -24,14 +39,9 @@ function getErrorCode(error: unknown) {
   return typeof error.code === "string" ? error.code : null
 }
 
-export function getAuthErrorMessage(
-  error: unknown,
-  locale: Locale,
-  fallback?: AuthMessageKey,
-) {
+export function getAuthErrorCode(error: unknown, fallback?: AuthResultCode): AuthResultCode {
   const code = getErrorCode(error)
-  const key = fallback ?? (code ? authErrorMessageKeys[code] : undefined) ?? "operationFailed"
-  return getMessages(locale).auth[key]
+  return fallback ?? (code ? authErrorCodes[code] : undefined) ?? "AUTH_OPERATION_FAILED"
 }
 
 const allowedRedirects = new Set([

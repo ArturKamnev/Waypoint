@@ -7,6 +7,7 @@ const allowedPathFragments = [
   `${path.sep}features${path.sep}presentation${path.sep}messages.ts`,
   `${path.sep}fixtures${path.sep}`,
   `${path.sep}demo-data${path.sep}`,
+  `${path.sep}features${path.sep}demo${path.sep}data.ts`,
 ]
 
 function isExcluded(file: string) {

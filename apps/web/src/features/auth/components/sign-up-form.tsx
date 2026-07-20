@@ -13,13 +13,14 @@ import {
   FormField,
   FormItem,
   FormLabel,
-  FormMessage,
 } from "@learn2future/ui/components/ui/form"
 import { Input } from "@learn2future/ui/components/ui/input"
 
 import { signUpAction } from "../actions"
+import { getAuthResultMessage } from "../copy"
 import { signUpSchema, type SignUpValues } from "../schemas"
 import { FormFeedback } from "./form-feedback"
+import { LocalizedFormMessage } from "./localized-form-message"
 import { PasswordInput } from "./password-input"
 import { SubmitButton } from "./submit-button"
 import { useAuthExperience } from "./auth-experience-shell"
@@ -58,10 +59,10 @@ export function SignUpForm({
     startTransition(async () => {
       const result = await signUpAction(values)
       if (result.status === "error") {
-        setError(result.message)
+        setError(getAuthResultMessage(copy, result.code))
         return
       }
-      toast.success(result.message)
+      toast.success(getAuthResultMessage(copy, result.code))
       if (result.redirectTo?.startsWith("/auth/confirm")) {
         onConfirmation()
         return
@@ -97,7 +98,7 @@ export function SignUpForm({
                   }}
                 />
               </FormControl>
-              <FormMessage />
+              <LocalizedFormMessage />
             </FormItem>
           )}
         />
@@ -112,7 +113,7 @@ export function SignUpForm({
                   type="email"
                   autoComplete="email"
                   inputMode="email"
-                  placeholder="you@example.com"
+                  placeholder={copy.emailPlaceholder}
                   {...field}
                   onChange={(event) => {
                     field.onChange(event)
@@ -120,7 +121,7 @@ export function SignUpForm({
                   }}
                 />
               </FormControl>
-              <FormMessage />
+              <LocalizedFormMessage />
             </FormItem>
           )}
         />
@@ -139,7 +140,7 @@ export function SignUpForm({
                 />
               </FormControl>
               <FormDescription>{copy.passwordHint}</FormDescription>
-              <FormMessage />
+              <LocalizedFormMessage />
             </FormItem>
           )}
         />
@@ -157,7 +158,7 @@ export function SignUpForm({
                   {...field}
                 />
               </FormControl>
-              <FormMessage />
+              <LocalizedFormMessage />
             </FormItem>
           )}
         />

@@ -1,9 +1,9 @@
-import { PageLoading } from "@/components/system-states"
+import { PublicPageLoading } from "@/components/public-system-state"
 
 export default function Loading() {
   return (
     <main className="min-h-dvh px-5">
-      <PageLoading label="Подготавливаем интерфейс" />
+      <PublicPageLoading />
     </main>
   )
 }

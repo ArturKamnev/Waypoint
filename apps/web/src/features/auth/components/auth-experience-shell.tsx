@@ -9,8 +9,8 @@ import { Button } from "@learn2future/ui/components/ui/button"
 import { ThemeSwitcher } from "@/features/navigation/components/theme-switcher"
 import { WaypointLogo } from "@/features/navigation/components/waypoint-logo"
 import { LocalePreference } from "@/features/presentation/components/locale-preference"
-import { LocaleSwitcher } from "@/features/presentation/components/locale-switcher"
-import type { Locale } from "@/features/presentation/locale"
+import { LanguageSwitcher } from "@/features/presentation/components/language-switcher"
+import type { Locale } from "@/i18n/config"
 import { getMessages } from "@/features/presentation/messages"
 
 import { getAuthMode, type AuthMode } from "../auth-mode"
@@ -80,7 +80,7 @@ export function AuthExperienceShell({ children, locale }: { children: ReactNode;
               >
                 <Link href="/demo">{copy.demoLink}</Link>
               </Button>
-              <LocaleSwitcher locale={locale} />
+              <LanguageSwitcher locale={locale} />
               <ThemeSwitcher />
             </div>
           </header>

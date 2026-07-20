@@ -1,27 +1,13 @@
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@learn2future/ui/components/ui/card"
+"use client"
 
-import { AuthShell } from "@/features/auth/components/auth-shell"
+import { AuthCard } from "@/features/auth/components/auth-card"
+import { useAuthExperience } from "@/features/auth/components/auth-experience-shell"
 
 export default function AlphaClosedPage() {
+  const { copy } = useAuthExperience()
   return (
-    <AuthShell>
-      <Card className="w-full">
-        <CardHeader>
-          <CardTitle>Закрытое тестирование</CardTitle>
-          <CardDescription>
-            Этот аккаунт пока не добавлен в список участников раннего доступа.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="text-sm leading-6 text-muted-foreground">
-          Обратитесь к команде Waypoint, чтобы получить доступ.
-        </CardContent>
-      </Card>
-    </AuthShell>
+    <AuthCard title={copy.closedTitle} description={copy.closedDescription}>
+      <p className="text-sm leading-6 text-muted-foreground">{copy.closedHelp}</p>
+    </AuthCard>
   )
 }

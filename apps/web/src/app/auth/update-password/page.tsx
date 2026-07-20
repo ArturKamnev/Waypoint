@@ -1,5 +1,4 @@
 import type { Metadata } from "next"
-import { cookies } from "next/headers"
 import Link from "next/link"
 
 import { Button } from "@learn2future/ui/components/ui/button"
@@ -8,14 +7,16 @@ import { AuthCard } from "@/features/auth/components/auth-card"
 import { FormFeedback } from "@/features/auth/components/form-feedback"
 import { UpdatePasswordForm } from "@/features/auth/components/update-password-form"
 import { getCurrentUser } from "@/features/auth/server"
-import { LOCALE_COOKIE, resolveLocale } from "@/features/presentation/locale"
 import { getMessages } from "@/features/presentation/messages"
+import { getCurrentLocale } from "@/i18n/server"
 
-export const metadata: Metadata = { title: "New password" }
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: getMessages(await getCurrentLocale()).auth.newPassword }
+}
 
 export default async function UpdatePasswordPage() {
-  const [user, cookieStore] = await Promise.all([getCurrentUser(), cookies()])
-  const copy = getMessages(resolveLocale({ cookie: cookieStore.get(LOCALE_COOKIE)?.value })).auth
+  const [user, locale] = await Promise.all([getCurrentUser(), getCurrentLocale()])
+  const copy = getMessages(locale).auth
   return (
     <AuthCard
       title={copy.newPassword}

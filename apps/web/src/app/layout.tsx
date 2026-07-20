@@ -8,13 +8,17 @@ import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { ThemedToaster } from "@/components/themed-toaster"
 import { getCurrentLocale } from "@/i18n/server"
+import { getMessages } from "@/features/presentation/messages"
 
-export const metadata: Metadata = {
-  title: {
-    default: PRODUCT_NAME,
-    template: `%s — ${PRODUCT_NAME}`,
-  },
-  description: "Персональный навигатор в обучении: цель, понятный маршрут и движение вперёд.",
+export async function generateMetadata(): Promise<Metadata> {
+  const copy = getMessages(await getCurrentLocale()).landing
+  return {
+    title: {
+      default: PRODUCT_NAME,
+      template: `%s — ${PRODUCT_NAME}`,
+    },
+    description: copy.description,
+  }
 }
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

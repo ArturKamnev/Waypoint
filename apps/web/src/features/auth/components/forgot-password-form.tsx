@@ -10,13 +10,14 @@ import {
   FormField,
   FormItem,
   FormLabel,
-  FormMessage,
 } from "@learn2future/ui/components/ui/form"
 import { Input } from "@learn2future/ui/components/ui/input"
 
 import { forgotPasswordAction } from "../actions"
+import { getAuthResultMessage } from "../copy"
 import { forgotPasswordSchema, type ForgotPasswordValues } from "../schemas"
 import { FormFeedback } from "./form-feedback"
+import { LocalizedFormMessage } from "./localized-form-message"
 import { SubmitButton } from "./submit-button"
 import { useAuthExperience } from "./auth-experience-shell"
 
@@ -44,7 +45,7 @@ export function ForgotPasswordForm({
     startTransition(async () => {
       const result = await forgotPasswordAction(values)
       if (result.status === "error") {
-        setError(result.message)
+        setError(getAuthResultMessage(copy, result.code))
         return
       }
       onSent()
@@ -71,7 +72,7 @@ export function ForgotPasswordForm({
                   autoComplete="email"
                   autoFocus
                   inputMode="email"
-                  placeholder="you@example.com"
+                  placeholder={copy.emailPlaceholder}
                   {...field}
                   onChange={(event) => {
                     field.onChange(event)
@@ -79,7 +80,7 @@ export function ForgotPasswordForm({
                   }}
                 />
               </FormControl>
-              <FormMessage />
+              <LocalizedFormMessage />
             </FormItem>
           )}
         />

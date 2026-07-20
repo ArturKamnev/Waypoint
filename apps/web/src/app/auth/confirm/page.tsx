@@ -1,23 +1,24 @@
 import type { Metadata } from "next"
-import { cookies } from "next/headers"
 import Link from "next/link"
 
 import { Button } from "@learn2future/ui/components/ui/button"
 
 import { AuthCard } from "@/features/auth/components/auth-card"
 import { FormFeedback } from "@/features/auth/components/form-feedback"
-import { LOCALE_COOKIE, resolveLocale } from "@/features/presentation/locale"
 import { getMessages } from "@/features/presentation/messages"
+import { getCurrentLocale } from "@/i18n/server"
 
-export const metadata: Metadata = { title: "Email confirmation" }
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: getMessages(await getCurrentLocale()).auth.confirmationPending }
+}
 
 export default async function ConfirmPage({
   searchParams,
 }: {
   searchParams: Promise<{ status?: string }>
 }) {
-  const [{ status }, cookieStore] = await Promise.all([searchParams, cookies()])
-  const copy = getMessages(resolveLocale({ cookie: cookieStore.get(LOCALE_COOKIE)?.value })).auth
+  const [{ status }, locale] = await Promise.all([searchParams, getCurrentLocale()])
+  const copy = getMessages(locale).auth
   const pending = status === "pending"
   return (
     <AuthCard
