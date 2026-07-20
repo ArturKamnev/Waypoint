@@ -22,6 +22,7 @@ import { signUpSchema, type SignUpValues } from "../schemas"
 import { FormFeedback } from "./form-feedback"
 import { PasswordInput } from "./password-input"
 import { SubmitButton } from "./submit-button"
+import { useAuthExperience } from "./auth-experience-shell"
 
 export function SignUpForm({
   initialEmail,
@@ -36,6 +37,7 @@ export function SignUpForm({
   onDisplayNameChange: (name: string) => void
   onConfirmation: () => void
 }) {
+  const { copy } = useAuthExperience()
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -48,11 +50,9 @@ export function SignUpForm({
       confirmPassword: "",
     },
   })
-
   useEffect(() => {
     form.setFocus("displayName")
   }, [form])
-
   function onSubmit(values: SignUpValues) {
     setError(null)
     startTransition(async () => {
@@ -70,11 +70,10 @@ export function SignUpForm({
       router.refresh()
     })
   }
-
   return (
     <Form {...form}>
       <form
-        aria-label="Регистрация аккаунта"
+        aria-label={copy.createAccount}
         onSubmit={form.handleSubmit(onSubmit)}
         className="space-y-5"
         noValidate
@@ -85,12 +84,12 @@ export function SignUpForm({
           name="displayName"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Как к вам обращаться</FormLabel>
+              <FormLabel>{copy.name}</FormLabel>
               <FormControl>
                 <Input
                   autoComplete="name"
                   autoFocus
-                  placeholder="Ваше имя"
+                  placeholder={copy.namePlaceholder}
                   {...field}
                   onChange={(event) => {
                     field.onChange(event)
@@ -107,7 +106,7 @@ export function SignUpForm({
           name="email"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Эл. почта</FormLabel>
+              <FormLabel>{copy.email}</FormLabel>
               <FormControl>
                 <Input
                   type="email"
@@ -130,11 +129,16 @@ export function SignUpForm({
           name="password"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Пароль</FormLabel>
+              <FormLabel>{copy.password}</FormLabel>
               <FormControl>
-                <PasswordInput autoComplete="new-password" {...field} />
+                <PasswordInput
+                  autoComplete="new-password"
+                  showLabel={copy.showPassword}
+                  hideLabel={copy.hidePassword}
+                  {...field}
+                />
               </FormControl>
-              <FormDescription>Не менее 8 символов, включая букву и цифру.</FormDescription>
+              <FormDescription>{copy.passwordHint}</FormDescription>
               <FormMessage />
             </FormItem>
           )}
@@ -144,16 +148,21 @@ export function SignUpForm({
           name="confirmPassword"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Повторите пароль</FormLabel>
+              <FormLabel>{copy.confirmPassword}</FormLabel>
               <FormControl>
-                <PasswordInput autoComplete="new-password" {...field} />
+                <PasswordInput
+                  autoComplete="new-password"
+                  showLabel={copy.showPassword}
+                  hideLabel={copy.hidePassword}
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
           )}
         />
-        <SubmitButton pending={pending} pendingText="Создаём аккаунт">
-          Создать аккаунт
+        <SubmitButton pending={pending} pendingText={copy.creatingAccount}>
+          {copy.createAccount}
         </SubmitButton>
       </form>
     </Form>

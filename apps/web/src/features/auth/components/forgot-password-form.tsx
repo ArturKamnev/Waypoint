@@ -13,10 +13,12 @@ import {
   FormMessage,
 } from "@learn2future/ui/components/ui/form"
 import { Input } from "@learn2future/ui/components/ui/input"
+
 import { forgotPasswordAction } from "../actions"
 import { forgotPasswordSchema, type ForgotPasswordValues } from "../schemas"
 import { FormFeedback } from "./form-feedback"
 import { SubmitButton } from "./submit-button"
+import { useAuthExperience } from "./auth-experience-shell"
 
 export function ForgotPasswordForm({
   initialEmail,
@@ -27,17 +29,16 @@ export function ForgotPasswordForm({
   onEmailChange: (email: string) => void
   onSent: () => void
 }) {
+  const { copy } = useAuthExperience()
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const form = useForm<ForgotPasswordValues>({
     resolver: zodResolver(forgotPasswordSchema),
     defaultValues: { email: initialEmail },
   })
-
   useEffect(() => {
     form.setFocus("email")
   }, [form])
-
   function onSubmit(values: ForgotPasswordValues) {
     setError(null)
     startTransition(async () => {
@@ -49,11 +50,10 @@ export function ForgotPasswordForm({
       onSent()
     })
   }
-
   return (
     <Form {...form}>
       <form
-        aria-label="Восстановление доступа"
+        aria-label={copy.recoverAccess}
         onSubmit={form.handleSubmit(onSubmit)}
         className="space-y-5"
         noValidate
@@ -64,7 +64,7 @@ export function ForgotPasswordForm({
           name="email"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Эл. почта</FormLabel>
+              <FormLabel>{copy.email}</FormLabel>
               <FormControl>
                 <Input
                   type="email"
@@ -83,8 +83,8 @@ export function ForgotPasswordForm({
             </FormItem>
           )}
         />
-        <SubmitButton pending={pending} pendingText="Отправляем письмо">
-          Отправить ссылку
+        <SubmitButton pending={pending} pendingText={copy.sendingEmail}>
+          {copy.sendLink}
         </SubmitButton>
       </form>
     </Form>

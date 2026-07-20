@@ -21,16 +21,18 @@ import { signInSchema, type SignInValues } from "../schemas"
 import { FormFeedback } from "./form-feedback"
 import { PasswordInput } from "./password-input"
 import { SubmitButton } from "./submit-button"
+import { useAuthExperience } from "./auth-experience-shell"
 
 export function SignInForm({
   nextPath,
   initialEmail,
   onEmailChange,
 }: {
-  nextPath?: string | undefined
+  nextPath?: string
   initialEmail: string
   onEmailChange: (email: string) => void
 }) {
+  const { copy } = useAuthExperience()
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
@@ -38,11 +40,9 @@ export function SignInForm({
     resolver: zodResolver(signInSchema),
     defaultValues: { email: initialEmail, password: "" },
   })
-
   useEffect(() => {
     form.setFocus("email")
   }, [form])
-
   function onSubmit(values: SignInValues) {
     setError(null)
     startTransition(async () => {
@@ -56,11 +56,10 @@ export function SignInForm({
       router.refresh()
     })
   }
-
   return (
     <Form {...form}>
       <form
-        aria-label="Вход в аккаунт"
+        aria-label={copy.signIn}
         onSubmit={form.handleSubmit(onSubmit)}
         className="space-y-5"
         noValidate
@@ -71,7 +70,7 @@ export function SignInForm({
           name="email"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Эл. почта</FormLabel>
+              <FormLabel>{copy.email}</FormLabel>
               <FormControl>
                 <Input
                   type="email"
@@ -95,16 +94,21 @@ export function SignInForm({
           name="password"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Пароль</FormLabel>
+              <FormLabel>{copy.password}</FormLabel>
               <FormControl>
-                <PasswordInput autoComplete="current-password" {...field} />
+                <PasswordInput
+                  autoComplete="current-password"
+                  showLabel={copy.showPassword}
+                  hideLabel={copy.hidePassword}
+                  {...field}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>
           )}
         />
-        <SubmitButton pending={pending} pendingText="Входим в аккаунт">
-          Войти
+        <SubmitButton pending={pending} pendingText={copy.signingIn}>
+          {copy.signIn}
         </SubmitButton>
       </form>
     </Form>
