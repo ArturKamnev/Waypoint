@@ -104,8 +104,8 @@ export const practiceTaskOutputSchema = z
     }
   })
 
-export const practiceNodeIdSchema = z.uuid("Некорректный идентификатор темы.")
-export const practiceTaskIdSchema = z.uuid("Некорректный идентификатор задания.")
+export const practiceNodeIdSchema = z.uuid()
+export const practiceTaskIdSchema = z.uuid()
 export const practiceSubmissionInputSchema = z
   .object({
     submissionType: z.enum(submissionTypes),

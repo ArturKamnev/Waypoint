@@ -48,35 +48,12 @@ import {
 } from "../actions"
 import type {
   EvaluationView,
+  PracticeActionCode,
   PracticeActionResult,
   PracticeSubmissionView,
   PracticeTaskView,
 } from "../practice.types"
 import { EvaluationResult } from "./evaluation-result"
-
-const submissionLabels: Record<string, string> = {
-  text: "Текст",
-  code: "Код",
-  structured_answers: "Структурированный ответ",
-  multiple_choice: "Выбор ответа",
-  file: "Файл",
-  link: "Ссылка",
-  text_with_code: "Текст и код",
-}
-
-const taskTypeLabels: Record<string, string> = {
-  coding: "Код",
-  analysis: "Разбор",
-  quiz: "Проверка знаний",
-  project: "Практика",
-  writing: "Письменный ответ",
-}
-
-const difficultyLabels: Record<string, string> = {
-  beginner: "Начальный",
-  intermediate: "Средний",
-  advanced: "Продвинутый",
-}
 
 export function PracticePanel({ projectId, nodeId, locale }: { projectId: string; nodeId: string; locale: Locale }) {
   const copy = getLearnerMessages(locale).practice
@@ -87,7 +64,7 @@ export function PracticePanel({ projectId, nodeId, locale }: { projectId: string
       startTransition(async () => {
         const next = await ensurePracticeTaskAction(projectId, nodeId)
         setResult(next)
-        if (next.status === "ready" && next.message) toast.success(next.message)
+        if (next.status === "ready" && next.code) toast.success(practiceActionMessage(next.code, copy))
       }),
     [nodeId, projectId],
   )
@@ -179,13 +156,11 @@ function PracticeContent({
             : await submitPracticeSubmissionAction(projectId, nodeId, task.id, input)
         if (next.status === "saved" || next.status === "submitted") {
           setSubmission(next.submission)
-          toast.success(next.message)
+          toast.success(practiceActionMessage(next.code, copy))
         } else if (next.status === "ready") {
           onResult(next)
-          toast.success(
-            next.evaluation?.status === "passed" ? "Тема пройдена." : "Проверка готова.",
-          )
-        } else if (next.status === "error") toast.error(next.message)
+          toast.success(next.evaluation?.status === "passed" ? copy.passed : copy.evaluationReady)
+        } else if (next.status === "error") toast.error(practiceActionMessage(next.code, copy))
         else onResult(next)
       } finally {
         requestInFlight.current = false
@@ -210,8 +185,8 @@ function PracticeContent({
           setCodeContent("")
           setStructuredText("")
           setExternalLink("")
-          toast.success("Новое задание готово.")
-        } else if (next.status === "error") toast.error(next.message)
+          toast.success(copy.taskReady)
+        } else if (next.status === "error") toast.error(practiceActionMessage(next.code, copy))
         else onResult(next)
       } finally {
         requestInFlight.current = false
@@ -248,7 +223,7 @@ function PracticeContent({
   if (submission?.status === "evaluation_failed") {
     return (
       <MentorGenerationErrorState
-        title="Не удалось проверить ответ"
+        title={copy.evaluationFailed}
         onRetry={retryEvaluation}
         pending={pending}
       />
@@ -277,8 +252,8 @@ function PracticeContent({
           </AlertTitle>
           <AlertDescription>
             {submission?.status === "evaluating"
-              ? "Результат появится здесь после завершения проверки."
-              : "Ответ сохранён и ожидает проверки."}
+              ? copy.pendingResult
+              : copy.pending}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -294,8 +269,7 @@ function PracticeContent({
           <Card>
             <CardHeader>
               <p className="text-sm text-muted-foreground">
-                {taskTypeLabels[task.taskType] ?? "Практика"} ·{" "}
-                {difficultyLabels[task.difficulty] ?? "Тема"}
+                {taskTypeLabel(task.taskType, copy)} · {difficultyLabel(task.difficulty, copy)}
               </p>
               <CardTitle>{task.title}</CardTitle>
               <CardDescription>{task.description}</CardDescription>
@@ -354,7 +328,7 @@ function PracticeContent({
                           className="flex items-center gap-2 rounded-md px-1 py-2 text-sm"
                         >
                           <RadioGroupItem value={type} id={`submission-${type}`} />
-                          {submissionLabels[type] ?? "Ответ"}
+                          {submissionTypeLabel(type, copy)}
                         </label>
                       ))}
                     </RadioGroup>
@@ -534,6 +508,84 @@ function evaluationActionMessage(
     case "EVALUATION_FAILED":
       return copy.evaluationRetryLater
   }
+}
+
+function practiceActionMessage(
+  code: PracticeActionCode,
+  copy: ReturnType<typeof getLearnerMessages>["practice"],
+) {
+  switch (code) {
+    case "PRACTICE_UNAVAILABLE": return copy.practiceUnavailable
+    case "PRACTICE_GENERATING": return copy.practiceGenerating
+    case "PRACTICE_NOT_READY": return copy.practiceNotReady
+    case "PRACTICE_REGENERATION_CONFIRMATION_REQUIRED": return copy.newTaskDescription
+    case "PRACTICE_REGENERATION_PREPARE_FAILED": return copy.practicePrepareFailed
+    case "PRACTICE_DATA_INVALID": return copy.practiceDataInvalid
+    case "PRACTICE_FALLBACK_APPLIED": return copy.fallbackApplied
+    case "PRACTICE_SUBMISSION_INVALID": return copy.submissionInvalid
+    case "PRACTICE_SUBMISSION_TYPE_UNSUPPORTED": return copy.submissionUnsupported
+    case "PRACTICE_SUBMISSION_REQUIRED": return copy.submissionRequired
+    case "PRACTICE_SUBMISSION_ALREADY_SENT": return copy.submissionAlreadySent
+    case "PRACTICE_SUBMISSION_AWAITING_EVALUATION": return copy.submissionAwaitingEvaluation
+    case "PRACTICE_SUBMISSION_SAVE_FAILED": return copy.submissionSaveFailed
+    case "PRACTICE_DRAFT_SAVED": return copy.draftSaved
+    case "PRACTICE_SUBMISSION_SAVED": return copy.submissionSaved
+    case "AI_USER_DAILY_REQUEST_LIMIT": return copy.aiRateLimit
+    case "AI_TIMEOUT": return copy.aiTimeout
+    case "AI_INVALID_OUTPUT": return copy.aiInvalidOutput
+    case "AI_DISABLED": return copy.aiDisabled
+    case "PRACTICE_GENERATION_FAILED": return copy.generationFailed
+  }
+}
+
+function submissionTypeLabel(
+  type: string,
+  copy: ReturnType<typeof getLearnerMessages>["practice"],
+) {
+  const labels: Record<string, string> = {
+    text: copy.textAnswer,
+    code: copy.codeAnswer,
+    structured_answers: copy.structuredAnswer,
+    multiple_choice: copy.multipleChoiceAnswer,
+    file: copy.fileAnswer,
+    link: copy.linkAnswer,
+    text_with_code: copy.textWithCodeAnswer,
+  }
+  return labels[type] ?? copy.genericAnswer
+}
+
+function taskTypeLabel(type: string, copy: ReturnType<typeof getLearnerMessages>["practice"]) {
+  const labels: Record<string, string> = {
+    coding: copy.taskTypeCoding,
+    analysis: copy.taskTypeAnalysis,
+    quiz: copy.taskTypeQuiz,
+    project: copy.taskTypeProject,
+    writing: copy.taskTypeWriting,
+    short_answer: copy.taskTypeShortAnswer,
+    long_answer: copy.taskTypeLongAnswer,
+    multiple_choice: copy.taskTypeMultipleChoice,
+    classification: copy.taskTypeClassification,
+    case_analysis: copy.taskTypeCaseAnalysis,
+    code_solution: copy.taskTypeCodeSolution,
+    code_review: copy.taskTypeCodeReview,
+    debugging: copy.taskTypeDebugging,
+    step_by_step_solution: copy.taskTypeStepByStep,
+    project_submission: copy.taskTypeProjectSubmission,
+    reflection: copy.taskTypeReflection,
+  }
+  return labels[type] ?? copy.genericTask
+}
+
+function difficultyLabel(
+  difficulty: string,
+  copy: ReturnType<typeof getLearnerMessages>["practice"],
+) {
+  const labels: Record<string, string> = {
+    beginner: copy.difficultyBeginner,
+    intermediate: copy.difficultyIntermediate,
+    advanced: copy.difficultyAdvanced,
+  }
+  return labels[difficulty] ?? copy.genericTopic
 }
 
 function PracticeError({ onRetry, pending, locale }: { onRetry: () => void; pending: boolean; locale: Locale }) {

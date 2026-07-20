@@ -47,6 +47,7 @@ import {
 import {
   toPracticeSubmissionView,
   toEvaluationView,
+  type PracticeActionCode,
   toPracticeTaskView,
   type PracticeActionResult,
 } from "./practice.types"
@@ -109,7 +110,7 @@ export async function ensurePracticeTaskAction(
 ): Promise<PracticeActionResult> {
   const context = await getPracticeContext(projectId, nodeId)
   if (!context)
-    return { status: "error", message: "Практика доступна после открытия готового урока." }
+    return { status: "error", code: "PRACTICE_UNAVAILABLE" }
   const { data: existing } = await getLatestPracticeTaskForLesson(context.supabase, {
     userId: context.user.id,
     projectId: context.project.id,
@@ -125,7 +126,7 @@ export async function ensurePracticeTaskAction(
   )
     return {
       status: "generating",
-      message: "Задание уже готовится. Обновите страницу через несколько секунд.",
+      code: "PRACTICE_GENERATING",
     }
   const trusted = createServiceSupabaseClient()
   if (existing?.status === "generating")
@@ -139,7 +140,7 @@ export async function regeneratePracticeTaskAction(
   confirmed = false,
 ): Promise<PracticeActionResult> {
   const context = await getPracticeContext(projectId, nodeId)
-  if (!context) return { status: "error", message: "Задание недоступно." }
+  if (!context) return { status: "error", code: "PRACTICE_UNAVAILABLE" }
   const { data: existing } = await getLatestPracticeTaskForLesson(context.supabase, {
     userId: context.user.id,
     projectId: context.project.id,
@@ -148,14 +149,14 @@ export async function regeneratePracticeTaskAction(
     lessonId: context.lesson.id,
   })
   if (!existing || !["ready", "fallback_ready"].includes(existing.status))
-    return { status: "error", message: "Сначала откройте готовое задание." }
+    return { status: "error", code: "PRACTICE_NOT_READY" }
   if (!confirmed)
     return {
       status: "confirmation_required",
-      message: "Текущая версия будет сохранена в архиве. Создать новое задание?",
+      code: "PRACTICE_REGENERATION_CONFIRMATION_REQUIRED",
     }
   const { error } = await archivePracticeTaskFromServer(createServiceSupabaseClient(), existing.id)
-  if (error) return { status: "error", message: "Не удалось подготовить новую версию задания." }
+  if (error) return { status: "error", code: "PRACTICE_REGENERATION_PREPARE_FAILED" }
   return generatePracticeTask(context, null, existing.generation_version + 1)
 }
 
@@ -203,7 +204,7 @@ async function generatePracticeTask(
         if (concurrent?.status === "ready" || concurrent?.status === "fallback_ready")
           return finishReadyPractice(context, concurrent)
         if (concurrent?.status === "generating")
-          return { status: "generating", message: "Задание уже готовится." }
+          return { status: "generating", code: "PRACTICE_GENERATING" }
         throw new Error("Practice reservation failed")
       }
       reservation = data
@@ -300,7 +301,7 @@ async function generatePracticeTask(
         generation_completed_at: new Date().toISOString(),
         failure_code: cause instanceof AiRouterError ? cause.code : "AI_PERSISTENCE_FAILED",
       })
-    return { status: "error", message: practiceErrorMessage(cause) }
+    return { status: "error", code: practiceErrorCode(cause) }
   }
 }
 
@@ -310,7 +311,7 @@ async function finishReadyPractice(
 ): Promise<PracticeActionResult> {
   const view = toPracticeTaskView(task)
   if (!view)
-    return { status: "error", message: "Сохранённое задание имеет некорректную структуру." }
+    return { status: "error", code: "PRACTICE_DATA_INVALID" }
   const { data: submission } = await getLatestPracticeSubmission(context.supabase, {
     practiceTaskId: task.id,
     userId: context.user.id,
@@ -325,7 +326,7 @@ async function finishReadyPractice(
     submission: submission ? toPracticeSubmissionView(submission) : null,
     evaluation: evaluation ? toEvaluationView(evaluation) : null,
     ...(task.status === "fallback_ready"
-      ? { message: "AI временно недоступен, поэтому использовано базовое резервное задание." }
+      ? { code: "PRACTICE_FALLBACK_APPLIED" }
       : {}),
   }
 }
@@ -359,7 +360,7 @@ async function saveSubmission(
   const parsedInput = practiceSubmissionInputSchema.safeParse(input)
   const context = await getPracticeContext(projectId, nodeId)
   if (!parsedTaskId.success || !parsedInput.success || !context)
-    return { status: "error", message: "Проверьте формат ответа и доступ к заданию." }
+    return { status: "error", code: "PRACTICE_SUBMISSION_INVALID" }
   const { data: task } = await getPracticeTaskForUser(context.supabase, {
     taskId: parsedTaskId.data,
     userId: context.user.id,
@@ -368,11 +369,11 @@ async function saveSubmission(
     nodeId: context.node.id,
   })
   if (!task || !["ready", "fallback_ready"].includes(task.status))
-    return { status: "error", message: "Задание недоступно." }
+    return { status: "error", code: "PRACTICE_UNAVAILABLE" }
   if (!submissionAllowed(task, parsedInput.data))
-    return { status: "error", message: "Этот формат ответа не поддерживается заданием." }
+    return { status: "error", code: "PRACTICE_SUBMISSION_TYPE_UNSUPPORTED" }
   if (!submissionHasRequiredContent(parsedInput.data))
-    return { status: "error", message: "Добавьте ответ в выбранном формате." }
+    return { status: "error", code: "PRACTICE_SUBMISSION_REQUIRED" }
   const { data: existing } = await getLatestPracticeSubmission(context.supabase, {
     practiceTaskId: task.id,
     userId: context.user.id,
@@ -381,10 +382,10 @@ async function saveSubmission(
     return {
       status: "submitted",
       submission: toPracticeSubmissionView(existing),
-      message: "Ответ уже отправлен на проверку.",
+      code: "PRACTICE_SUBMISSION_ALREADY_SENT",
     }
   if (existing && ["submitted", "evaluating"].includes(existing.status))
-    return { status: "error", message: "Ответ уже отправлен и ожидает следующего этапа проверки." }
+    return { status: "error", code: "PRACTICE_SUBMISSION_AWAITING_EVALUATION" }
   const attemptNumber =
     existing?.status === "draft" ? existing.attempt_number : (existing?.attempt_number ?? 0) + 1
   const idempotencyKey = `${context.user.id}:${task.id}:${attemptNumber}`
@@ -418,7 +419,7 @@ async function saveSubmission(
       ["submitted", "evaluating", "evaluated"].includes(concurrent.status)
     )
       return finishReadyPractice(context, task)
-    return { status: "error", message: "Не удалось сохранить ответ." }
+    return { status: "error", code: "PRACTICE_SUBMISSION_SAVE_FAILED" }
   }
   revalidatePracticePaths(context.project.id, context.node.id)
   const submission = toPracticeSubmissionView(saved)
@@ -427,11 +428,11 @@ async function saveSubmission(
     return finishReadyPractice(context, task)
   }
   return status === "draft"
-    ? { status: "saved", submission, message: "Черновик сохранён." }
+    ? { status: "saved", submission, code: "PRACTICE_DRAFT_SAVED" }
     : {
         status: "submitted",
         submission,
-        message: "Ответ сохранён и отправлен на проверку.",
+        code: "PRACTICE_SUBMISSION_SAVED",
       }
 }
 
@@ -449,15 +450,15 @@ function submissionHasRequiredContent(input: PracticeSubmissionInput) {
   if (input.submissionType === "file") return false
   return Boolean(input.structuredAnswers && Object.keys(input.structuredAnswers).length > 0)
 }
-function practiceErrorMessage(cause: unknown) {
+function practiceErrorCode(cause: unknown): PracticeActionCode {
   if (cause instanceof AiRouterError) {
     if (cause.code === "AI_USER_DAILY_REQUEST_LIMIT")
-      return "Лимит AI-запросов на сегодня исчерпан."
+      return "AI_USER_DAILY_REQUEST_LIMIT"
     if (cause.code === "AI_TIMEOUT")
-      return "Генерация заняла слишком много времени. Попробуйте ещё раз."
+      return "AI_TIMEOUT"
     if (cause.code === "AI_INVALID_OUTPUT" || cause.code === "AI_INVALID_JSON")
-      return "AI вернул неполную структуру задания. Попробуйте ещё раз."
-    if (cause.code === "AI_DISABLED") return "AI-ментор временно недоступен."
+      return "AI_INVALID_OUTPUT"
+    if (cause.code === "AI_DISABLED") return "AI_DISABLED"
   }
-  return "Не удалось подготовить задание. Попробуйте ещё раз."
+  return "PRACTICE_GENERATION_FAILED"
 }

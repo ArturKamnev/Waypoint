@@ -41,19 +41,46 @@ export type EvaluationView = {
     nextAction: string
   }
 }
+
+/**
+ * Stable server-to-client result codes. The client resolves these through the
+ * learner dictionary, so server actions never leak a locale-specific message.
+ */
+export type PracticeActionCode =
+  | "PRACTICE_UNAVAILABLE"
+  | "PRACTICE_GENERATING"
+  | "PRACTICE_NOT_READY"
+  | "PRACTICE_REGENERATION_CONFIRMATION_REQUIRED"
+  | "PRACTICE_REGENERATION_PREPARE_FAILED"
+  | "PRACTICE_DATA_INVALID"
+  | "PRACTICE_FALLBACK_APPLIED"
+  | "PRACTICE_SUBMISSION_INVALID"
+  | "PRACTICE_SUBMISSION_TYPE_UNSUPPORTED"
+  | "PRACTICE_SUBMISSION_REQUIRED"
+  | "PRACTICE_SUBMISSION_ALREADY_SENT"
+  | "PRACTICE_SUBMISSION_AWAITING_EVALUATION"
+  | "PRACTICE_SUBMISSION_SAVE_FAILED"
+  | "PRACTICE_DRAFT_SAVED"
+  | "PRACTICE_SUBMISSION_SAVED"
+  | "AI_USER_DAILY_REQUEST_LIMIT"
+  | "AI_TIMEOUT"
+  | "AI_INVALID_OUTPUT"
+  | "AI_DISABLED"
+  | "PRACTICE_GENERATION_FAILED"
+
 export type PracticeActionResult =
   | {
       status: "ready"
       task: PracticeTaskView
       submission: PracticeSubmissionView | null
       evaluation: EvaluationView | null
-      message?: string
+      code?: PracticeActionCode
     }
-  | { status: "generating"; message: string }
-  | { status: "confirmation_required"; message: string }
-  | { status: "saved"; submission: PracticeSubmissionView; message: string }
-  | { status: "submitted"; submission: PracticeSubmissionView; message: string }
-  | { status: "error"; message: string }
+  | { status: "generating"; code: PracticeActionCode }
+  | { status: "confirmation_required"; code: PracticeActionCode }
+  | { status: "saved"; submission: PracticeSubmissionView; code: PracticeActionCode }
+  | { status: "submitted"; submission: PracticeSubmissionView; code: PracticeActionCode }
+  | { status: "error"; code: PracticeActionCode }
 
 export function toPracticeTaskView(task: PracticeTask): PracticeTaskView | null {
   const rubric = isObject(task.rubric) ? task.rubric : null
