@@ -77,6 +77,19 @@ function taskLabel(
   return labels[task] ?? task
 }
 
+function actionErrorMessage(
+  copy: ReturnType<typeof getMessages>["admin"]["aiControl"],
+  error: unknown,
+  fallback: string,
+) {
+  const code = error instanceof Error ? error.message : ""
+  if (code === "AI_CONFIG_DRAFT_REQUIRED" || code === "AI_CONFIG_DRAFT_NOT_READY") {
+    return copy.draftRequired
+  }
+  if (code === "ADMIN_INVALID_INPUT") return copy.reasonRequired
+  return fallback
+}
+
 export function AiControlCenter({
   canEdit,
   initialConfig,
@@ -117,8 +130,8 @@ export function AiControlCenter({
           toast.success(copy.draftSaved)
         }
         router.refresh()
-      } catch {
-        toast.error(copy.saveFailed)
+      } catch (error) {
+        toast.error(actionErrorMessage(copy, error, copy.saveFailed))
       }
     })
   const validate = () =>
@@ -127,8 +140,8 @@ export function AiControlCenter({
         if (!draftId) throw new Error(copy.draftRequired)
         const result = await validateAiRuntimeDraft({ configId: draftId })
         toast.success(copy.validationPassed.replace("{count}", String(result.taskCount)))
-      } catch {
-        toast.error(copy.validationFailed)
+      } catch (error) {
+        toast.error(actionErrorMessage(copy, error, copy.validationFailed))
       }
     })
   const changeTask = (task: string, field: string, value: string | number | boolean) =>
@@ -647,8 +660,8 @@ export function AiControlCenter({
                           setDraftId(null)
                           router.refresh()
                           toast.success(copy.discardSuccess)
-                        } catch {
-                          toast.error(copy.discardFailed)
+                        } catch (error) {
+                          toast.error(actionErrorMessage(copy, error, copy.discardFailed))
                         }
                       })
                     }}
@@ -704,8 +717,8 @@ export function AiControlCenter({
                         setDraftId(null)
                         router.refresh()
                         toast.success(copy.activateSuccess)
-                      } catch {
-                        toast.error(copy.activateFailed)
+                      } catch (error) {
+                        toast.error(actionErrorMessage(copy, error, copy.activateFailed))
                       }
                     })
                   }}
@@ -753,8 +766,8 @@ export function AiControlCenter({
                           setDraftId(draft.id)
                           router.refresh()
                           toast.success(copy.rollbackSuccess)
-                        } catch {
-                          toast.error(copy.rollbackFailed)
+                        } catch (error) {
+                          toast.error(actionErrorMessage(copy, error, copy.rollbackFailed))
                         }
                       })
                     }}

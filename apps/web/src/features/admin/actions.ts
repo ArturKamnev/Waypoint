@@ -20,6 +20,42 @@ import { getCurrentLocale } from "@/i18n/server"
 
 type AuditData = { [key: string]: Json | undefined } | null
 
+export type AdminActionErrorCode =
+  | "ADMIN_INVALID_INPUT"
+  | "ADMIN_OPERATION_FAILED"
+  | "ADMIN_AUDIT_WRITE_FAILED"
+  | "ADMIN_USER_PROFILE_READ_FAILED"
+  | "ADMIN_USER_PROFILE_UPDATE_FAILED"
+  | "ADMIN_USER_SETTINGS_UPDATE_FAILED"
+  | "ADMIN_USER_CONFIRMATION_INVALID"
+  | "ADMIN_ROLE_CHANGE_FORBIDDEN"
+  | "ADMIN_ROLE_READ_FAILED"
+  | "ADMIN_ROLE_UPDATE_FAILED"
+  | "ADMIN_ACCOUNT_STATUS_UPDATE_FAILED"
+  | "AI_CONFIG_INVALID"
+  | "AI_CONFIG_CONFLICT"
+  | "AI_CONFIG_LIMIT_EXCEEDED"
+  | "AI_CONFIG_READ_FAILED"
+  | "AI_CONFIG_CREATE_FAILED"
+  | "AI_CONFIG_DRAFT_REQUIRED"
+  | "AI_CONFIG_DRAFT_UPDATE_FAILED"
+  | "AI_CONFIG_DRAFT_VALIDATE_FAILED"
+  | "AI_CONFIG_DRAFT_DISCARD_FAILED"
+  | "AI_CONFIG_DRAFT_NOT_READY"
+  | "AI_CONFIG_ARCHIVE_FAILED"
+  | "AI_CONFIG_ACTIVATE_FAILED"
+  | "AI_CONFIG_ROLLBACK_SOURCE_INVALID"
+  | "ADMIN_CONFIRMATION_INVALID"
+
+function fail(code: AdminActionErrorCode): never {
+  throw new Error(code)
+}
+
+function parseAdminInput<T>(schema: z.ZodType<T>, input: unknown, code: AdminActionErrorCode): T {
+  const result = schema.safeParse(input)
+  return result.success ? result.data : fail(code)
+}
+
 async function adminConfirmation(kind: "discard" | "activate" | "rollback") {
   const copy = getMessages(await getCurrentLocale()).admin.aiControl
   return kind === "discard"
@@ -70,19 +106,19 @@ async function writeAudit(input: {
       after_data: redactAuditData(input.after ?? null),
       request_id: input.requestId ?? newAdminRequestId(),
     })
-  if (error) throw error
+  if (error) fail("ADMIN_AUDIT_WRITE_FAILED")
 }
 
 export async function updateAdminUserProfile(input: z.input<typeof adminProfileUpdateSchema>) {
   const actor = await requireAdmin("/admin/users")
-  const values = adminProfileUpdateSchema.parse(input)
+  const values = parseAdminInput(adminProfileUpdateSchema, input, "ADMIN_INVALID_INPUT")
   const db = createServiceSupabaseClient()
   const { data: before, error: readError } = await db
     .from("profiles")
     .select("display_name, language, timezone")
     .eq("id", values.userId)
     .single()
-  if (readError) throw readError
+  if (readError) fail("ADMIN_USER_PROFILE_READ_FAILED")
   const { error } = await db
     .from("profiles")
     .update({
@@ -91,7 +127,7 @@ export async function updateAdminUserProfile(input: z.input<typeof adminProfileU
       timezone: values.timezone,
     })
     .eq("id", values.userId)
-  if (error) throw error
+  if (error) fail("ADMIN_USER_PROFILE_UPDATE_FAILED")
   await writeAudit({
     actor,
     action: "user.profile.updated",
@@ -109,7 +145,7 @@ export async function updateAdminUserProfile(input: z.input<typeof adminProfileU
 
 export async function updateAdminUserSettings(input: z.input<typeof adminUserSettingsSchema>) {
   const actor = await requireAdmin("/admin/users")
-  const values = adminUserSettingsSchema.parse(input)
+  const values = parseAdminInput(adminUserSettingsSchema, input, "ADMIN_INVALID_INPUT")
   const db = createServiceSupabaseClient()
   const { data: before } = await db
     .from("admin_user_settings")
@@ -125,7 +161,7 @@ export async function updateAdminUserSettings(input: z.input<typeof adminUserSet
     },
     { onConflict: "user_id" },
   )
-  if (error) throw error
+  if (error) fail("ADMIN_USER_SETTINGS_UPDATE_FAILED")
   await writeAudit({
     actor,
     action: "user.settings.updated",
@@ -143,9 +179,13 @@ export async function resetAdminUserDailyAiUsage(input: {
   confirmation: string
 }) {
   const actor = await requireAdmin("/admin/users")
-  const values = adminDangerConfirmationSchema.extend({ userId: z.uuid() }).parse(input)
+  const values = parseAdminInput(
+    adminDangerConfirmationSchema.extend({ userId: z.uuid() }),
+    input,
+    "ADMIN_INVALID_INPUT",
+  )
   if (values.confirmation !== values.userId)
-    throw new Error("Подтверждение должно совпадать с ID пользователя.")
+    fail("ADMIN_USER_CONFIRMATION_INVALID")
   const db = createServiceSupabaseClient()
   const { error } = await db
     .from("admin_user_settings")
@@ -153,7 +193,7 @@ export async function resetAdminUserDailyAiUsage(input: {
       { user_id: values.userId, ai_usage_reset_at: new Date().toISOString() },
       { onConflict: "user_id" },
     )
-  if (error) throw error
+  if (error) fail("ADMIN_OPERATION_FAILED")
   await writeAudit({
     actor,
     action: "user.ai_usage.reset",
@@ -171,26 +211,28 @@ export async function changeAdminUserRole(input: {
   confirmation: string
 }) {
   const actor = await requireSuperAdmin("/admin/users")
-  const values = adminDangerConfirmationSchema
-    .extend({ userId: z.uuid(), role: adminRoleSchema })
-    .parse(input)
+  const values = parseAdminInput(
+    adminDangerConfirmationSchema.extend({ userId: z.uuid(), role: adminRoleSchema }),
+    input,
+    "ADMIN_INVALID_INPUT",
+  )
   const db = createServiceSupabaseClient()
   const { data: userResult, error: userError } = await db.auth.admin.getUserById(values.userId)
   if (userError || !userResult.user.email || values.confirmation !== userResult.user.email)
-    throw new Error("Подтверждение должно совпадать с email пользователя.")
+    fail("ADMIN_USER_CONFIRMATION_INVALID")
   const { data: before, error: roleError } = await db
     .from("user_roles")
     .select("role")
     .eq("user_id", values.userId)
     .single()
-  if (roleError) throw roleError
+  if (roleError) fail("ADMIN_ROLE_READ_FAILED")
   if (values.role === "superadmin" && actor.role !== "superadmin")
-    throw new Error("Только суперадминистратор может назначать эту роль.")
+    fail("ADMIN_ROLE_CHANGE_FORBIDDEN")
   const { error } = await db
     .from("user_roles")
     .update({ role: values.role, granted_by: actor.userId })
     .eq("user_id", values.userId)
-  if (error) throw error
+  if (error) fail("ADMIN_ROLE_UPDATE_FAILED")
   await writeAudit({
     actor,
     action: "user.role.changed",
@@ -210,11 +252,16 @@ export async function setAdminUserAccountStatus(input: {
   confirmation: string
 }) {
   const actor = await requireSuperAdmin("/admin/users")
-  const values = adminDangerConfirmationSchema
-    .extend({ userId: z.uuid(), status: z.enum(["active", "suspended", "archived", "deleted"]) })
-    .parse(input)
+  const values = parseAdminInput(
+    adminDangerConfirmationSchema.extend({
+      userId: z.uuid(),
+      status: z.enum(["active", "suspended", "archived", "deleted"]),
+    }),
+    input,
+    "ADMIN_INVALID_INPUT",
+  )
   if (values.confirmation !== values.userId)
-    throw new Error("Подтверждение должно совпадать с ID пользователя.")
+    fail("ADMIN_USER_CONFIRMATION_INVALID")
   const db = createServiceSupabaseClient()
   const { data: before } = await db
     .from("admin_user_settings")
@@ -231,7 +278,7 @@ export async function setAdminUserAccountStatus(input: {
     },
     { onConflict: "user_id" },
   )
-  if (error) throw error
+  if (error) fail("ADMIN_ACCOUNT_STATUS_UPDATE_FAILED")
   await writeAudit({
     actor,
     action: `user.${values.status}`,
@@ -249,9 +296,9 @@ export async function createAiRuntimeDraft(input: {
   baseVersion?: number
 }) {
   const actor = await requireSuperAdmin("/admin/ai")
-  const config = aiRuntimeConfigSchema.parse(input.config)
+  const config = parseAdminInput(aiRuntimeConfigSchema, input.config, "AI_CONFIG_INVALID")
   assertRuntimeEnvironmentBounds(config)
-  const reason = z.string().trim().min(3).max(500).parse(input.reason)
+  const reason = parseAdminInput(z.string().trim().min(3).max(500), input.reason, "ADMIN_INVALID_INPUT")
   const db = createServiceSupabaseClient()
   const store = aiConfigStore()
   const { data: latest, error: latestError } = await db
@@ -260,9 +307,9 @@ export async function createAiRuntimeDraft(input: {
     .order("version", { ascending: false })
     .limit(1)
     .maybeSingle()
-  if (latestError) throw latestError
+  if (latestError) fail("AI_CONFIG_READ_FAILED")
   if (input.baseVersion !== undefined && latest?.version !== input.baseVersion)
-    throw new Error("Конфигурация изменилась другим администратором. Обновите страницу.")
+    fail("AI_CONFIG_CONFLICT")
   const version = (latest?.version ?? 0) + 1
   const { data, error } = await db
     .from(store.table)
@@ -275,7 +322,7 @@ export async function createAiRuntimeDraft(input: {
     })
     .select("id, version")
     .single()
-  if (error) throw error
+  if (error) fail("AI_CONFIG_CREATE_FAILED")
   await writeAudit({
     actor,
     action: "ai_config.draft.created",
@@ -294,11 +341,11 @@ function assertRuntimeEnvironmentBounds(config: ReturnType<typeof aiRuntimeConfi
     config.globalDailyBudgetUsd > maximum.maxGlobalDailyBudgetUsd ||
     config.budgets.dailyUsd > maximum.maxGlobalDailyBudgetUsd
   )
-    throw new Error("Дневной бюджет превышает жёсткий лимит environment.")
+    fail("AI_CONFIG_LIMIT_EXCEEDED")
   if (config.maxOutputTokens > maximum.maxOutputTokens)
-    throw new Error("Лимит выходных токенов превышает жёсткий лимит environment.")
+    fail("AI_CONFIG_LIMIT_EXCEEDED")
   if (config.dailyUserLimit > maximum.maxUserRequestsPerDay)
-    throw new Error("Дневной лимит пользователя превышает жёсткий лимит environment.")
+    fail("AI_CONFIG_LIMIT_EXCEEDED")
 }
 
 export async function saveAiRuntimeDraft(input: {
@@ -307,10 +354,12 @@ export async function saveAiRuntimeDraft(input: {
   reason: string
 }) {
   const actor = await requireSuperAdmin("/admin/ai")
-  const values = z
-    .object({ configId: z.uuid(), config: z.unknown(), reason: z.string().trim().min(3).max(500) })
-    .parse(input)
-  const config = aiRuntimeConfigSchema.parse(values.config)
+  const values = parseAdminInput(
+    z.object({ configId: z.uuid(), config: z.unknown(), reason: z.string().trim().min(3).max(500) }),
+    input,
+    "ADMIN_INVALID_INPUT",
+  )
+  const config = parseAdminInput(aiRuntimeConfigSchema, values.config, "AI_CONFIG_INVALID")
   assertRuntimeEnvironmentBounds(config)
   const db = createServiceSupabaseClient()
   const store = aiConfigStore()
@@ -320,13 +369,13 @@ export async function saveAiRuntimeDraft(input: {
     .eq("id", values.configId)
     .single()
   if (readError || before.status !== "draft")
-    throw new Error("Редактировать можно только черновик.")
+    fail("AI_CONFIG_DRAFT_REQUIRED")
   const { error } = await db
     .from(store.table)
     .update({ config: config as unknown as Json, change_reason: values.reason })
     .eq("id", values.configId)
     .eq("status", "draft")
-  if (error) throw error
+  if (error) fail("AI_CONFIG_DRAFT_UPDATE_FAILED")
   await writeAudit({
     actor,
     action: "ai_config.draft.saved",
@@ -341,7 +390,7 @@ export async function saveAiRuntimeDraft(input: {
 
 export async function validateAiRuntimeDraft(input: { configId: string }) {
   const actor = await requireSuperAdmin("/admin/ai")
-  const configId = z.uuid().parse(input.configId)
+  const configId = parseAdminInput(z.uuid(), input.configId, "ADMIN_INVALID_INPUT")
   const db = createServiceSupabaseClient()
   const store = aiConfigStore()
   const { data, error } = await db
@@ -349,8 +398,8 @@ export async function validateAiRuntimeDraft(input: { configId: string }) {
     .select("config, status")
     .eq("id", configId)
     .single()
-  if (error || data.status !== "draft") throw new Error("Проверить можно только черновик.")
-  const parsed = aiRuntimeConfigSchema.parse(data.config)
+  if (error || data.status !== "draft") fail("AI_CONFIG_DRAFT_REQUIRED")
+  const parsed = parseAdminInput(aiRuntimeConfigSchema, data.config, "AI_CONFIG_INVALID")
   await writeAudit({
     actor,
     action: "ai_config.draft.validated",
@@ -367,9 +416,13 @@ export async function discardAiRuntimeDraft(input: {
   confirmation: string
 }) {
   const actor = await requireSuperAdmin("/admin/ai")
-  const values = adminDangerConfirmationSchema.extend({ configId: z.uuid() }).parse(input)
+  const values = parseAdminInput(
+    adminDangerConfirmationSchema.extend({ configId: z.uuid() }),
+    input,
+    "ADMIN_INVALID_INPUT",
+  )
   if (values.confirmation !== (await adminConfirmation("discard")))
-    throw new Error("ADMIN_CONFIRMATION_INVALID")
+    fail("ADMIN_CONFIRMATION_INVALID")
   const db = createServiceSupabaseClient()
   const store = aiConfigStore()
   const { error } = await db
@@ -377,7 +430,7 @@ export async function discardAiRuntimeDraft(input: {
     .update({ status: "archived", archived_at: new Date().toISOString() })
     .eq("id", values.configId)
     .eq("status", "draft")
-  if (error) throw error
+  if (error) fail("AI_CONFIG_DRAFT_DISCARD_FAILED")
   await writeAudit({
     actor,
     action: "ai_config.draft.discarded",
@@ -394,9 +447,13 @@ export async function activateAiRuntimeConfig(input: {
   confirmation: string
 }) {
   const actor = await requireSuperAdmin("/admin/ai")
-  const values = adminDangerConfirmationSchema.extend({ configId: z.uuid() }).parse(input)
+  const values = parseAdminInput(
+    adminDangerConfirmationSchema.extend({ configId: z.uuid() }),
+    input,
+    "ADMIN_INVALID_INPUT",
+  )
   if (values.confirmation !== (await adminConfirmation("activate")))
-    throw new Error("ADMIN_CONFIRMATION_INVALID")
+    fail("ADMIN_CONFIRMATION_INVALID")
   const db = createServiceSupabaseClient()
   const store = aiConfigStore()
   const { data: draft, error: draftError } = await db
@@ -405,14 +462,14 @@ export async function activateAiRuntimeConfig(input: {
     .eq("id", values.configId)
     .single()
   if (draftError || draft.status !== "draft")
-    throw new Error("Доступен только проверенный черновик.")
-  aiRuntimeConfigSchema.parse(draft.config)
+    fail("AI_CONFIG_DRAFT_NOT_READY")
+  parseAdminInput(aiRuntimeConfigSchema, draft.config, "AI_CONFIG_INVALID")
   const now = new Date().toISOString()
   const { error: archiveError } = await db
     .from(store.table)
     .update({ status: "archived", archived_at: now })
     .eq("status", store.publishedStatus)
-  if (archiveError) throw archiveError
+  if (archiveError) fail("AI_CONFIG_ARCHIVE_FAILED")
   const publication =
     store.publishedStatus === "published"
       ? await db
@@ -426,7 +483,7 @@ export async function activateAiRuntimeConfig(input: {
           .eq("id", values.configId)
           .eq("status", "draft")
   const { error } = publication
-  if (error) throw error
+  if (error) fail("AI_CONFIG_ACTIVATE_FAILED")
   await writeAudit({
     actor,
     action: "ai_config.activated",
@@ -446,9 +503,13 @@ export async function rollbackAiRuntimeConfig(input: {
   confirmation: string
 }) {
   const actor = await requireSuperAdmin("/admin/ai")
-  const values = adminDangerConfirmationSchema.extend({ configId: z.uuid() }).parse(input)
+  const values = parseAdminInput(
+    adminDangerConfirmationSchema.extend({ configId: z.uuid() }),
+    input,
+    "ADMIN_INVALID_INPUT",
+  )
   if (values.confirmation !== (await adminConfirmation("rollback")))
-    throw new Error("ADMIN_CONFIRMATION_INVALID")
+    fail("ADMIN_CONFIRMATION_INVALID")
   const db = createServiceSupabaseClient()
   const store = aiConfigStore()
   const { data: source, error: sourceError } = await db
@@ -457,7 +518,7 @@ export async function rollbackAiRuntimeConfig(input: {
     .eq("id", values.configId)
     .eq("status", "archived")
     .single()
-  if (sourceError) throw new Error("Для отката выберите архивную версию.")
+  if (sourceError) fail("AI_CONFIG_ROLLBACK_SOURCE_INVALID")
   await writeAudit({
     actor,
     action: "ai_config.rollback.requested",
@@ -465,5 +526,5 @@ export async function rollbackAiRuntimeConfig(input: {
     entityId: values.configId,
     reason: values.reason,
   })
-  return createAiRuntimeDraft({ config: source.config, reason: `Откат: ${values.reason}` })
+  return createAiRuntimeDraft({ config: source.config, reason: values.reason })
 }
