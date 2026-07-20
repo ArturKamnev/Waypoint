@@ -18,6 +18,7 @@ import {
 } from "@learn2future/database/server"
 import { AiRouterError } from "@learn2future/ai/server"
 import { executeConfiguredStructuredAiTask } from "@/features/ai/runtime-config"
+import { getCurrentLocale } from "@/features/ai/locale"
 
 import { fallbackFailureCode, shouldUseDeterministicFallback } from "../ai/deterministic-fallback"
 import { projectIdSchema } from "../projects/project.schema"
@@ -98,16 +99,20 @@ export async function startProjectInterviewAction(
     }
 
     const requestId = crypto.randomUUID()
-    const result = await executeConfiguredStructuredAiTask(createSupabaseAiUsageStore(trustedClient), {
-      userId: user.id,
-      projectId: project.id,
-      taskType: "goal_validation",
-      input: buildGoalValidationInput(project),
-      outputSchema: goalValidationOutputSchema,
-      requestId,
-      promptVersion: INTERVIEW_PROMPT_VERSION,
-      schemaVersion: "goal-validation-v1",
-    })
+    const result = await executeConfiguredStructuredAiTask(
+      createSupabaseAiUsageStore(trustedClient),
+      {
+        userId: user.id,
+        projectId: project.id,
+        taskType: "goal_validation",
+        input: buildGoalValidationInput(project),
+        outputSchema: goalValidationOutputSchema,
+        requestId,
+        promptVersion: INTERVIEW_PROMPT_VERSION,
+        schemaVersion: "goal-validation-v1",
+      },
+      await getCurrentLocale(user.id),
+    )
 
     const update = result.data.isValid
       ? {
@@ -245,21 +250,25 @@ export async function completeProjectInterviewAction(
   try {
     const trustedClient = createServiceSupabaseClient()
     const requestId = crypto.randomUUID()
-    const result = await executeConfiguredStructuredAiTask(createSupabaseAiUsageStore(trustedClient), {
-      userId: user.id,
-      projectId: project.id,
-      taskType: "interview_summary",
-      input: buildInterviewSummaryInput(
-        project,
-        prepared.validation,
-        prepared.questions,
-        prepared.answers,
-      ),
-      outputSchema: learningProfileOutputSchema,
-      requestId,
-      promptVersion: INTERVIEW_PROMPT_VERSION,
-      schemaVersion: "learning-profile-v1",
-    })
+    const result = await executeConfiguredStructuredAiTask(
+      createSupabaseAiUsageStore(trustedClient),
+      {
+        userId: user.id,
+        projectId: project.id,
+        taskType: "interview_summary",
+        input: buildInterviewSummaryInput(
+          project,
+          prepared.validation,
+          prepared.questions,
+          prepared.answers,
+        ),
+        outputSchema: learningProfileOutputSchema,
+        requestId,
+        promptVersion: INTERVIEW_PROMPT_VERSION,
+        schemaVersion: "learning-profile-v1",
+      },
+      await getCurrentLocale(user.id),
+    )
     const { data, error } = await updateProjectInterviewFromServer(trustedClient, saved.id, {
       status: "completed",
       learningProfile: result.data,

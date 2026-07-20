@@ -36,6 +36,7 @@ import {
 } from "@learn2future/core"
 import { AiRouterError } from "@learn2future/ai/server"
 import { executeConfiguredStructuredAiTask } from "@/features/ai/runtime-config"
+import { getCurrentLocale } from "@/features/ai/locale"
 
 import { fallbackFailureCode, shouldUseDeterministicFallback } from "../ai/deterministic-fallback"
 import { learningProfileOutputSchema } from "../interviews/interview.schemas"
@@ -155,22 +156,25 @@ export async function generateRoadmapAction(
         user.id,
         project.id,
       )
-      if (concurrentRoadmap)
-        return { status: "success", message: "Учебный план уже готовится." }
+      if (concurrentRoadmap) return { status: "success", message: "Учебный план уже готовится." }
       throw new Error("Could not reserve roadmap generation")
     }
 
-    const generated = await executeConfiguredStructuredAiTask(createSupabaseAiUsageStore(trustedClient), {
-      userId: user.id,
-      projectId: project.id,
-      taskType: "roadmap_generation",
-      input: buildRoadmapGenerationInput(project, interview, profile.data),
-      outputSchema: roadmapGenerationOutputSchema,
-      requestId,
-      domainValidator: { validate: validateGeneratedRoadmap },
-      promptVersion: ROADMAP_PROMPT_VERSION,
-      schemaVersion: ROADMAP_SCHEMA_VERSION,
-    })
+    const generated = await executeConfiguredStructuredAiTask(
+      createSupabaseAiUsageStore(trustedClient),
+      {
+        userId: user.id,
+        projectId: project.id,
+        taskType: "roadmap_generation",
+        input: buildRoadmapGenerationInput(project, interview, profile.data),
+        outputSchema: roadmapGenerationOutputSchema,
+        requestId,
+        domainValidator: { validate: validateGeneratedRoadmap },
+        promptVersion: ROADMAP_PROMPT_VERSION,
+        schemaVersion: ROADMAP_SCHEMA_VERSION,
+      },
+      await getCurrentLocale(user.id),
+    )
     const reviewed = false
     const finalRoadmap = generated.data
     const temporaryIdToIndex = new Map(

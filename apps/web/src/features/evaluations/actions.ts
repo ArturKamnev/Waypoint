@@ -32,6 +32,7 @@ import {
   createServiceSupabaseClient,
 } from "@learn2future/database/server"
 import { executeConfiguredStructuredAiTask } from "@/features/ai/runtime-config"
+import { getCurrentLocale } from "@/features/ai/locale"
 
 import { learningProfileOutputSchema } from "../interviews/interview.schemas"
 import { lessonOutputSchema } from "../lessons/lesson.schemas"
@@ -67,9 +68,10 @@ export async function evaluatePracticeSubmissionAction(
     const toolResults = await runTools(context)
     const objectiveRun = toolResults.find((result) => result.tool === "objective_answer")
     if (objectiveRun) await persistToolRun(context, objectiveRun)
-    const primary = objectiveRun?.status === "completed"
-      ? objectiveAssessment(context, objectiveRun)
-      : await runEvaluator(context, toolResults)
+    const primary =
+      objectiveRun?.status === "completed"
+        ? objectiveAssessment(context, objectiveRun)
+        : await runEvaluator(context, toolResults)
     const primaryRun = await persistEvaluatorRun(context, primary, "primary", toolResults)
     // Low confidence is retained for review, but never triggers a second AI call.
     const final = finalizeAssessment(primary.assessment, null)
@@ -90,7 +92,11 @@ export async function evaluatePracticeSubmissionAction(
       )
       if (unlockError) throw unlockError
     }
-    await markSubmissionEvaluationStateFromServer(context.trusted, context.submission.id, "evaluated")
+    await markSubmissionEvaluationStateFromServer(
+      context.trusted,
+      context.submission.id,
+      "evaluated",
+    )
     revalidate(projectId, nodeId)
     return {
       status: "evaluated",
@@ -231,33 +237,37 @@ async function runEvaluator(
   tools: EvaluationToolResult[],
 ) {
   const requestId = crypto.randomUUID()
-  const result = await executeConfiguredStructuredAiTask(createSupabaseAiUsageStore(context.trusted), {
-    userId: context.user.id,
-    projectId: context.project.id,
-    taskType: "answer_evaluation",
-    requestId,
-    outputSchema: evaluatorAiResponseSchema,
-    promptVersion: EVALUATION_PROMPT_VERSION,
-    schemaVersion: "evaluation-v1",
-    input: buildEvaluationInput(
-      {
-        projectGoal: context.project.raw_goal,
-        topic: context.node.title,
-        learningOutcome: context.node.learning_outcome,
-        lessonContext: context.lesson.summary,
-        task: {
-          title: context.task.title,
-          instructions: context.task.instructions,
-          rubric: context.task.rubric,
-          passingScore: context.task.passingScore,
+  const result = await executeConfiguredStructuredAiTask(
+    createSupabaseAiUsageStore(context.trusted),
+    {
+      userId: context.user.id,
+      projectId: context.project.id,
+      taskType: "answer_evaluation",
+      requestId,
+      outputSchema: evaluatorAiResponseSchema,
+      promptVersion: EVALUATION_PROMPT_VERSION,
+      schemaVersion: "evaluation-v1",
+      input: buildEvaluationInput(
+        {
+          projectGoal: context.project.raw_goal,
+          topic: context.node.title,
+          learningOutcome: context.node.learning_outcome,
+          lessonContext: context.lesson.summary,
+          task: {
+            title: context.task.title,
+            instructions: context.task.instructions,
+            rubric: context.task.rubric,
+            passingScore: context.task.passingScore,
+          },
+          submission: submissionForPrompt(context.submission),
+          priorAttempts: context.submission.attempt_number,
+          toolResults: tools,
         },
-        submission: submissionForPrompt(context.submission),
-        priorAttempts: context.submission.attempt_number,
-        toolResults: tools,
-      },
-      false,
-    ),
-  })
+        false,
+      ),
+    },
+    await getCurrentLocale(context.user.id),
+  )
   const normalized = assessmentFromAiResponse(context.task, result.data)
   const assessment = tools.some((tool) => tool.status === "tool_unavailable")
     ? { ...normalized, confidence: Math.min(normalized.confidence, 0.6) }
@@ -276,7 +286,9 @@ function objectiveAssessment(
     score: Math.round((criterion.weight * score) / 100),
     maxScore: criterion.weight,
     passed,
-    evidence: passed ? "Ответ соответствует проверяемому формату." : "Ответ не совпал с ожидаемым значением.",
+    evidence: passed
+      ? "Ответ соответствует проверяемому формату."
+      : "Ответ не совпал с ожидаемым значением.",
     feedback: passed ? "Критерий выполнен." : "Проверьте ответ и повторите попытку.",
   }))
   const assessment = normalizeAssessment(context.task, {
@@ -287,7 +299,9 @@ function objectiveAssessment(
     strengths: passed ? ["Ответ прошёл автоматическую проверку."] : [],
     mistakes: passed ? [] : ["Ответ не прошёл автоматическую проверку."],
     missingConcepts: [],
-    feedback: passed ? "Ответ проверен автоматически." : "Ответ сохранён. Скорректируйте его и отправьте снова.",
+    feedback: passed
+      ? "Ответ проверен автоматически."
+      : "Ответ сохранён. Скорректируйте его и отправьте снова.",
     nextAction: passed ? "Переходите к следующему шагу." : "Уточните ответ по критериям задания.",
     requiresSecondaryReview: false,
   })
@@ -301,7 +315,9 @@ function assessmentFromAiResponse(
   const byId = new Map(response.criterionResults.map((result) => [result.criterionId, result]))
   const criteriaResults = task.rubric.criteria.map((criterion) => {
     const result = byId.get(criterion.id)
-    const score = Math.round((criterion.weight * Math.max(0, Math.min(100, result?.score ?? 0))) / 100)
+    const score = Math.round(
+      (criterion.weight * Math.max(0, Math.min(100, result?.score ?? 0))) / 100,
+    )
     return {
       criterionId: criterion.id,
       score,
@@ -314,9 +330,14 @@ function assessmentFromAiResponse(
   const score = criteriaResults.reduce((total, criterion) => total + criterion.score, 0)
   const requiredPassed = task.rubric.criteria
     .filter((criterion) => criterion.required)
-    .every((criterion) => criteriaResults.find((result) => result.criterionId === criterion.id)?.passed)
+    .every(
+      (criterion) => criteriaResults.find((result) => result.criterionId === criterion.id)?.passed,
+    )
   return {
-    status: score >= task.passingScore && requiredPassed ? "passed" as const : "needs_revision" as const,
+    status:
+      score >= task.passingScore && requiredPassed
+        ? ("passed" as const)
+        : ("needs_revision" as const),
     score,
     confidence: response.confidence,
     criteriaResults,
@@ -324,9 +345,10 @@ function assessmentFromAiResponse(
     mistakes: [],
     missingConcepts: [],
     feedback: response.summary,
-    nextAction: score >= task.passingScore && requiredPassed
-      ? "Переходите к следующему шагу."
-      : "Уточните ответ по критериям задания.",
+    nextAction:
+      score >= task.passingScore && requiredPassed
+        ? "Переходите к следующему шагу."
+        : "Уточните ответ по критериям задания.",
     requiresSecondaryReview: false,
   }
 }

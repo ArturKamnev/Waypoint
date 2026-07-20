@@ -23,6 +23,7 @@ import {
 } from "@learn2future/database/server"
 import { AiRouterError } from "@learn2future/ai/server"
 import { executeConfiguredStructuredAiTask } from "@/features/ai/runtime-config"
+import { getCurrentLocale } from "@/features/ai/locale"
 
 import { fallbackFailureCode, shouldUseDeterministicFallback } from "../ai/deterministic-fallback"
 import { learningProfileOutputSchema } from "../interviews/interview.schemas"
@@ -207,23 +208,27 @@ async function generateLesson(
       }
       reservation = data
     }
-    const generated = await executeConfiguredStructuredAiTask(createSupabaseAiUsageStore(trusted), {
-      userId: context.user.id,
-      projectId: context.project.id,
-      taskType: "lesson_generation",
-      input: buildLessonGenerationInput({
-        project: context.project,
-        profile: context.profile,
-        node: context.node,
-        prerequisites: context.prerequisites,
-        completedNodes: context.completedNodes,
-        reason,
-      }),
-      outputSchema: lessonOutputSchema,
-      requestId,
-      promptVersion: LESSON_PROMPT_VERSION,
-      schemaVersion: "lesson-v1",
-    })
+    const generated = await executeConfiguredStructuredAiTask(
+      createSupabaseAiUsageStore(trusted),
+      {
+        userId: context.user.id,
+        projectId: context.project.id,
+        taskType: "lesson_generation",
+        input: buildLessonGenerationInput({
+          project: context.project,
+          profile: context.profile,
+          node: context.node,
+          prerequisites: context.prerequisites,
+          completedNodes: context.completedNodes,
+          reason,
+        }),
+        outputSchema: lessonOutputSchema,
+        requestId,
+        promptVersion: LESSON_PROMPT_VERSION,
+        schemaVersion: "lesson-v1",
+      },
+      await getCurrentLocale(context.user.id),
+    )
     const { data: saved, error: saveError } = await updateLessonFromServer(
       trusted,
       reservation.id,
@@ -262,11 +267,12 @@ async function generateLesson(
       )
       if (!fallbackSaveError && saved) return finishReadyLesson(context, saved)
     }
-    if (reservation) await updateLessonFromServer(trusted, reservation.id, {
-      status: "failed",
-      generation_completed_at: new Date().toISOString(),
-      failure_code: cause instanceof AiRouterError ? cause.code : "AI_PERSISTENCE_FAILED",
-    })
+    if (reservation)
+      await updateLessonFromServer(trusted, reservation.id, {
+        status: "failed",
+        generation_completed_at: new Date().toISOString(),
+        failure_code: cause instanceof AiRouterError ? cause.code : "AI_PERSISTENCE_FAILED",
+      })
     return { status: "error", message: lessonErrorMessage(cause) }
   }
 }

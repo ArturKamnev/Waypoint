@@ -13,8 +13,15 @@ import { createServiceSupabaseClient } from "@learn2future/database/server"
 import type { z } from "zod"
 
 import { aiRuntimeConfigSchema } from "@/features/admin/schemas"
+import { hasLearnerContentInLocale, withLocaleInstruction } from "./locale"
+import type { Locale } from "@/features/presentation/locale"
 
-let cached: { expiresAt: number; config: AiRouterConfig; version: string; invalidatedAt: string | null } | null = null
+let cached: {
+  expiresAt: number
+  config: AiRouterConfig
+  version: string
+  invalidatedAt: string | null
+} | null = null
 const RUNTIME_CONFIG_TTL_MS = 30_000
 
 async function getRuntimeAiRouterConfig(): Promise<AiRouterConfig> {
@@ -97,7 +104,8 @@ async function getRuntimeAiRouterConfig(): Promise<AiRouterConfig> {
     }
     const previousVersion = cached?.version
     const invalidatedAt = runtime.cacheInvalidatedAt ?? null
-    if (previousVersion && previousVersion !== data.id) OpenRouterProvider.invalidateModelCatalogue()
+    if (previousVersion && previousVersion !== data.id)
+      OpenRouterProvider.invalidateModelCatalogue()
     cached = {
       config,
       version: data.id,
@@ -118,8 +126,18 @@ async function getRuntimeAiRouterConfig(): Promise<AiRouterConfig> {
 export async function executeConfiguredStructuredAiTask<TSchema extends z.ZodType>(
   usageStore: AiUsageStore,
   input: AiRouterExecuteInput<TSchema>,
+  locale: Locale = "ru",
 ) {
-  return executeStructuredAiTaskWithConfig(usageStore, await getRuntimeAiRouterConfig(), input)
+  console.info("learn2future.ai.locale", {
+    taskType: input.taskType,
+    requestId: input.requestId,
+    locale,
+  })
+  return executeStructuredAiTaskWithConfig(usageStore, await getRuntimeAiRouterConfig(), {
+    ...input,
+    input: withLocaleInstruction(input.input, locale),
+    languageValidator: (data) => hasLearnerContentInLocale(data, locale),
+  })
 }
 
 export function invalidateAiRuntimeConfigCache() {

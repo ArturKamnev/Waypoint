@@ -27,6 +27,7 @@ import {
 } from "@learn2future/database/server"
 import { AiRouterError } from "@learn2future/ai/server"
 import { executeConfiguredStructuredAiTask } from "@/features/ai/runtime-config"
+import { getCurrentLocale } from "@/features/ai/locale"
 
 import { fallbackFailureCode, shouldUseDeterministicFallback } from "../ai/deterministic-fallback"
 import { learningProfileOutputSchema } from "../interviews/interview.schemas"
@@ -206,23 +207,27 @@ async function generatePracticeTask(
       }
       reservation = data
     }
-    const generated = await executeConfiguredStructuredAiTask(createSupabaseAiUsageStore(trusted), {
-      userId: context.user.id,
-      projectId: context.project.id,
-      taskType: "practice_generation",
-      input: buildPracticeGenerationInput({
-        project: context.project,
-        profile: context.profile,
-        node: context.node,
-        lesson: context.lessonContent,
-        completedNodes: context.completedNodes,
-      }),
-      outputSchema: practiceTaskOutputSchema,
-      requestId,
-      promptVersion: PRACTICE_PROMPT_VERSION,
-      schemaVersion: "practice-task-v1",
-      validationDiagnostics: practiceRubricDiagnostics,
-    })
+    const generated = await executeConfiguredStructuredAiTask(
+      createSupabaseAiUsageStore(trusted),
+      {
+        userId: context.user.id,
+        projectId: context.project.id,
+        taskType: "practice_generation",
+        input: buildPracticeGenerationInput({
+          project: context.project,
+          profile: context.profile,
+          node: context.node,
+          lesson: context.lessonContent,
+          completedNodes: context.completedNodes,
+        }),
+        outputSchema: practiceTaskOutputSchema,
+        requestId,
+        promptVersion: PRACTICE_PROMPT_VERSION,
+        schemaVersion: "practice-task-v1",
+        validationDiagnostics: practiceRubricDiagnostics,
+      },
+      await getCurrentLocale(context.user.id),
+    )
     const { data: saved, error: saveError } = await updatePracticeTaskFromServer(
       trusted,
       reservation.id,
