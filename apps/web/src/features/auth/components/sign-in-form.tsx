@@ -28,7 +28,7 @@ export function SignInForm({
   initialEmail,
   onEmailChange,
 }: {
-  nextPath?: string
+  nextPath?: string | undefined
   initialEmail: string
   onEmailChange: (email: string) => void
 }) {

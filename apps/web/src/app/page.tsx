@@ -53,7 +53,7 @@ export default async function HomePage() {
             </div>
             <div className="mt-8 flex flex-col items-stretch gap-3 px-6 sm:flex-row sm:items-center sm:px-10">
               <Button asChild className="sm:w-auto">
-                <Link href="/auth?mode=login">{copy.action}</Link>
+                <Link href="/demo">{copy.action}</Link>
               </Button>
               <span className="text-sm text-muted-foreground">{copy.availability}</span>
             </div>

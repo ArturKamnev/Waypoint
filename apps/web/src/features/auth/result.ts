@@ -1,16 +1,22 @@
-export type AuthActionResult =
-  { status: "error"; message: string } | { status: "success"; message: string; redirectTo?: string }
+import { getMessages } from "@/features/presentation/messages"
+import type { Locale } from "@/features/presentation/locale"
 
-const authErrorMessages: Readonly<Record<string, string>> = {
-  invalid_credentials: "Неверный email или пароль.",
-  email_not_confirmed: "Сначала подтвердите email по ссылке из письма.",
-  user_already_exists: "Аккаунт с таким email уже существует.",
-  email_exists: "Аккаунт с таким email уже существует.",
-  weak_password: "Пароль не соответствует требованиям безопасности.",
-  over_email_send_rate_limit: "Слишком много писем. Повторите попытку немного позже.",
-  over_request_rate_limit: "Слишком много попыток. Повторите позже.",
-  same_password: "Новый пароль должен отличаться от текущего.",
-  session_not_found: "Сессия истекла. Запросите новую ссылку.",
+export type AuthActionResult =
+  | { status: "error"; message: string }
+  | { status: "success"; message: string; redirectTo?: string }
+
+type AuthMessageKey = keyof ReturnType<typeof getMessages>["auth"]
+
+const authErrorMessageKeys: Readonly<Record<string, AuthMessageKey>> = {
+  invalid_credentials: "invalidCredentials",
+  email_not_confirmed: "emailNotConfirmed",
+  user_already_exists: "emailExists",
+  email_exists: "emailExists",
+  weak_password: "weakPassword",
+  over_email_send_rate_limit: "emailRateLimited",
+  over_request_rate_limit: "requestRateLimited",
+  same_password: "samePassword",
+  session_not_found: "expiredLink",
 }
 
 function getErrorCode(error: unknown) {
@@ -18,11 +24,14 @@ function getErrorCode(error: unknown) {
   return typeof error.code === "string" ? error.code : null
 }
 
-export function getAuthErrorMessage(error: unknown) {
+export function getAuthErrorMessage(
+  error: unknown,
+  locale: Locale,
+  fallback?: AuthMessageKey,
+) {
   const code = getErrorCode(error)
-  return code
-    ? (authErrorMessages[code] ?? "Не удалось выполнить операцию. Повторите позже.")
-    : "Не удалось выполнить операцию. Повторите позже."
+  const key = fallback ?? (code ? authErrorMessageKeys[code] : undefined) ?? "operationFailed"
+  return getMessages(locale).auth[key]
 }
 
 const allowedRedirects = new Set([
