@@ -1,11 +1,71 @@
 import type { RoadmapNode } from "@learn2future/database"
+import type { Locale } from "@/i18n/config"
 
 import { practiceTaskOutputSchema, type PracticeTaskOutput } from "./practice.schemas"
 
 /** A universally applicable text task with an explicit, 100-point rubric. */
 export class PracticeFallbackFactory {
-  static create(input: Pick<RoadmapNode, "title" | "learning_outcome">): PracticeTaskOutput {
+  static create(
+    input: Pick<RoadmapNode, "title" | "learning_outcome">,
+    locale: Locale = "ru",
+  ): PracticeTaskOutput {
     const topic = input.title
+    if (locale === "en")
+      return practiceTaskOutputSchema.parse({
+        title: `Practice: ${topic}`,
+        description: `A basic fallback task for “${topic}”.`,
+        taskType: "long_answer",
+        submissionTypes: ["text"],
+        evaluationStrategy: "ai_only",
+        difficulty: "beginner",
+        instructions: `Explain “${topic}” in your own words, give one practical example, and name one common mistake. Connect it to: ${input.learning_outcome}`,
+        requirements: [
+          "Explain the topic in your own words.",
+          "Give one practical example.",
+          "Name one common mistake and how to avoid it.",
+        ],
+        starterContent: null,
+        examples: ["Name the concept, describe an example, and finish with a short conclusion."],
+        rubric: {
+          criteria: [
+            {
+              id: "understanding",
+              name: "Understanding",
+              description: "The answer explains the key idea.",
+              weight: 40,
+              required: true,
+              evidenceExpected: ["clear explanation"],
+            },
+            {
+              id: "accuracy",
+              name: "Accuracy",
+              description: "The answer is factually accurate.",
+              weight: 30,
+              required: true,
+              evidenceExpected: ["correct terms"],
+            },
+            {
+              id: "example",
+              name: "Example",
+              description: "The example relates to the topic.",
+              weight: 20,
+              required: false,
+              evidenceExpected: ["practical example"],
+            },
+            {
+              id: "clarity",
+              name: "Clarity",
+              description: "The answer has a clear conclusion.",
+              weight: 10,
+              required: false,
+              evidenceExpected: ["clear conclusion"],
+            },
+          ],
+          passingScore: 60,
+        },
+        toolRequirements: [],
+        objectiveConfig: null,
+      })
     return practiceTaskOutputSchema.parse({
       title: `Практика: ${topic}`,
       description: `Базовое резервное задание по теме «${topic}». Оно проверяет понимание и умение связать тему с реальным примером.`,

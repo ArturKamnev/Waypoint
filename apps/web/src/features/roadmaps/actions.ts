@@ -247,7 +247,10 @@ export async function generateRoadmapAction(
       shouldUseDeterministicFallback(cause)
     ) {
       try {
-        const fallback = RoadmapFallbackFactory.create({ project, profile: profile.data })
+        const fallback = RoadmapFallbackFactory.create(
+          { project, profile: profile.data },
+          outputLocale,
+        )
         const temporaryIdToIndex = new Map(
           fallback.nodes.map((node, index) => [node.temporaryId, index]),
         )

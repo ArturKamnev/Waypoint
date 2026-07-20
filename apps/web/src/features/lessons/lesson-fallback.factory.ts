@@ -1,13 +1,54 @@
 import type { RoadmapNode } from "@learn2future/database"
+import type { Locale } from "@/i18n/config"
 
 import { lessonOutputSchema, type LessonOutput } from "./lesson.schemas"
 
 /** A short pedagogical lesson used only when every allowed AI attempt has failed. */
 export class LessonFallbackFactory {
-  static create(input: Pick<RoadmapNode, "title" | "description" | "learning_outcome"> & {
-    previousTopics?: readonly Pick<RoadmapNode, "title">[]
-  }): LessonOutput {
+  static create(
+    input: Pick<RoadmapNode, "title" | "description" | "learning_outcome"> & {
+      previousTopics?: readonly Pick<RoadmapNode, "title">[]
+    },
+    locale: Locale = "ru",
+  ): LessonOutput {
     const topic = input.title
+    if (locale === "en")
+      return lessonOutputSchema.parse({
+        title: topic,
+        introduction: `This is a concise fallback lesson for “${topic}”.`,
+        learningObjectives: [
+          `Understand the goal of “${topic}”.`,
+          "Apply one key idea in a simple example.",
+        ],
+        sections: [
+          {
+            heading: "Topic goal",
+            content: `${input.learning_outcome} Start with one clear action and compare the result with the goal.`,
+          },
+        ],
+        examples: [
+          {
+            title: "Short example",
+            description: `Choose a simple case for “${topic}” and explain one step.`,
+            code: null,
+            language: null,
+          },
+        ],
+        commonMistakes: [
+          "Moving on before checking the basic idea.",
+          "Memorising steps without understanding why they work.",
+        ],
+        knowledgeCheck: [
+          {
+            id: "fallback-goal",
+            question: `What problem does “${topic}” help solve?`,
+            type: "free_text",
+            options: null,
+            expectedConcepts: ["topic goal", "practical application"],
+          },
+        ],
+        summary: `You defined the goal of “${topic}” and prepared a simple example to practise.`,
+      })
     const previousTopics = input.previousTopics?.map((node) => node.title).slice(-3) ?? []
     return lessonOutputSchema.parse({
       title: topic,
@@ -18,10 +59,12 @@ export class LessonFallbackFactory {
       ],
       sections: [
         ...(previousTopics.length
-          ? [{
-              heading: "Связь с предыдущими темами",
-              content: `Перед этой темой вы изучили: ${previousTopics.join(", ")}. Используйте эти знания как опору для нового шага.`,
-            }]
+          ? [
+              {
+                heading: "Связь с предыдущими темами",
+                content: `Перед этой темой вы изучили: ${previousTopics.join(", ")}. Используйте эти знания как опору для нового шага.`,
+              },
+            ]
           : []),
         {
           heading: "Цель темы",

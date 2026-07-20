@@ -150,7 +150,10 @@ export async function startProjectInterviewAction(
         const trustedClient = createServiceSupabaseClient()
         const { data: pendingInterview } = await getProjectInterview(supabase, user.id, project.id)
         if (pendingInterview?.status === "pending") {
-          const fallback = GoalValidationFallbackFactory.create(project)
+          const fallback = GoalValidationFallbackFactory.create(
+            project,
+            await getCurrentAiLocale(user.id),
+          )
           const { data, error: fallbackSaveError } = await updateProjectInterviewFromServer(
             trustedClient,
             pendingInterview.id,
@@ -284,11 +287,14 @@ export async function completeProjectInterviewAction(
     return { status: "success", interview: toInterviewView(data) }
   } catch (error) {
     if (shouldUseDeterministicFallback(error)) {
-      const fallback = LearningProfileFallbackFactory.create({
-        project,
-        validation: prepared.validation,
-        answers: prepared.answers,
-      })
+      const fallback = LearningProfileFallbackFactory.create(
+        {
+          project,
+          validation: prepared.validation,
+          answers: prepared.answers,
+        },
+        await getCurrentAiLocale(user.id),
+      )
       const trustedClient = createServiceSupabaseClient()
       const { data, error: fallbackSaveError } = await updateProjectInterviewFromServer(
         trustedClient,

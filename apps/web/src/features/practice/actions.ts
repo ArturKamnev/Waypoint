@@ -265,7 +265,7 @@ async function generatePracticeTask(
     return finishReadyPractice(context, saved)
   } catch (cause) {
     if (reservation && shouldUseDeterministicFallback(cause)) {
-      const fallback = PracticeFallbackFactory.create(context.node)
+      const fallback = PracticeFallbackFactory.create(context.node, outputLocale)
       const { data: saved, error: fallbackSaveError } = await updatePracticeTaskFromServer(
         trusted,
         reservation.id,
