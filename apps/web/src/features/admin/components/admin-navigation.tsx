@@ -38,22 +38,23 @@ import {
 } from "@learn2future/ui/components/ui/sidebar"
 import { ThemeSwitcher } from "@/features/navigation/components/theme-switcher"
 import { WaypointLogo } from "@/features/navigation/components/waypoint-logo"
-
-const items = [
-  ["Обзор", "/admin", House],
-  ["Пользователи", "/admin/users", Users],
-  ["Направления обучения", "/admin/projects", GraduationCap],
-  ["Наставник и настройки", "/admin/ai", Settings],
-  ["История обращений", "/admin/ai/requests", Search],
-  ["Учебные материалы", "/admin/content", BookOpen],
-  ["Журнал действий", "/admin/audit", ScrollText],
-  ["Система", "/admin/system", ServerCog],
-] as const
+import { useDocumentMessages } from "@/features/presentation/components/use-document-locale"
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname()
+  const { admin: copy } = useDocumentMessages()
+  const items = [
+    [copy.overview, "/admin", House],
+    [copy.users, "/admin/users", Users],
+    [copy.projects, "/admin/projects", GraduationCap],
+    [copy.aiSettings, "/admin/ai", Settings],
+    [copy.aiRequests, "/admin/ai/requests", Search],
+    [copy.content, "/admin/content", BookOpen],
+    [copy.audit, "/admin/audit", ScrollText],
+    [copy.system, "/admin/system", ServerCog],
+  ] as const
   return (
-    <nav className="space-y-1" aria-label="Административная навигация">
+    <nav className="space-y-1" aria-label={copy.navigation}>
       {items.map(([label, href, Icon]) => {
         const active = pathname === href || (href !== "/admin" && pathname.startsWith(`${href}/`))
         return (
@@ -75,6 +76,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
 
 export function AdminNavigation({ email }: { email: string }) {
   const router = useRouter()
+  const { admin: copy } = useDocumentMessages()
   const [open, setOpen] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   return (
@@ -86,7 +88,7 @@ export function AdminNavigation({ email }: { email: string }) {
             <Link href="/admin" className="text-sm font-semibold tracking-tight">
               Waypoint
             </Link>
-            <p className="text-xs text-muted-foreground">Администрирование</p>
+            <p className="text-xs text-muted-foreground">{copy.administration}</p>
           </div>
         </SidebarHeader>
         <SidebarContent className="pt-2">
@@ -101,7 +103,7 @@ export function AdminNavigation({ email }: { email: string }) {
             href="/dashboard"
             className="mt-3 block text-xs font-medium text-primary underline-offset-4 hover:underline"
           >
-            Вернуться к обучению
+            {copy.backToLearning}
           </Link>
         </SidebarFooter>
       </Sidebar>
@@ -109,22 +111,22 @@ export function AdminNavigation({ email }: { email: string }) {
         <Link
           href="/admin"
           className="flex items-center gap-2"
-          aria-label="Waypoint: администрирование"
+          aria-label={`Waypoint: ${copy.administration.toLowerCase()}`}
         >
           <WaypointLogo size="compact" />
-          <span className="text-sm font-semibold">Администрирование</span>
+          <span className="text-sm font-semibold">{copy.administration}</span>
         </Link>
         <div className="flex items-center gap-1">
           <ThemeSwitcher />
           <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
             <SheetTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Открыть навигацию">
+              <Button variant="ghost" size="icon" aria-label={copy.openNavigation}>
                 <Menu aria-hidden="true" />
               </Button>
             </SheetTrigger>
             <SheetContent side="left" className="w-[min(20rem,calc(100vw-2rem))] bg-sidebar p-3">
               <SheetHeader className="sr-only">
-                <SheetTitle>Административная навигация</SheetTitle>
+                <SheetTitle>{copy.navigation}</SheetTitle>
               </SheetHeader>
               <NavLinks onNavigate={() => setMobileOpen(false)} />
             </SheetContent>
@@ -137,15 +139,15 @@ export function AdminNavigation({ email }: { email: string }) {
         className="fixed bottom-5 right-5 z-30 hidden gap-2 md:flex"
       >
         <Search aria-hidden="true" />
-        Поиск
+        {copy.search}
       </Button>
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent side="top" className="mx-auto mt-8 max-w-xl rounded-lg p-0">
           <Command>
-            <CommandInput placeholder="Перейти к разделу…" />
+            <CommandInput placeholder={copy.searchPlaceholder} />
             <CommandList>
-              <CommandEmpty>Ничего не найдено.</CommandEmpty>
-              <CommandGroup heading="Разделы">
+              <CommandEmpty>{copy.nothingFound}</CommandEmpty>
+              <CommandGroup heading={copy.sections}>
                 {items.map(([label, href]) => (
                   <CommandItem
                     key={href}

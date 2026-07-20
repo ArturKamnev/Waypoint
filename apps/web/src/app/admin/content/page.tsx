@@ -1,36 +1,39 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@learn2future/ui/components/ui/card"
 
 import { AdminPage } from "@/features/admin/components/page"
+import { getMessages } from "@/features/presentation/messages"
+import { getCurrentLocale } from "@/i18n/server"
 
-export default function AdminContentPage() {
+export default async function AdminContentPage() {
+  const { admin: copy } = getMessages(await getCurrentLocale())
   return (
     <AdminPage
-      title="Контент"
-      description="Рабочая точка для управляемых изменений учебных сущностей."
+      title={copy.content}
+      description={copy.contentDescription}
     >
       <div className="grid gap-4 md:grid-cols-3">
         <Card>
           <CardHeader>
-            <CardTitle>Маршруты</CardTitle>
+            <CardTitle>{copy.roadmaps}</CardTitle>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
-            Просматривайте и меняйте только валидные узлы и связи в контексте проекта.
+            {copy.roadmapsDescription}
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Уроки и задания</CardTitle>
+            <CardTitle>{copy.lessonsAndTasks}</CardTitle>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
-            Архивация и повторная генерация записываются в аудит.
+            {copy.lessonsAndTasksDescription}
           </CardContent>
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Оценки</CardTitle>
+            <CardTitle>{copy.evaluations}</CardTitle>
           </CardHeader>
           <CardContent className="text-sm text-muted-foreground">
-            Ручная корректировка относится к опасной зоне и требует суперадминистратора.
+            {copy.evaluationsDescription}
           </CardContent>
         </Card>
       </div>
