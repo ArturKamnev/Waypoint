@@ -22,13 +22,20 @@ export default async function ProtectedLayout({ children }: { children: ReactNod
     <AppShell
       displayName={profile?.displayName ?? "Пользователь"}
       email={user.email ?? "Эл. почта недоступна"}
+      locale={profile?.language ?? "ru"}
       canOpenAdmin={Boolean(adminRole)}
       initialCollapsed={cookieStore.get("waypoint-sidebar-collapsed")?.value === "true"}
-      project={activeProject && nextAction ? {
-        id: activeProject.id,
-        nextActionUrl: nextAction.url,
-        hasAcceptedRoute: nextAction.kind === "open_first_stage" || nextAction.kind === "continue_current_stage",
-      } : null}
+      project={
+        activeProject && nextAction
+          ? {
+              id: activeProject.id,
+              nextActionUrl: nextAction.url,
+              hasAcceptedRoute:
+                nextAction.kind === "open_first_stage" ||
+                nextAction.kind === "continue_current_stage",
+            }
+          : null
+      }
     >
       {children}
     </AppShell>

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server"
 
 import { parseServerEnvironment } from "@learn2future/database"
-import { createServerSupabaseClient } from "@learn2future/database/server"
+import { createMiddlewareSupabaseClient } from "@learn2future/database/middleware"
 
 import { getSafeRedirectPath } from "@/features/auth/result"
 
@@ -26,7 +26,7 @@ export async function GET(request: NextRequest) {
   const tokenHash = requestUrl.searchParams.get("token_hash")
   const type = requestUrl.searchParams.get("type")
   const next = getSafeRedirectPath(requestUrl.searchParams.get("next"))
-  const supabase = await createServerSupabaseClient()
+  const { supabase, getResponse } = createMiddlewareSupabaseClient(request)
 
   let error: unknown = null
 
@@ -41,8 +41,16 @@ export async function GET(request: NextRequest) {
   }
 
   if (error) {
-    return NextResponse.redirect(new URL("/auth/confirm?status=error", env.APP_URL))
+    return withSessionCookies(
+      getResponse(),
+      NextResponse.redirect(new URL("/auth/confirm?status=error", env.APP_URL)),
+    )
   }
 
-  return NextResponse.redirect(new URL(next, env.APP_URL))
+  return withSessionCookies(getResponse(), NextResponse.redirect(new URL(next, env.APP_URL)))
+}
+
+function withSessionCookies(source: NextResponse, target: NextResponse) {
+  source.cookies.getAll().forEach((cookie) => target.cookies.set(cookie))
+  return target
 }

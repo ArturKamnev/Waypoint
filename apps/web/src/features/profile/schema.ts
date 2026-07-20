@@ -1,9 +1,18 @@
 import { z } from "zod"
 
-export const languageOptions = [
-  { value: "ru", label: "Русский" },
-  { value: "en", label: "Английский" },
-] as const
+import type { Locale } from "@/features/presentation/locale"
+
+export function getLanguageOptions(locale: Locale) {
+  return locale === "en"
+    ? [
+        { value: "ru", label: "Russian" },
+        { value: "en", label: "English" },
+      ]
+    : [
+        { value: "ru", label: "Русский" },
+        { value: "en", label: "Английский" },
+      ]
+}
 
 export const timezoneOptions = [
   "Asia/Almaty",

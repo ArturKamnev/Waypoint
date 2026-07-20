@@ -47,6 +47,8 @@ import {
 import { cn } from "@learn2future/ui/lib/utils"
 
 import { signOutAction } from "@/features/auth/actions"
+import { LocaleSwitcher } from "@/features/presentation/components/locale-switcher"
+import type { Locale } from "@/features/presentation/locale"
 
 import { ThemeSwitcher } from "./theme-switcher"
 import { WaypointLogo } from "./waypoint-logo"
@@ -55,6 +57,7 @@ interface AppShellProps {
   children: ReactNode
   displayName: string
   email: string
+  locale: Locale
   canOpenAdmin?: boolean | undefined
   initialCollapsed?: boolean
   project?: { id: string; nextActionUrl: string; hasAcceptedRoute: boolean } | null
@@ -62,10 +65,48 @@ interface AppShellProps {
 
 type NavigationItem = { href: string; label: string; icon: LucideIcon }
 
-const baseNavigation: NavigationItem[] = [
-  { href: "/dashboard", label: "Главная", icon: House },
-  { href: "/projects", label: "Моё обучение", icon: GraduationCap },
-]
+const shellCopy = {
+  ru: {
+    home: "Главная",
+    learning: "Моё обучение",
+    route: "Учебный маршрут",
+    current: "Текущая тема",
+    progress: "Прогресс",
+    navigation: "Основная навигация",
+    expand: "Развернуть меню",
+    collapse: "Свернуть меню",
+    userMenu: "Открыть меню пользователя",
+    profile: "Профиль",
+    settings: "Настройки",
+    admin: "Административная панель",
+    signOut: "Выйти",
+    newDirection: "Новое направление",
+    additionalNavigation: "Дополнительная навигация",
+    skipToContent: "Перейти к содержанию",
+    openNavigation: "Открыть навигацию",
+    homeLink: "Waypoint: перейти на главную",
+  },
+  en: {
+    home: "Home",
+    learning: "My learning",
+    route: "Learning route",
+    current: "Current topic",
+    progress: "Progress",
+    navigation: "Main navigation",
+    expand: "Expand menu",
+    collapse: "Collapse menu",
+    userMenu: "Open user menu",
+    profile: "Profile",
+    settings: "Settings",
+    admin: "Admin center",
+    signOut: "Sign out",
+    newDirection: "New direction",
+    additionalNavigation: "Additional navigation",
+    skipToContent: "Skip to content",
+    openNavigation: "Open navigation",
+    homeLink: "Waypoint: go to home",
+  },
+} as const satisfies Record<Locale, Record<string, string>>
 
 function CollapsedTooltip({
   label,
@@ -171,8 +212,16 @@ function SidebarItem({
   )
 }
 
-function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
-  const label = collapsed ? "Развернуть меню" : "Свернуть меню"
+function SidebarToggle({
+  collapsed,
+  locale,
+  onToggle,
+}: {
+  collapsed: boolean
+  locale: Locale
+  onToggle: () => void
+}) {
+  const label = collapsed ? shellCopy[locale].expand : shellCopy[locale].collapse
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -194,27 +243,33 @@ function SidebarToggle({ collapsed, onToggle }: { collapsed: boolean; onToggle: 
 
 function Navigation({
   collapsed = false,
+  locale,
   onNavigate,
   project,
 }: {
   collapsed?: boolean
+  locale: Locale
   onNavigate?: () => void
   project?: AppShellProps["project"]
 }) {
   const pathname = usePathname()
+  const copy = shellCopy[locale]
   const navigation: NavigationItem[] = [
-    ...baseNavigation.map((item) =>
+    ...[
+      { href: "/dashboard", label: copy.home, icon: House },
+      { href: "/projects", label: copy.learning, icon: GraduationCap },
+    ].map((item) =>
       item.href === "/projects" && project ? { ...item, href: `/projects/${project.id}` } : item,
     ),
     ...(project
-      ? [{ href: `/projects/${project.id}/roadmap`, label: "Учебный маршрут", icon: Route }]
+      ? [{ href: `/projects/${project.id}/roadmap`, label: copy.route, icon: Route }]
       : []),
     ...(project?.hasAcceptedRoute
       ? [
-          { href: project.nextActionUrl, label: "Текущая тема", icon: BookOpen },
+          { href: project.nextActionUrl, label: copy.current, icon: BookOpen },
           {
             href: `/projects/${project.id}/roadmap`,
-            label: "Прогресс",
+            label: copy.progress,
             icon: ChartNoAxesColumnIncreasing,
           },
         ]
@@ -222,7 +277,7 @@ function Navigation({
   ]
 
   return (
-    <nav className="flex flex-col gap-1" aria-label="Основная навигация">
+    <nav className="flex flex-col gap-1" aria-label={copy.navigation}>
       {navigation.map(({ href, label, icon }) => (
         <SidebarItem
           key={`${href}-${label}`}
@@ -238,7 +293,7 @@ function Navigation({
   )
 }
 
-function initials(name: string) {
+function initials(name: string, locale: Locale) {
   const letters = name
     .split(/\s+/)
     .filter(Boolean)
@@ -246,7 +301,7 @@ function initials(name: string) {
     .map((part) => part[0])
     .join("")
 
-  return letters.toLocaleUpperCase("ru-RU") || "П"
+  return letters.toLocaleUpperCase(locale === "en" ? "en-US" : "ru-RU") || "P"
 }
 
 function UserMenu({
@@ -254,6 +309,7 @@ function UserMenu({
   email,
   canOpenAdmin = false,
   collapsed = false,
+  locale,
 }: Omit<AppShellProps, "children"> & { collapsed?: boolean }) {
   return (
     <DropdownMenu>
@@ -264,12 +320,12 @@ function UserMenu({
             "flex h-10 w-full items-center rounded-md text-left transition-colors duration-200 hover:bg-sidebar-accent",
             collapsed ? "mx-auto w-10 justify-center p-0" : "justify-start gap-2 p-0",
           )}
-          aria-label="Открыть меню пользователя"
+          aria-label={shellCopy[locale].userMenu}
           data-testid="sidebar-user-menu"
         >
           <SidebarIconSlot>
             <span className="grid size-8 place-items-center rounded-full bg-muted text-[11px] font-medium text-muted-foreground">
-              {initials(displayName)}
+              {initials(displayName, locale)}
             </span>
           </SidebarIconSlot>
           {!collapsed ? (
@@ -291,16 +347,17 @@ function UserMenu({
         <DropdownMenuItem asChild className="h-[38px] px-2">
           <Link href="/settings/profile">
             <UserRound className="size-[17px]" aria-hidden="true" />
-            Профиль
+            {shellCopy[locale].profile}
           </Link>
         </DropdownMenuItem>
         <DropdownMenuItem asChild className="h-[38px] px-2">
           <Link href="/settings/profile">
             <Settings className="size-[17px]" aria-hidden="true" />
-            Настройки
+            {shellCopy[locale].settings}
           </Link>
         </DropdownMenuItem>
         <div className="px-1 py-1">
+          <LocaleSwitcher locale={locale} />
           <ThemeSwitcher
             className="h-[38px] w-full justify-start px-2 [&_svg]:size-[17px]"
             showLabel
@@ -310,7 +367,7 @@ function UserMenu({
           <DropdownMenuItem asChild className="h-[38px] px-2">
             <Link href="/admin">
               <Shield className="size-[17px]" aria-hidden="true" />
-              Административная панель
+              {shellCopy[locale].admin}
             </Link>
           </DropdownMenuItem>
         ) : null}
@@ -319,7 +376,7 @@ function UserMenu({
           <DropdownMenuItem asChild className="h-[38px] px-2">
             <button type="submit" className="w-full">
               <LogOut className="size-[17px]" aria-hidden="true" />
-              Выйти
+              {shellCopy[locale].signOut}
             </button>
           </DropdownMenuItem>
         </form>
@@ -332,6 +389,7 @@ export function AppShell({
   children,
   displayName,
   email,
+  locale,
   canOpenAdmin,
   initialCollapsed = false,
   project,
@@ -366,14 +424,16 @@ export function AppShell({
                 : "flex h-14 items-center justify-between px-2",
             )}
           >
-            {collapsed ? <SidebarToggle collapsed={collapsed} onToggle={toggleSidebar} /> : null}
+            {collapsed ? (
+              <SidebarToggle collapsed={collapsed} locale={locale} onToggle={toggleSidebar} />
+            ) : null}
             <Link
               href="/dashboard"
               className={cn(
                 "flex items-center rounded-md focus-visible:ring-2 focus-visible:ring-ring",
                 collapsed ? "size-10 justify-center" : "gap-2",
               )}
-              aria-label="Waypoint: перейти на главную"
+              aria-label={shellCopy[locale].homeLink}
               data-testid="sidebar-logo"
             >
               <WaypointLogo size="sidebar" markOnly priority />
@@ -381,12 +441,14 @@ export function AppShell({
                 <span className="text-[15px] font-semibold tracking-tight">Waypoint</span>
               ) : null}
             </Link>
-            {!collapsed ? <SidebarToggle collapsed={collapsed} onToggle={toggleSidebar} /> : null}
+            {!collapsed ? (
+              <SidebarToggle collapsed={collapsed} locale={locale} onToggle={toggleSidebar} />
+            ) : null}
           </header>
           <div className={cn("shrink-0", collapsed ? "px-0" : "px-2")}>
             <SidebarItem
               icon={Plus}
-              label="Новое направление"
+              label={shellCopy[locale].newDirection}
               href="/projects/new"
               collapsed={collapsed}
               variant="primary"
@@ -394,28 +456,29 @@ export function AppShell({
             />
           </div>
           <div className={cn("shrink-0 pt-4", collapsed ? "px-0" : "px-2")}>
-            <Navigation collapsed={collapsed} project={project} />
+            <Navigation collapsed={collapsed} locale={locale} project={project} />
           </div>
           <div className="flex-1" aria-hidden="true" />
           <nav
             className={cn("shrink-0", collapsed ? "px-0" : "px-2")}
-            aria-label="Дополнительная навигация"
+            aria-label={shellCopy[locale].additionalNavigation}
           >
             <SidebarItem
               icon={Settings}
-              label="Настройки"
+              label={shellCopy[locale].settings}
               href="/settings/profile"
               active={usePathname() === "/settings/profile"}
               collapsed={collapsed}
             />
           </nav>
           <footer className={cn("shrink-0 pb-3 pt-1", collapsed ? "px-0" : "px-2")}>
-            <CollapsedTooltip label="Меню пользователя" enabled={collapsed}>
+            <CollapsedTooltip label={shellCopy[locale].userMenu} enabled={collapsed}>
               <UserMenu
                 displayName={displayName}
                 email={email}
                 canOpenAdmin={canOpenAdmin}
                 collapsed={collapsed}
+                locale={locale}
               />
             </CollapsedTooltip>
           </footer>
@@ -425,12 +488,12 @@ export function AppShell({
             href="#main-content"
             className="sr-only z-50 rounded-md bg-primary px-3 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4"
           >
-            Перейти к содержанию
+            {shellCopy[locale].skipToContent}
           </a>
           <header className="sticky top-0 z-20 flex h-14 items-center gap-3 border-b border-border/70 bg-background px-4 sm:px-6 md:hidden">
             <Sheet open={mobileNavigationOpen} onOpenChange={setMobileNavigationOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" aria-label="Открыть навигацию">
+                <Button variant="ghost" size="icon" aria-label={shellCopy[locale].openNavigation}>
                   <Menu className="size-[18px]" aria-hidden="true" />
                 </Button>
               </SheetTrigger>
@@ -445,28 +508,37 @@ export function AppShell({
                 <div className="space-y-4 px-3 pt-3">
                   <SidebarItem
                     icon={Plus}
-                    label="Новое направление"
+                    label={shellCopy[locale].newDirection}
                     href="/projects/new"
                     variant="primary"
                     onClick={() => setMobileNavigationOpen(false)}
                   />
-                  <Navigation project={project} onNavigate={() => setMobileNavigationOpen(false)} />
+                  <Navigation
+                    locale={locale}
+                    project={project}
+                    onNavigate={() => setMobileNavigationOpen(false)}
+                  />
                 </div>
                 <div className="mt-auto border-t border-border/70 p-3">
                   <SidebarItem
                     icon={Settings}
-                    label="Настройки"
+                    label={shellCopy[locale].settings}
                     href="/settings/profile"
                     onClick={() => setMobileNavigationOpen(false)}
                   />
-                  <UserMenu displayName={displayName} email={email} canOpenAdmin={canOpenAdmin} />
+                  <UserMenu
+                    displayName={displayName}
+                    email={email}
+                    canOpenAdmin={canOpenAdmin}
+                    locale={locale}
+                  />
                 </div>
               </SheetContent>
             </Sheet>
             <Link
               href="/dashboard"
               className="flex items-center gap-2"
-              aria-label="Waypoint: перейти на главную"
+              aria-label={shellCopy[locale].homeLink}
             >
               <WaypointLogo size="sidebar" markOnly priority />
               <span className="text-[15px] font-semibold tracking-tight">Waypoint</span>

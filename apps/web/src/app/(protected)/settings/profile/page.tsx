@@ -8,21 +8,59 @@ import { ThemeSwitcher } from "@/features/navigation/components/theme-switcher"
 import { ProfileForm } from "@/features/profile/components/profile-form"
 import { timezoneOptions } from "@/features/profile/schema"
 
-export const metadata: Metadata = { title: "Настройки" }
+export const metadata: Metadata = { title: "Settings" }
+
+const copy = {
+  ru: {
+    loadError: "Не удалось загрузить профиль. Обновите страницу или попробуйте позже.",
+    settings: "Настройки",
+    profile: "Профиль",
+    appearance: "Внешний вид",
+    learning: "Обучение",
+    notifications: "Уведомления",
+    security: "Безопасность",
+    initials: "Инициалы",
+    emailUnavailable: "Эл. почта недоступна",
+    memberSince: "С нами с",
+    intro:
+      "Измените имя, язык материалов и часовой пояс. Эти данные используются во всём Waypoint.",
+    appearanceDescription:
+      "Выберите светлую, тёмную тему или режим как в системе. Изменение применяется сразу и сохраняется после обновления страницы.",
+    notificationsDescription:
+      "Напоминания об обучении пока не настроены в Waypoint. Когда они появятся, управление будет доступно здесь.",
+  },
+  en: {
+    loadError: "We couldn't load your profile. Refresh the page or try again later.",
+    settings: "Settings",
+    profile: "Profile",
+    appearance: "Appearance",
+    learning: "Learning",
+    notifications: "Notifications",
+    security: "Security",
+    initials: "Initials",
+    emailUnavailable: "Email unavailable",
+    memberSince: "Member since",
+    intro:
+      "Update your name, material language, and time zone. These details are used throughout Waypoint.",
+    appearanceDescription:
+      "Choose light, dark, or system appearance. The change applies immediately and remains after refreshing the page.",
+    notificationsDescription:
+      "Learning reminders are not configured in Waypoint yet. When they are available, you will manage them here.",
+  },
+} as const
 
 export default async function ProfileSettingsPage() {
   const user = await requireUser("/settings/profile")
   const profile = await getCurrentUserProfile()
+  const locale = profile?.language === "en" ? "en" : "ru"
+  const text = copy[locale]
 
-  if (!profile) {
+  if (!profile)
     return (
       <Alert variant="destructive">
-        <AlertDescription>
-          Не удалось загрузить профиль. Обновите страницу или попробуйте позже.
-        </AlertDescription>
+        <AlertDescription>{text.loadError}</AlertDescription>
       </Alert>
     )
-  }
 
   const timezone = timezoneOptions.find((option) => option === profile.timezone) ?? "UTC"
   const initials = profile.displayName
@@ -31,83 +69,74 @@ export default async function ProfileSettingsPage() {
     .slice(0, 2)
     .map((part) => part[0])
     .join("")
-    .toLocaleUpperCase("ru-RU")
-  const registeredAt = new Intl.DateTimeFormat("ru-RU", { dateStyle: "medium" }).format(
-    new Date(user.created_at),
-  )
+    .toLocaleUpperCase(locale === "en" ? "en-US" : "ru-RU")
+  const registeredAt = new Intl.DateTimeFormat(locale === "en" ? "en-US" : "ru-RU", {
+    dateStyle: "medium",
+  }).format(new Date(user.created_at))
 
   return (
     <div className="grid gap-8 lg:grid-cols-[12rem_minmax(0,42rem)]">
       <aside className="h-fit space-y-1 lg:sticky lg:top-8">
-        <p className="mb-3 text-sm font-medium text-muted-foreground">Настройки</p>
-        <SettingLink icon={UserRound} label="Профиль" href="#profile" active />
-        <SettingLink icon={Palette} label="Внешний вид" href="#appearance" />
-        <SettingLink icon={BookOpen} label="Обучение" href="#learning" />
-        <SettingLink icon={Bell} label="Уведомления" href="#notifications" />
-        <SettingLink icon={LockKeyhole} label="Безопасность" href="#security" />
+        <p className="mb-3 text-sm font-medium text-muted-foreground">{text.settings}</p>
+        <SettingLink icon={UserRound} label={text.profile} href="#profile" active />
+        <SettingLink icon={Palette} label={text.appearance} href="#appearance" />
+        <SettingLink icon={BookOpen} label={text.learning} href="#learning" />
+        <SettingLink icon={Bell} label={text.notifications} href="#notifications" />
+        <SettingLink icon={LockKeyhole} label={text.security} href="#security" />
       </aside>
-
       <div className="space-y-10">
         <header id="profile" className="scroll-mt-8 border-b border-border/70 pb-7">
           <div className="flex items-start gap-4">
             <div
               className="flex size-12 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold text-muted-foreground"
-              aria-label={`Инициалы: ${initials || "П"}`}
+              aria-label={`${text.initials}: ${initials || "P"}`}
             >
-              {initials || "П"}
+              {initials || "P"}
             </div>
             <div className="min-w-0">
               <h1 className="truncate text-2xl font-semibold tracking-tight">
                 {profile.displayName}
               </h1>
               <p className="mt-1 truncate text-sm text-muted-foreground">
-                {user.email ?? "Эл. почта недоступна"}
+                {user.email ?? text.emailUnavailable}
               </p>
-              <p className="mt-2 text-sm text-muted-foreground">С нами с {registeredAt}</p>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {text.memberSince} {registeredAt}
+              </p>
             </div>
           </div>
-          <p className="mt-5 max-w-xl text-sm leading-6 text-muted-foreground">
-            Измените имя, язык материалов и часовой пояс. Эти данные используются во всём Waypoint.
-          </p>
+          <p className="mt-5 max-w-xl text-sm leading-6 text-muted-foreground">{text.intro}</p>
         </header>
-
         <ProfileForm
-          email={user.email ?? "Эл. почта недоступна"}
-          initialValues={{
-            displayName: profile.displayName,
-            language: profile.language,
-            timezone,
-          }}
+          email={user.email ?? text.emailUnavailable}
+          locale={locale}
+          initialValues={{ displayName: profile.displayName, language: profile.language, timezone }}
         />
-
         <section
           id="appearance"
           className="scroll-mt-8 border-t border-border/70 pt-7"
           aria-labelledby="appearance-heading"
         >
           <h2 id="appearance-heading" className="text-base font-semibold">
-            Внешний вид
+            {text.appearance}
           </h2>
           <p className="mt-1 max-w-xl text-sm leading-6 text-muted-foreground">
-            Выберите светлую, тёмную тему или режим как в системе. Изменение применяется сразу и
-            сохраняется после обновления страницы.
+            {text.appearanceDescription}
           </p>
           <div className="mt-4">
             <ThemeSwitcher showLabel />
           </div>
         </section>
-
         <section
           id="notifications"
           className="scroll-mt-8 border-t border-border/70 pt-7"
           aria-labelledby="notifications-heading"
         >
           <h2 id="notifications-heading" className="text-base font-semibold">
-            Уведомления
+            {text.notifications}
           </h2>
           <p className="mt-1 max-w-xl text-sm leading-6 text-muted-foreground">
-            Напоминания об обучении пока не настроены в Waypoint. Когда они появятся, управление
-            будет доступно здесь.
+            {text.notificationsDescription}
           </p>
         </section>
       </div>
