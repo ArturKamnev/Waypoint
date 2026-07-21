@@ -50,7 +50,7 @@ describe("OpenRouter structured-output adapter", () => {
       type: "json_schema",
       json_schema: { name: "learning_roadmap", strict: true },
     })
-    expect(body.provider).toEqual({ require_parameters: true, allow_fallbacks: true })
+    expect(body.provider).toEqual({ require_parameters: true })
     expect(body.plugins).toEqual([{ id: "response-healing" }])
     expect(response).toMatchObject({ actualModel: "provider/actual-free", contentType: "string" })
   })
@@ -130,12 +130,36 @@ describe("OpenRouter structured-output adapter", () => {
     } satisfies Partial<AiRouterError>)
   })
 
-  it("distinguishes an unauthorized credential from a missing provider connection", async () => {
+  it("classifies authentication and request-contract failures without marking them unavailable", async () => {
     const { provider } = providerWithBody({ error: { code: "invalid_api_key" } }, 401)
     await expect(provider.complete(request())).rejects.toMatchObject({
-      code: "AI_PROVIDER_UNAUTHORIZED",
+      code: "AI_PROVIDER_AUTHENTICATION",
       providerStatus: 401,
     } satisfies Partial<AiRouterError>)
+
+    const invalidRequest = providerWithBody(
+      { error: { code: "invalid_parameters", message: "response_format is invalid" } },
+      400,
+    ).provider
+    await expect(invalidRequest.complete(request())).rejects.toMatchObject({
+      code: "AI_PROVIDER_REQUEST_INVALID",
+      providerStatus: 400,
+      openRouterErrorCode: "invalid_parameters",
+      openRouterErrorMessage: "response_format is invalid",
+    } satisfies Partial<AiRouterError>)
+  })
+
+  it("uses Luna's minimal single-model contract", async () => {
+    const { provider, calls } = providerWithBody({
+      model: "openai/gpt-5.6-luna",
+      choices: [{ finish_reason: "stop", message: { content: '{\"answer\":\"ok\"}' } }],
+    })
+    await provider.complete({ ...request(), model: "openai/gpt-5.6-luna" })
+    const body = JSON.parse(String(calls[0]?.body)) as Record<string, unknown>
+    expect(body).toMatchObject({ model: "openai/gpt-5.6-luna", stream: false })
+    expect(body).not.toHaveProperty("provider")
+    expect(body).not.toHaveProperty("plugins")
+    expect(body).not.toHaveProperty("temperature")
   })
 })
 

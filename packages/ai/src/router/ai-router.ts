@@ -292,6 +292,9 @@ export class AiRouter {
               ...(normalized.providerStatus === undefined ? {} : { providerStatus: normalized.providerStatus }),
               ...(normalized.providerStatus === undefined ? {} : { httpStatus: normalized.providerStatus }),
               ...(normalized.openRouterErrorCode === undefined ? {} : { openRouterErrorCode: normalized.openRouterErrorCode }),
+              ...(normalized.openRouterErrorMessage === undefined
+                ? {}
+                : { openRouterErrorMessage: normalized.openRouterErrorMessage }),
               normalizedErrorCode: normalized.code, errorCode: normalized.code,
               ...(normalized.finishReason === undefined ? {} : { finishReason: normalized.finishReason }),
               latencyMs: Math.max(0, this.now().getTime() - attemptStartedAt.getTime()),

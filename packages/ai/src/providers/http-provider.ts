@@ -77,7 +77,9 @@ export async function requestChatCompletion(
               },
             }
           : {}),
-        ...(request.input.responseHealing ? { plugins: [{ id: "response-healing" }] } : {}),
+        ...(!isBuildWeekSingleModel && request.input.responseHealing
+          ? { plugins: [{ id: "response-healing" }] }
+          : {}),
       }),
       signal: request.signal,
     })
@@ -86,30 +88,40 @@ export async function requestChatCompletion(
     throw new AiRouterError("AI_PROVIDER_UNAVAILABLE", { retryable: true })
   }
 
+  const providerError = response.ok ? undefined : await readProviderError(response)
   if (response.status === 429) {
-    throw new AiRouterError("AI_PROVIDER_RATE_LIMITED", { retryable: true, providerStatus: 429, openRouterErrorCode: await errorCode(response) })
+    throw new AiRouterError("AI_PROVIDER_RATE_LIMITED", { retryable: true, providerStatus: 429, ...providerError })
   }
-  if (response.status === 401 || response.status === 403) {
-    throw new AiRouterError("AI_PROVIDER_UNAUTHORIZED", { providerStatus: response.status, openRouterErrorCode: await errorCode(response) })
+  if (response.status === 401) {
+    throw new AiRouterError("AI_PROVIDER_AUTHENTICATION", { providerStatus: 401, ...providerError })
+  }
+  if (response.status === 403) {
+    throw new AiRouterError("AI_PROVIDER_UNAUTHORIZED", { providerStatus: 403, ...providerError })
   }
   if (response.status === 402) {
-    throw new AiRouterError("AI_PROVIDER_PAYMENT_REQUIRED", { providerStatus: 402, openRouterErrorCode: await errorCode(response) })
+    throw new AiRouterError("AI_PROVIDER_PAYMENT_REQUIRED", { providerStatus: 402, ...providerError })
   }
   if (!response.ok) {
-    const openRouterErrorCode = await errorCode(response)
+    const openRouterErrorCode = providerError?.openRouterErrorCode
     if (
       (response.status === 400 || response.status === 422) &&
       /unsupported.*(schema|response_format|structured)|(?:schema|response_format|structured).*unsupported/iu.test(openRouterErrorCode ?? "")
     ) {
       throw new AiRouterError("AI_PROVIDER_UNSUPPORTED_SCHEMA", {
         providerStatus: response.status,
-        openRouterErrorCode,
+        ...providerError,
+      })
+    }
+    if (response.status === 400 || response.status === 422) {
+      throw new AiRouterError("AI_PROVIDER_REQUEST_INVALID", {
+        providerStatus: response.status,
+        ...providerError,
       })
     }
     throw new AiRouterError("AI_PROVIDER_UNAVAILABLE", {
       retryable: response.status >= 500,
       providerStatus: response.status,
-      openRouterErrorCode,
+      ...providerError,
     })
   }
 
@@ -186,11 +198,18 @@ export async function requestChatCompletion(
   }
 }
 
-async function errorCode(response: Response) {
+async function readProviderError(response: Response) {
   try {
-    const body = await response.clone().json() as { error?: { code?: unknown } }
-    return typeof body.error?.code === "string" ? body.error.code.slice(0, 120) : undefined
+    const body = await response.clone().json() as { error?: { code?: unknown; message?: unknown; metadata?: unknown } }
+    return {
+      ...(typeof body.error?.code === "string"
+        ? { openRouterErrorCode: body.error.code.slice(0, 120) }
+        : {}),
+      ...(typeof body.error?.message === "string"
+        ? { openRouterErrorMessage: body.error.message.replace(/\s+/gu, " ").slice(0, 500) }
+        : {}),
+    }
   } catch {
-    return undefined
+    return {}
   }
 }

@@ -12,7 +12,6 @@ import {
   getLearningProject,
   getProjectInterview,
   getPracticeTaskForUser,
-  saveObjectiveEvaluationConfigFromServer,
   getRoadmapNode,
   listRoadmapNodes,
   practiceJson,
@@ -40,8 +39,12 @@ import {
   practiceNodeIdSchema,
   practiceSubmissionInputSchema,
   practiceTaskIdSchema,
+  practiceGenerationOutputSchema,
+  practiceTaskTypes,
   practiceRubricDiagnostics,
   practiceTaskOutputSchema,
+  type PracticeGenerationOutput,
+  type PracticeTaskOutput,
   type PracticeSubmissionInput,
 } from "./practice.schemas"
 import {
@@ -224,7 +227,7 @@ async function generatePracticeTask(
           lesson: context.lessonContent,
           completedNodes: context.completedNodes,
         }),
-        outputSchema: practiceTaskOutputSchema,
+        outputSchema: practiceGenerationOutputSchema,
         requestId,
         promptVersion: PRACTICE_PROMPT_VERSION,
         schemaVersion: "practice-task-v1",
@@ -232,26 +235,27 @@ async function generatePracticeTask(
       },
       outputLocale,
     )
+    const task = toPersistedPracticeTask(generated.data, context.node)
     const { data: saved, error: saveError } = await updatePracticeTaskFromServer(
       trusted,
       reservation.id,
       {
         status: "ready",
-        task_type: generated.data.taskType,
-        submission_types: practiceJson(generated.data.submissionTypes),
-        evaluation_strategy: generated.data.evaluationStrategy,
-        title: generated.data.title,
-        instructions: generated.data.instructions,
+        task_type: task.taskType,
+        submission_types: practiceJson(task.submissionTypes),
+        evaluation_strategy: task.evaluationStrategy,
+        title: task.title,
+        instructions: task.instructions,
         content: practiceJson({
-          description: generated.data.description,
-          difficulty: generated.data.difficulty,
-          requirements: generated.data.requirements,
-          starterContent: generated.data.starterContent,
-          examples: generated.data.examples,
+          description: task.description,
+          difficulty: task.difficulty,
+          requirements: task.requirements,
+          starterContent: task.starterContent,
+          examples: task.examples,
         }),
-        rubric: practiceJson(generated.data.rubric),
-        tool_requirements: practiceJson(generated.data.toolRequirements),
-        passing_score: generated.data.rubric.passingScore,
+        rubric: practiceJson(task.rubric),
+        tool_requirements: practiceJson(task.toolRequirements),
+        passing_score: task.rubric.passingScore,
         ai_request_id: generated.requestId,
         generation_metadata: practiceJson({ fallbackUsed: false, outputLocale }),
         generation_completed_at: new Date().toISOString(),
@@ -259,12 +263,6 @@ async function generatePracticeTask(
       },
     )
     if (saveError || !saved) throw new Error("Practice persistence failed")
-    if (generated.data.objectiveConfig)
-      await saveObjectiveEvaluationConfigFromServer(
-        trusted,
-        saved.id,
-        practiceJson(generated.data.objectiveConfig),
-      )
     return finishReadyPractice(context, saved)
   } catch (cause) {
     if (reservation && shouldUseDeterministicFallback(cause)) {
@@ -305,6 +303,50 @@ async function generatePracticeTask(
       })
     return { status: "error", code: practiceErrorCode(cause) }
   }
+}
+
+function toPersistedPracticeTask(
+  generated: PracticeGenerationOutput,
+  node: { title: string; difficulty: string },
+): PracticeTaskOutput {
+  return practiceTaskOutputSchema.parse({
+    title: node.title,
+    description: generated.instruction,
+    taskType: normalizePracticeTaskType(generated.type),
+    submissionTypes: [normalizeSubmissionType(generated.expectedAnswerFormat)],
+    evaluationStrategy: "ai_only",
+    difficulty: node.difficulty,
+    instructions: generated.instruction,
+    requirements: generated.rubricCriteria.map((criterion) => criterion.description),
+    starterContent: null,
+    examples: [],
+    rubric: {
+      criteria: generated.rubricCriteria.map((criterion) => ({
+        id: crypto.randomUUID(),
+        name: criterion.criterion,
+        description: criterion.description,
+        weight: criterion.weight,
+        required: criterion.required,
+        evidenceExpected: [criterion.evidence],
+      })),
+      passingScore: generated.passingScore,
+    },
+    toolRequirements: [],
+    objectiveConfig: null,
+  })
+}
+
+function normalizePracticeTaskType(value: string): PracticeTaskOutput["taskType"] {
+  const normalized = value.trim().toLowerCase().replace(/[\s-]+/g, "_")
+  return practiceTaskTypes.find((candidate) => candidate === normalized) ?? "long_answer"
+}
+
+function normalizeSubmissionType(value: string): "text" | "code" | "text_with_code" {
+  const normalized = value.trim().toLowerCase()
+  if (normalized.includes("code") && (normalized.includes("text") || normalized.includes("explanation")))
+    return "text_with_code"
+  if (normalized.includes("code")) return "code"
+  return "text"
 }
 
 async function finishReadyPractice(

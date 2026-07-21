@@ -27,7 +27,6 @@ export default async function ProjectSetupPage({ params }: { params: Promise<{ i
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <header className="space-y-2">
-        <p className="text-sm font-medium text-primary">{copy.pageDirection}: {project.title}</p>
         <h1 className="text-balance text-3xl font-semibold tracking-tight">
           {copy.pageTitle}
         </h1>
@@ -37,7 +36,7 @@ export default async function ProjectSetupPage({ params }: { params: Promise<{ i
       </header>
       <ProjectSetupFlow
         projectId={project.id}
-        projectTitle={project.title}
+        initialProjectGoal={project.raw_goal}
         initialInterview={interview ? toInterviewView(interview) : null}
         locale={locale}
       />

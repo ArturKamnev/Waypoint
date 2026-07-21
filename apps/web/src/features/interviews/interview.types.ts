@@ -23,6 +23,7 @@ export type InterviewActionCode =
   | "INTERVIEW_NOT_READY"
   | "INTERVIEW_DATA_INVALID"
   | "INTERVIEW_ANSWERS_INVALID"
+  | "INTERVIEW_GOAL_UPDATE_FAILED"
   | "AI_USER_DAILY_REQUEST_LIMIT"
   | "AI_DISABLED"
   | "AI_INVALID_OUTPUT"
@@ -31,6 +32,7 @@ export type InterviewActionCode =
   | "INTERVIEW_ANSWERS_SAVED"
   | "INTERVIEW_PROFILE_READY"
   | "INTERVIEW_FALLBACK_APPLIED"
+  | "INTERVIEW_SUGGESTED_GOAL_APPLIED"
 
 export type InterviewActionResult =
   | { status: "error"; code: InterviewActionCode }

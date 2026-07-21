@@ -1,5 +1,8 @@
 export {
   createLearningProject,
+  applyGoalValidationToProject,
+  applyLearningProfileToProject,
+  applySuggestedLearningProjectGoal,
   getLearningProject,
   listActiveLearningProjects,
   listLearningProjects,

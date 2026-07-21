@@ -22,13 +22,13 @@ import { generateRoadmapAction } from "@/features/roadmaps/actions"
 import { formatDuration, type Locale } from "@/i18n"
 import { getLearnerMessages } from "@/i18n/learner"
 
-import { completeProjectInterviewAction, saveProjectInterviewAnswersAction, startProjectInterviewAction } from "../actions"
+import { applySuggestedGoalAction, completeProjectInterviewAction, saveProjectInterviewAnswersAction, startProjectInterviewAction } from "../actions"
 import type { InterviewAnswers, InterviewQuestion } from "../interview.schemas"
 import type { InterviewActionCode, ProjectInterviewView } from "../interview.types"
 
 interface ProjectSetupFlowProps {
   projectId: string
-  projectTitle: string
+  initialProjectGoal: string
   initialInterview: ProjectInterviewView | null
   locale: Locale
 }
@@ -46,6 +46,7 @@ function getActionMessage(copy: SetupCopy, code: InterviewActionCode) {
     INTERVIEW_NOT_READY: copy.interviewNotReady,
     INTERVIEW_DATA_INVALID: copy.interviewDataInvalid,
     INTERVIEW_ANSWERS_INVALID: copy.answersInvalid,
+    INTERVIEW_GOAL_UPDATE_FAILED: copy.suggestedGoalSaveFailed,
     AI_USER_DAILY_REQUEST_LIMIT: copy.aiRateLimit,
     AI_DISABLED: copy.aiDisabled,
     AI_INVALID_OUTPUT: copy.aiOutputInvalid,
@@ -54,16 +55,20 @@ function getActionMessage(copy: SetupCopy, code: InterviewActionCode) {
     INTERVIEW_ANSWERS_SAVED: copy.answersSaved,
     INTERVIEW_PROFILE_READY: copy.profileReady,
     INTERVIEW_FALLBACK_APPLIED: copy.fallbackApplied,
+    INTERVIEW_SUGGESTED_GOAL_APPLIED: copy.suggestedGoalApplied,
   }
   return messages[code]
 }
 
-export function ProjectSetupFlow({ projectId, projectTitle, initialInterview, locale }: ProjectSetupFlowProps) {
+export function ProjectSetupFlow({ projectId, initialProjectGoal, initialInterview, locale }: ProjectSetupFlowProps) {
   const copy = getLearnerMessages(locale).setup
   const router = useRouter()
   const [interview, setInterview] = useState(initialInterview)
   const [step, setStep] = useState(0)
   const [pendingAction, setPendingAction] = useState<"starting" | "questions" | "saving" | "completing" | "roadmap" | null>(null)
+  const [currentGoal, setCurrentGoal] = useState(initialProjectGoal)
+  const [suggestionApplied, setSuggestionApplied] = useState(false)
+  const [applyingSuggestion, setApplyingSuggestion] = useState(false)
   const form = useForm<AnswerFormValues>({ defaultValues: { answers: initialInterview?.answers ?? {} } })
   const questions = interview?.questions ?? []
   const currentQuestion = questions[step]
@@ -124,18 +129,34 @@ export function ProjectSetupFlow({ projectId, projectTitle, initialInterview, lo
     router.refresh()
   }
 
+  async function applySuggestedGoal() {
+    const suggestedGoal = interview?.validatorResult?.normalizedGoal
+    if (!suggestedGoal || suggestionApplied) return
+    setApplyingSuggestion(true)
+    const result = await applySuggestedGoalAction(projectId, currentGoal)
+    setApplyingSuggestion(false)
+    if (result.status === "error") {
+      toast.error(getActionMessage(copy, result.code))
+      return
+    }
+    setCurrentGoal(suggestedGoal)
+    setSuggestionApplied(true)
+    toast.success(getActionMessage(copy, result.code))
+    router.refresh()
+  }
+
   if (pendingAction === "starting") return <MentorGenerationState operation="goal" />
   if (pendingAction === "questions") return <MentorGenerationState operation="interview" />
   if (pendingAction === "completing") return <MentorGenerationState operation="profile" />
   if (pendingAction === "roadmap") return <MentorGenerationState operation="roadmap" />
 
   if (!interview || interview.status === "pending") {
-    return <Card className="max-w-2xl"><CardHeader><CardTitle>{copy.title}</CardTitle><CardDescription>{copy.description} «{projectTitle}».</CardDescription></CardHeader><CardContent><Button onClick={() => void startInterview()} disabled={isWorking}>{isWorking ? copy.studying : copy.start}</Button></CardContent></Card>
+    return <Card className="max-w-2xl"><CardHeader><CardTitle>{copy.title}</CardTitle><CardDescription>{copy.description}</CardDescription></CardHeader><CardContent><Button onClick={() => void startInterview()} disabled={isWorking}>{isWorking ? copy.studying : copy.start}</Button></CardContent></Card>
   }
 
   if (interview.status === "failed") {
     const isInvalidGoal = interview.validatorResult?.isValid === false
-    return <Card className="max-w-2xl"><CardHeader><CardTitle>{isInvalidGoal ? copy.clarifyGoal : copy.questionsFailed}</CardTitle><CardDescription>{isInvalidGoal ? copy.clarifyDescription : copy.failedDescription}</CardDescription></CardHeader><CardContent className="space-y-4"><Alert variant={isInvalidGoal ? "default" : "destructive"}><AlertTitle>{isInvalidGoal ? copy.recommendation : copy.unavailable}</AlertTitle><AlertDescription className="space-y-2"><p>{interview.validatorResult?.clarification ?? copy.failedDescription}</p>{validationWarnings.length > 0 ? <ul className="list-disc space-y-1 pl-4">{validationWarnings.map((warning) => <li key={warning}>{warning}</li>)}</ul> : null}</AlertDescription></Alert>{interview.validatorResult?.normalizedGoal ? <div className="rounded-lg border bg-muted/40 p-4 text-sm"><p className="font-medium">{copy.suggestedGoal}</p><p className="mt-1 text-muted-foreground">{interview.validatorResult.normalizedGoal}</p></div> : null}<div className="flex flex-wrap gap-3">{isInvalidGoal ? <Button asChild variant="outline"><Link href={`/projects/${projectId}`}>{copy.editGoal}</Link></Button> : null}<Button onClick={() => void startInterview()} disabled={isWorking}>{isWorking ? copy.retrying : copy.retry}</Button></div></CardContent></Card>
+    return <Card className="max-w-2xl"><CardHeader><CardTitle>{isInvalidGoal ? copy.broadGoalTitle : copy.questionsFailed}</CardTitle><CardDescription>{isInvalidGoal ? copy.broadGoalDescription : copy.failedDescription}</CardDescription></CardHeader><CardContent className="space-y-4"><Alert variant={isInvalidGoal ? "default" : "destructive"}><AlertTitle>{isInvalidGoal ? copy.recommendation : copy.unavailable}</AlertTitle><AlertDescription className="space-y-2"><p>{interview.validatorResult?.clarification ?? copy.failedDescription}</p>{validationWarnings.length > 0 ? <ul className="list-disc space-y-1 pl-4">{validationWarnings.map((warning) => <li key={warning}>{warning}</li>)}</ul> : null}</AlertDescription></Alert>{interview.validatorResult?.normalizedGoal ? <div className="rounded-lg border bg-muted/40 p-4 text-sm"><p className="font-medium">{copy.suggestedGoal}</p><p className="mt-1 text-muted-foreground">{suggestionApplied ? currentGoal : interview.validatorResult.normalizedGoal}</p></div> : null}<div className="flex flex-wrap gap-3">{isInvalidGoal && interview.validatorResult?.normalizedGoal ? <Button variant="outline" onClick={() => void applySuggestedGoal()} disabled={isWorking || applyingSuggestion || suggestionApplied}>{applyingSuggestion ? copy.saving : suggestionApplied ? copy.suggestedGoalApplied : copy.useSuggestedGoal}</Button> : null}<Button onClick={() => void startInterview()} disabled={isWorking || applyingSuggestion}>{isWorking ? copy.retrying : copy.retry}</Button></div></CardContent></Card>
   }
 
   if (interview.status === "completed" && interview.learningProfile) return <LearningProfileSummary copy={copy} locale={locale} profile={interview.learningProfile} projectId={projectId} />

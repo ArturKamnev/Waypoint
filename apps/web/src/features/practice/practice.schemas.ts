@@ -104,6 +104,46 @@ export const practiceTaskOutputSchema = z
     }
   })
 
+/**
+ * Luna transport contract: only learner-facing practice content. Server code owns every
+ * persistence field, criterion ID, null value, and evaluation implementation detail.
+ */
+export const practiceGenerationOutputSchema = z
+  .object({
+    type: text(2, 80),
+    instruction: text(30, 6000),
+    expectedAnswerFormat: text(2, 80),
+    rubricCriteria: z
+      .array(
+        z
+          .object({
+            criterion: text(2, 120),
+            description: text(10, 500),
+            evidence: text(2, 240),
+            weight: z.number().int().min(1).max(100),
+            required: z.boolean(),
+          })
+          .strict(),
+      )
+      .min(2)
+      .max(6),
+    passingScore: z.number().int().min(50).max(100),
+  })
+  .strict()
+  .superRefine((task, context) => {
+    if (task.rubricCriteria.reduce((sum, criterion) => sum + criterion.weight, 0) !== 100)
+      context.addIssue({ code: "custom", path: ["rubricCriteria"], message: "Rubric weights must total 100." })
+    if (!task.rubricCriteria.some((criterion) => criterion.required))
+      context.addIssue({ code: "custom", path: ["rubricCriteria"], message: "At least one rubric criterion must be required." })
+    const names = new Set<string>()
+    for (const criterion of task.rubricCriteria) {
+      const key = criterion.criterion.toLocaleLowerCase()
+      if (names.has(key))
+        context.addIssue({ code: "custom", path: ["rubricCriteria"], message: "Rubric criteria must be unique." })
+      names.add(key)
+    }
+  })
+
 export const practiceNodeIdSchema = z.uuid()
 export const practiceTaskIdSchema = z.uuid()
 export const practiceSubmissionInputSchema = z
@@ -118,18 +158,21 @@ export const practiceSubmissionInputSchema = z
   .strict()
 
 export type PracticeTaskOutput = z.output<typeof practiceTaskOutputSchema>
+export type PracticeGenerationOutput = z.output<typeof practiceGenerationOutputSchema>
 export type PracticeSubmissionInput = z.output<typeof practiceSubmissionInputSchema>
 
 /** Safe structural diagnostics for malformed AI rubrics; never includes learner content. */
 export function practiceRubricDiagnostics(value: unknown) {
   const task = isRecord(value) ? value : null
-  const rubric = task?.rubric
-  const criteria = isRecord(rubric) && Array.isArray(rubric.criteria) ? rubric.criteria : null
+  const criteria = Array.isArray(task?.rubricCriteria)
+    ? task.rubricCriteria
+    : isRecord(task?.rubric) && Array.isArray(task.rubric.criteria)
+      ? task.rubric.criteria
+      : null
   const weights = criteria
     ? criteria.map((criterion) => (isRecord(criterion) && typeof criterion.weight === "number" ? criterion.weight : null))
     : []
   return {
-    rubricType: Array.isArray(rubric) ? "array" : rubric === null ? "null" : typeof rubric,
     criteriaCount: criteria?.length ?? null,
     criterionKeys: criteria
       ? criteria.map((criterion) => (isRecord(criterion) ? Object.keys(criterion).sort() : [])).slice(0, 6)
@@ -138,7 +181,7 @@ export function practiceRubricDiagnostics(value: unknown) {
     weightSum: weights.every((weight) => typeof weight === "number")
       ? weights.reduce((sum, weight) => sum + (weight ?? 0), 0)
       : null,
-    passingScore: isRecord(rubric) ? rubric.passingScore ?? null : null,
+    passingScore: task?.passingScore ?? (isRecord(task?.rubric) ? task.rubric.passingScore ?? null : null),
   }
 }
 

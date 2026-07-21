@@ -24,7 +24,7 @@ export type ProjectLevel = (typeof PROJECT_LEVELS)[number]
 export interface LearningProjectInput {
   title: string
   rawGoal: string
-  direction: ProjectDirection
-  currentLevel: ProjectLevel
-  weeklyHours: number
+  direction: ProjectDirection | null
+  currentLevel: ProjectLevel | null
+  weeklyHours: number | null
 }

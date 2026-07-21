@@ -9,6 +9,7 @@ import {
 
 import {
   practiceSubmissionInputSchema,
+  practiceGenerationOutputSchema,
   practiceTaskOutputSchema,
 } from "../../apps/web/src/features/practice/practice.schemas"
 import { PracticeFallbackFactory } from "../../apps/web/src/features/practice/practice-fallback.factory"
@@ -88,6 +89,27 @@ describe("Universal Practice Engine contracts", () => {
       100,
     )
     expect(provider.calls).toHaveLength(1)
+  })
+  it("keeps Luna's transport schema free of persistence fields and unions", () => {
+    const generated = {
+      type: "code_solution",
+      instruction: "Write a small Python function that returns the sum of two numbers and explain your choices.",
+      expectedAnswerFormat: "code",
+      rubricCriteria: [
+        { criterion: "Function", description: "The function returns the expected sum.", evidence: "A callable function", weight: 60, required: true },
+        { criterion: "Explanation", description: "The answer explains the chosen names.", evidence: "A short explanation", weight: 40, required: false },
+      ],
+      passingScore: 70,
+    }
+    expect(practiceGenerationOutputSchema.safeParse(generated).success).toBe(true)
+    expect(
+      practiceGenerationOutputSchema.safeParse({
+        ...generated,
+        type: "written explanation",
+        expectedAnswerFormat: "text response",
+      }).success,
+    ).toBe(true)
+    expect(practiceGenerationOutputSchema.safeParse({ ...generated, id: "database-id" }).success).toBe(false)
   })
   it("rejects an invalid rubric and invalid AI task output", async () => {
     const invalid = {
