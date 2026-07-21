@@ -14,9 +14,10 @@ describe("Waypoint UI polish contracts", () => {
     expect(shell).toContain('collapsed ? "px-0" : "px-2"')
     expect(shell).toContain('collapsed ? "size-10 justify-center" : "gap-2"')
     expect(shell).toContain('className="flex size-10 shrink-0 items-center justify-center"')
+    expect(shell).toContain("w-full min-w-0 max-w-full self-start flex-col overflow-x-hidden overflow-y-auto")
     expect(shell).toContain("document.cookie = `waypoint-sidebar-collapsed=")
     expect(shell).toContain("<CollapsedTooltip")
-    expect(shell).toMatch(/<Navigation\s+project=\{project\}\s+onNavigate=/)
+    expect(shell).toMatch(/<Navigation\s+locale=\{locale\}\s+project=\{project\}\s+onNavigate=/)
   })
 
   it("uses the requested Lucide navigation semantics and compact icon sizes", () => {
