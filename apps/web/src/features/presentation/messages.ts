@@ -29,7 +29,8 @@ const ru = {
         "Waypoint помогает сформулировать цель, выстроить персональный учебный маршрут и двигаться вперёд в комфортном темпе.",
       supporting:
         "Начните с учебной цели — наставник поможет превратить её в последовательный маршрут.",
-      action: "Продолжить обучение",
+      primaryAction: "Перейти в главное приложение",
+      demoAction: "Посмотреть демо-версию",
       availability: "Доступ сейчас открыт участникам раннего тестирования.",
     },
     auth: {
@@ -361,7 +362,8 @@ const en = {
       description:
         "Waypoint helps you define a goal, shape a personal learning route, and keep moving at a comfortable pace.",
       supporting: "Start with a learning goal — your mentor will turn it into a practical route.",
-      action: "Continue learning",
+      primaryAction: "Open Waypoint",
+      demoAction: "View demo",
       availability: "Access is currently open to early testing participants.",
     },
     auth: {

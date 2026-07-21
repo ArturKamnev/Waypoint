@@ -376,7 +376,7 @@ export function AppShell({
         <aside
           data-testid="desktop-sidebar"
           data-collapsed={collapsed ? "true" : "false"}
-          className="hidden h-dvh flex-col border-r border-border/70 bg-sidebar text-sidebar-foreground md:flex"
+          className="sticky top-0 hidden h-dvh self-start overflow-y-auto border-r border-border/70 bg-sidebar text-sidebar-foreground md:flex"
         >
           <header
             className={cn(
