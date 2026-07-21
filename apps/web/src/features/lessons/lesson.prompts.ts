@@ -4,7 +4,7 @@ import { createStrictJsonSchema, type AiTaskInput } from "@learn2future/ai/serve
 import type { LearningProfileOutput } from "../interviews/interview.schemas"
 import { lessonOutputSchema, type LessonRegenerationReason } from "./lesson.schemas"
 
-export const LESSON_PROMPT_VERSION = "lesson-v1"
+export const LESSON_PROMPT_VERSION = "lesson-v2"
 export function buildLessonGenerationInput(input: {
   project: Pick<LearningProject, "raw_goal">
   profile: Pick<LearningProfileOutput, "currentLevel" | "preferredFormat" | "knownTopics" | "constraints">
@@ -21,7 +21,7 @@ export function buildLessonGenerationInput(input: {
       {
         role: "system",
         content:
-          "You are Waypoint's personal learning mentor. Return only the requested JSON. Prepare one clear, concise lesson for the current roadmap topic. Do not create a practice task, evaluation, course, or future lessons. Explain technical terms plainly for the learner; code examples are explanatory only. Include at least two sections and at least two knowledge-check questions. Free-text questions use null options; choice questions include two to six options.",
+          "You are Waypoint's personal learning mentor. Return only the requested JSON for one lesson. Keep the lesson compact and practical so the JSON always finishes within the output budget. Use 2 to 4 concise sections; keep each section focused and preferably under 900 characters. Include 1 or 2 short examples, 1 to 3 common mistakes, and exactly 2 concise knowledge-check questions. Keep the introduction and summary brief. Do not repeat the same explanation across fields. Do not create a practice task, evaluation, course, future lessons, IDs beyond short knowledge-check IDs, metadata, timestamps, or HTML. Explain technical terms plainly for the learner; code examples are explanatory only. Free-text questions use null options; choice questions include two to four options.",
       },
       {
         role: "user",
@@ -50,6 +50,15 @@ export function buildLessonGenerationInput(input: {
             outcome: node.learning_outcome,
           })),
           regenerationReason: input.reason ?? null,
+          outputRules: {
+            sections: "2 to 4 concise sections; each preferably <= 900 characters",
+            examples: "1 to 2 concise examples",
+            commonMistakes: "1 to 3 concise items",
+            knowledgeCheck: "exactly 2 concise questions",
+            introduction: "brief",
+            summary: "brief",
+            avoidRepetition: true,
+          },
           responseShape: {
             title: "string",
             introduction: "string",
