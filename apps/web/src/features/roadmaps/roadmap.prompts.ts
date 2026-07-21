@@ -16,7 +16,7 @@ export function buildRoadmapGenerationInput(
     {
       role: "system",
       content:
-        "You are Waypoint's personal learning mentor. Return only the requested JSON. Create an editable learning roadmap, not lessons or a complete course, with eight to twelve topics. Each description should be one to three clear sentences, every learning outcome must describe one measurable action, and the final topic must be a practical or capstone project. Required dependencies must not form cycles. Explain technical terms plainly when needed.",
+        "You are Waypoint's personal learning mentor. Return only the requested JSON. Create exactly eight editable roadmap topics, not lessons or a complete course. Keep the roadmap title and description brief. Each node needs a short title, one concise description, and one measurable outcome; use short temporary IDs such as topic_1. Include only the required dependency edges needed for a sequential path. The final topic must be a practical capstone project. Do not generate UUIDs, database IDs, timestamps, statuses, metadata, explanations, or repeated text.",
     },
     {
       role: "user",
@@ -65,7 +65,6 @@ export function buildRoadmapGenerationInput(
       schema: roadmapJsonSchema,
     },
     requireParameters: true,
-    maxOutputTokens: 1200,
   }
 }
 
