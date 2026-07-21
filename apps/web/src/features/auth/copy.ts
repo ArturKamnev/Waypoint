@@ -1,4 +1,4 @@
-import { getMessages } from "@/features/presentation/messages"
+import type { getMessages } from "@/features/presentation/messages"
 
 import type { AuthResultCode } from "./result"
 
@@ -21,6 +21,7 @@ const resultMessageKeys: Record<AuthResultCode, keyof AuthCopy> = {
   AUTH_ACCOUNT_CREATED: "accountCreated",
   AUTH_CONFIRMATION_SENT: "confirmationSent",
   AUTH_SIGNED_IN: "signedIn",
+  AUTH_SIGNED_OUT: "signedOut",
   AUTH_RECOVERY_SENT: "recoverySent",
   AUTH_PASSWORD_UPDATED: "passwordUpdated",
 }

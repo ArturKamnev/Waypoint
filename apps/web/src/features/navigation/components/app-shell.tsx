@@ -45,7 +45,7 @@ import {
 } from "@learn2future/ui/components/ui/tooltip"
 import { cn } from "@learn2future/ui/lib/utils"
 
-import { signOutAction } from "@/features/auth/actions"
+import { useSignOut } from "@/features/auth/components/use-sign-out"
 import { LanguageSwitcher } from "@/features/presentation/components/locale-switcher"
 import { getMessages, type Locale } from "@/i18n"
 
@@ -262,6 +262,7 @@ function UserMenu({
   locale,
 }: Omit<AppShellProps, "children"> & { collapsed?: boolean }) {
   const copy = getMessages(locale).nav
+  const { pending, signOut } = useSignOut(locale)
 
   return (
     <DropdownMenu>
@@ -325,14 +326,10 @@ function UserMenu({
           </DropdownMenuItem>
         ) : null}
         <DropdownMenuSeparator />
-        <form action={signOutAction}>
-          <DropdownMenuItem asChild className="h-[38px] px-2">
-            <button type="submit" className="w-full">
-              <LogOut className="size-[17px]" aria-hidden="true" />
-              {copy.signOut}
-            </button>
-          </DropdownMenuItem>
-        </form>
+        <DropdownMenuItem className="h-[38px] px-2" disabled={pending} onSelect={signOut}>
+          <LogOut className="size-[17px]" aria-hidden="true" />
+          {pending ? "…" : copy.signOut}
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   )

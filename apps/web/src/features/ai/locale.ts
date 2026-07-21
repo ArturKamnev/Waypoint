@@ -42,7 +42,7 @@ export function withLocaleInstruction(input: AiTaskInput, locale: Locale): AiTas
 
 export function hasLearnerContentInLocale(value: unknown, locale: Locale): boolean {
   const text = collectText(value)
-  const cyrillic = (text.match(/[А-Яа-яЁё]/g) ?? []).length
+  const cyrillic = (text.match(/\p{Script=Cyrillic}/gu) ?? []).length
   const latin = (text.match(/[A-Za-z]/g) ?? []).length
   return locale === "en"
     ? latin >= 24 && latin * 2 >= cyrillic

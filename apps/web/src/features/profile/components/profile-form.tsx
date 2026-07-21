@@ -13,7 +13,7 @@ import { Input } from "@learn2future/ui/components/ui/input"
 import { Label } from "@learn2future/ui/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@learn2future/ui/components/ui/select"
 
-import { signOutAction } from "@/features/auth/actions"
+import { useSignOut } from "@/features/auth/components/use-sign-out"
 import { FormFeedback } from "@/features/auth/components/form-feedback"
 import type { Locale } from "@/features/presentation/locale"
 import { getMessages } from "@/features/presentation/messages"
@@ -28,6 +28,7 @@ export function ProfileForm({ email, initialValues, locale }: { email: string; i
   const [error, setError] = useState<string | null>(null)
   const copy = getLearnerMessages(locale).profile
   const common = getMessages(locale).common
+  const { pending: signOutPending, signOut } = useSignOut(locale)
   const resultCopy = getLearnerMessages(locale).errors
   const form = useForm<ProfileValues>({ resolver: zodResolver(profileSchema), defaultValues: initialValues })
 
@@ -74,6 +75,6 @@ export function ProfileForm({ email, initialValues, locale }: { email: string; i
       <FormField control={form.control} name="timezone" render={({ field, fieldState }) => <FormItem><FormLabel>{copy.timezone}</FormLabel><Select onValueChange={field.onChange} value={field.value}><FormControl><SelectTrigger><SelectValue placeholder={copy.selectTimezone} /></SelectTrigger></FormControl><SelectContent>{timezoneOptions.map((timezone) => <SelectItem key={timezone} value={timezone}>{timezone}</SelectItem>)}</SelectContent></Select>{fieldState.error ? <FormMessage>{validationMessage(fieldState.error.message)}</FormMessage> : null}</FormItem>} />
     </section><Button type="submit" disabled={pending || !form.formState.isDirty}>{pending ? copy.saving : copy.save}</Button>
   </form></Form>
-  <section id="security" className="scroll-mt-8 border-t pt-6" aria-labelledby="profile-session-heading"><h2 id="profile-session-heading" className="text-base font-semibold">{copy.security}</h2><p className="mt-1 text-sm text-muted-foreground">{copy.securityDescription}</p><div className="mt-4 flex flex-wrap gap-3"><Button asChild type="button" variant="outline"><Link href="/auth/forgot-password">{copy.recover}</Link></Button><form action={signOutAction}><Button type="submit" variant="outline">{copy.signOut}</Button></form></div></section>
+  <section id="security" className="scroll-mt-8 border-t pt-6" aria-labelledby="profile-session-heading"><h2 id="profile-session-heading" className="text-base font-semibold">{copy.security}</h2><p className="mt-1 text-sm text-muted-foreground">{copy.securityDescription}</p><div className="mt-4 flex flex-wrap gap-3"><Button asChild type="button" variant="outline"><Link href="/auth/forgot-password">{copy.recover}</Link></Button><Button type="button" variant="outline" disabled={signOutPending} onClick={signOut}>{signOutPending ? "…" : copy.signOut}</Button></div></section>
   </div>
 }

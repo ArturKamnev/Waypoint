@@ -21,6 +21,7 @@ export type AuthResultCode =
   | "AUTH_SIGNED_IN"
   | "AUTH_RECOVERY_SENT"
   | "AUTH_PASSWORD_UPDATED"
+  | "AUTH_SIGNED_OUT"
 
 const authErrorCodes: Readonly<Record<string, AuthResultCode>> = {
   invalid_credentials: "INVALID_CREDENTIALS",

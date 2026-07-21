@@ -37,6 +37,8 @@ export function buildEvaluationInput(input: PromptInput, review = false): AiTask
           primaryEvaluation: review ? input.primary : undefined,
           rules: {
             scoreMaximum: 100,
+            criterionScoreScale:
+              "Each criterionResults[].score is a percentage of that single criterion from 0 to 100, not weighted points. Use 100 when the criterion is fully met and 0 when it is not met. The server applies rubric weights.",
             requiredCriteriaMustPassForPassed: true,
             scoreMustMeetPassingScore: true,
             concisePracticalFeedback: true,

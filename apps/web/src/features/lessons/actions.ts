@@ -125,7 +125,6 @@ export async function ensureLessonAction(
     existing?.status === "failed" ? existing : null,
     undefined,
     undefined,
-    getPersistedContentLocale(existing?.content_locale),
   )
 }
 
@@ -159,7 +158,6 @@ export async function regenerateLessonAction(
     null,
     parsedReason.data,
     existing.generation_version + 1,
-    getPersistedContentLocale(existing.content_locale),
   )
 }
 
@@ -168,12 +166,10 @@ async function generateLesson(
   retry: Lesson | null,
   reason?: LessonRegenerationReason,
   requestedVersion?: number,
-  persistedContentLocale?: "ru" | "en",
 ): Promise<LessonActionResult> {
   const trusted = createServiceSupabaseClient()
   const requestId = crypto.randomUUID()
-  const contentLocale =
-    persistedContentLocale ?? context.contentLocale ?? (await getCurrentAiLocale(context.user.id))
+  const contentLocale = await getCurrentAiLocale(context.user.id)
   let reservation: Lesson | null = retry
   try {
     if (retry) {

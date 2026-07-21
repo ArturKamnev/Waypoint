@@ -1,7 +1,5 @@
 "use server"
 
-import { redirect } from "next/navigation"
-
 import { createServerSupabaseClient } from "@learn2future/database/server"
 
 import { getAuthErrorCode, getSafeRedirectPath, type AuthActionResult } from "./result"
@@ -90,8 +88,10 @@ export async function updatePasswordAction(input: unknown): Promise<AuthActionRe
   }
 }
 
-export async function signOutAction() {
+export async function signOutAction(): Promise<AuthActionResult> {
   const supabase = await createServerSupabaseClient()
-  await supabase.auth.signOut({ scope: "local" })
-  redirect("/auth?mode=login")
+  const { error } = await supabase.auth.signOut({ scope: "local" })
+  if (error) return { status: "error", code: getAuthErrorCode(error) }
+
+  return { status: "success", code: "AUTH_SIGNED_OUT", redirectTo: "/auth?mode=login" }
 }
