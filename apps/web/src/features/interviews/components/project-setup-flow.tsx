@@ -67,7 +67,6 @@ export function ProjectSetupFlow({ projectId, initialProjectGoal, initialIntervi
   const [step, setStep] = useState(0)
   const [pendingAction, setPendingAction] = useState<"starting" | "questions" | "saving" | "completing" | "roadmap" | null>(null)
   const [currentGoal, setCurrentGoal] = useState(initialProjectGoal)
-  const [suggestionApplied, setSuggestionApplied] = useState(false)
   const [applyingSuggestion, setApplyingSuggestion] = useState(false)
   const form = useForm<AnswerFormValues>({ defaultValues: { answers: initialInterview?.answers ?? {} } })
   const questions = interview?.questions ?? []
@@ -75,6 +74,8 @@ export function ProjectSetupFlow({ projectId, initialProjectGoal, initialIntervi
   const progress = questions.length === 0 ? 0 : Math.round(((step + 1) / questions.length) * 100)
   const isWorking = pendingAction !== null
   const validationWarnings = interview?.validatorResult?.warnings ?? []
+  const suggestedGoal = interview?.validatorResult?.normalizedGoal
+  const suggestionApplied = suggestedGoal?.trim() === currentGoal.trim()
 
   function applyInterview(nextInterview: ProjectInterviewView) {
     form.reset({ answers: nextInterview.answers })
@@ -130,7 +131,6 @@ export function ProjectSetupFlow({ projectId, initialProjectGoal, initialIntervi
   }
 
   async function applySuggestedGoal() {
-    const suggestedGoal = interview?.validatorResult?.normalizedGoal
     if (!suggestedGoal || suggestionApplied) return
     setApplyingSuggestion(true)
     const result = await applySuggestedGoalAction(projectId, currentGoal)
@@ -140,7 +140,6 @@ export function ProjectSetupFlow({ projectId, initialProjectGoal, initialIntervi
       return
     }
     setCurrentGoal(suggestedGoal)
-    setSuggestionApplied(true)
     toast.success(getActionMessage(copy, result.code))
     router.refresh()
   }
