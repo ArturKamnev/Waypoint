@@ -14,6 +14,13 @@ export const DEFAULT_OPENROUTER_ROADMAP_PRIMARY_MODEL = "nvidia/nemotron-3-super
 export const DEFAULT_OPENROUTER_TEXT_MODEL = "tencent/hunyuan-a13b-instruct:free"
 /** Build Week has one paid OpenRouter model; task builders never select it directly. */
 export const BUILD_WEEK_OPENROUTER_MODEL = "openai/gpt-5.6-luna"
+/**
+ * Build Week is intentionally a single, pre-approved model route. Keep the
+ * fallback environment path aligned with its published registry entry so a
+ * Preview deployment does not depend on the public model catalogue before it
+ * can make the one allowed request.
+ */
+const BUILD_WEEK_LUNA_CAPABILITIES = ["text", "structured_output", "production_allowed"] as const
 const BUILD_WEEK_TASK_OUTPUT_LIMITS = {
   goal_validation: 450,
   interview_generation: 700,
@@ -78,9 +85,18 @@ function createBuildWeekRoutingRules(): AiRoutingRules {
   return Object.fromEntries(
     AI_TASK_TYPES.map((taskType) => [
       taskType,
-      { primary: { provider: "openrouter", model: BUILD_WEEK_OPENROUTER_MODEL } },
+      {
+        primary: {
+          provider: "openrouter",
+          model: BUILD_WEEK_OPENROUTER_MODEL,
+          registeredCapabilities: BUILD_WEEK_LUNA_CAPABILITIES,
+          supportsStructuredOutput: true,
+          healthStatus: "healthy",
+          usageScope: "production",
+        },
+      },
     ]),
-  ) as AiRoutingRules
+  ) as unknown as AiRoutingRules
 }
 
 const routeCandidateSchema = z.object({

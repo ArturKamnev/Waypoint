@@ -207,6 +207,21 @@ describe("AI Router", () => {
     })
   })
 
+  it("keeps the approved Build Week Luna route structurally available without a catalogue lookup", () => {
+    const config = createAiRouterConfig(
+      parseAiEnvironment({ AI_BUILD_WEEK_MODE: "true", AI_PROVIDER_MODE: "openrouter_free" }),
+    )
+
+    expect(config.routingRules.practice_generation.primary).toMatchObject({
+      provider: "openrouter",
+      model: "openai/gpt-5.6-luna",
+      registeredCapabilities: ["text", "structured_output", "production_allowed"],
+      supportsStructuredOutput: true,
+      healthStatus: "healthy",
+      usageScope: "production",
+    })
+  })
+
   it("never promotes the free router to a critical structured-task primary", () => {
     const environment = parseAiEnvironment({
       AI_PROVIDER_MODE: "openrouter_free",
