@@ -102,6 +102,13 @@ describe("Universal Practice Engine contracts", () => {
       passingScore: 70,
     }
     expect(practiceGenerationOutputSchema.safeParse(generated).success).toBe(true)
+    expect(
+      practiceGenerationOutputSchema.safeParse({
+        ...generated,
+        type: "written explanation",
+        expectedAnswerFormat: "text response",
+      }).success,
+    ).toBe(true)
     expect(practiceGenerationOutputSchema.safeParse({ ...generated, id: "database-id" }).success).toBe(false)
   })
   it("rejects an invalid rubric and invalid AI task output", async () => {

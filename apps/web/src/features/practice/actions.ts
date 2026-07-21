@@ -40,6 +40,7 @@ import {
   practiceSubmissionInputSchema,
   practiceTaskIdSchema,
   practiceGenerationOutputSchema,
+  practiceTaskTypes,
   practiceRubricDiagnostics,
   practiceTaskOutputSchema,
   type PracticeGenerationOutput,
@@ -311,8 +312,8 @@ function toPersistedPracticeTask(
   return practiceTaskOutputSchema.parse({
     title: node.title,
     description: generated.instruction,
-    taskType: generated.type,
-    submissionTypes: [generated.expectedAnswerFormat],
+    taskType: normalizePracticeTaskType(generated.type),
+    submissionTypes: [normalizeSubmissionType(generated.expectedAnswerFormat)],
     evaluationStrategy: "ai_only",
     difficulty: node.difficulty,
     instructions: generated.instruction,
@@ -333,6 +334,19 @@ function toPersistedPracticeTask(
     toolRequirements: [],
     objectiveConfig: null,
   })
+}
+
+function normalizePracticeTaskType(value: string): PracticeTaskOutput["taskType"] {
+  const normalized = value.trim().toLowerCase().replace(/[\s-]+/g, "_")
+  return practiceTaskTypes.find((candidate) => candidate === normalized) ?? "long_answer"
+}
+
+function normalizeSubmissionType(value: string): "text" | "code" | "text_with_code" {
+  const normalized = value.trim().toLowerCase()
+  if (normalized.includes("code") && (normalized.includes("text") || normalized.includes("explanation")))
+    return "text_with_code"
+  if (normalized.includes("code")) return "code"
+  return "text"
 }
 
 async function finishReadyPractice(

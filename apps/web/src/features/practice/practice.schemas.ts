@@ -110,9 +110,9 @@ export const practiceTaskOutputSchema = z
  */
 export const practiceGenerationOutputSchema = z
   .object({
-    type: z.enum(practiceTaskTypes),
+    type: text(2, 80),
     instruction: text(30, 6000),
-    expectedAnswerFormat: z.enum(["text", "code", "text_with_code"]),
+    expectedAnswerFormat: text(2, 80),
     rubricCriteria: z
       .array(
         z
@@ -142,11 +142,6 @@ export const practiceGenerationOutputSchema = z
         context.addIssue({ code: "custom", path: ["rubricCriteria"], message: "Rubric criteria must be unique." })
       names.add(key)
     }
-    if (
-      (task.type.startsWith("code_") || task.type === "debugging") &&
-      !["code", "text_with_code"].includes(task.expectedAnswerFormat)
-    )
-      context.addIssue({ code: "custom", path: ["expectedAnswerFormat"], message: "Code tasks need a code answer format." })
   })
 
 export const practiceNodeIdSchema = z.uuid()
