@@ -4,7 +4,7 @@
  */
 export function hasRussianLearnerContent(value: unknown): boolean {
   const text = collectText(value)
-  const cyrillic = (text.match(/[А-Яа-яЁё]/g) ?? []).length
+  const cyrillic = (text.match(/\p{Script=Cyrillic}/gu) ?? []).length
   const latin = (text.match(/[A-Za-z]/g) ?? []).length
   return cyrillic >= 24 && cyrillic * 2 >= latin
 }
