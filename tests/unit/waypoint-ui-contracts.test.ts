@@ -29,7 +29,6 @@ describe("Waypoint UI polish contracts", () => {
       "GraduationCap",
       "Route",
       "BookOpen",
-      "ChartNoAxesColumnIncreasing",
       "Plus",
       "UserRound",
       "Settings",
@@ -40,6 +39,7 @@ describe("Waypoint UI polish contracts", () => {
     ]) {
       expect(shell).toContain(icon)
     }
+    expect(shell).not.toContain("ChartNoAxesColumnIncreasing")
     for (const icon of ["Palette", "Sun", "Moon", "Monitor"]) expect(theme).toContain(icon)
     expect(shell).toContain('className="block size-[18px]"')
     expect(shell).toContain('className="size-[17px]"')

@@ -4,10 +4,8 @@ import { createStrictJsonSchema, type AiTaskInput } from "@learn2future/ai/serve
 import type { LearningProfileOutput } from "../interviews/interview.schemas"
 import type { LessonOutput } from "../lessons/lesson.schemas"
 import {
-  evaluationStrategies,
-  practiceTaskOutputSchema,
+  practiceGenerationOutputSchema,
   practiceTaskTypes,
-  submissionTypes,
 } from "./practice.schemas"
 
 export const PRACTICE_PROMPT_VERSION = "practice-v1"
@@ -53,35 +51,15 @@ export function buildPracticeGenerationInput(input: {
             outcome: node.learning_outcome,
           })),
           allowedTaskTypes: practiceTaskTypes,
-          availableSubmissionTypes: submissionTypes,
-          evaluationStrategies,
+          availableSubmissionTypes: ["text", "code", "text_with_code"],
           responseShape: {
-            title: "string",
-            description: "string",
-            taskType: "enum",
-            submissionTypes: ["enum"],
-            evaluationStrategy: "enum",
-            difficulty: "beginner | intermediate | advanced",
-            instructions: "string",
-            requirements: ["string"],
-            starterContent: "string | null",
-            examples: ["string"],
-            rubric: {
-              criteria: [
-                {
-                  id: "string",
-                  name: "string",
-                  description: "string",
-                  weight: "number",
-                  required: "boolean",
-                  evidenceExpected: ["string"],
-                },
-              ],
-              passingScore: "number",
-            },
-            toolRequirements: ["string"],
-            objectiveConfig:
-              "objective config or null; expectedAnswers are stored server-side and never shown to learner",
+            type: "one allowed task type",
+            instruction: "string",
+            expectedAnswerFormat: "text | code | text_with_code",
+            rubricCriteria: [
+              { criterion: "string", description: "string", evidence: "string", weight: "number", required: "boolean" },
+            ],
+            passingScore: "number",
           },
         }),
       },
@@ -89,7 +67,7 @@ export function buildPracticeGenerationInput(input: {
     structuredOutput: {
       name: "practice_task",
       strict: true,
-      schema: createStrictJsonSchema(practiceTaskOutputSchema),
+      schema: createStrictJsonSchema(practiceGenerationOutputSchema),
     },
     requireParameters: true,
   }

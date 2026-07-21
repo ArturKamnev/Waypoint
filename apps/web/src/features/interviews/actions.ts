@@ -1,13 +1,16 @@
 "use server"
 
 import { revalidatePath } from "next/cache"
+import { z } from "zod"
 
 import {
   createProjectInterview,
+  applyGoalValidationToProject,
+  applyLearningProfileToProject,
+  applySuggestedLearningProjectGoal,
   getLearningProject,
   getProjectInterview,
   saveProjectInterviewAnswers,
-  updateLearningProjectState,
   updateProjectInterviewFromServer,
   type ProjectInterview,
 } from "@learn2future/database"
@@ -135,11 +138,12 @@ export async function startProjectInterviewAction(
     if (error || !data) throw new Error("Interview update failed")
 
     if (result.data.isValid) {
-      await updateLearningProjectState(supabase, user.id, project.id, {
-        status: "interview",
-        archived_at: null,
-        deleted_at: null,
-      })
+      await applyGoalValidationToProject(
+        supabase,
+        user.id,
+        project.id,
+        result.data.detectedDirection,
+      )
     }
 
     revalidateInterviewPaths(project.id)
@@ -169,11 +173,12 @@ export async function startProjectInterviewAction(
             },
           )
           if (!fallbackSaveError && data) {
-            await updateLearningProjectState(supabase, user.id, project.id, {
-              status: "interview",
-              archived_at: null,
-              deleted_at: null,
-            })
+            await applyGoalValidationToProject(
+              supabase,
+              user.id,
+              project.id,
+              fallback.detectedDirection,
+            )
             console.info("learn2future.ai.deterministic_fallback", {
               taskType: "goal_validation",
               failureCode: fallbackFailureCode(error),
@@ -284,6 +289,11 @@ export async function completeProjectInterviewAction(
       contentLocale: await getCurrentAiLocale(user.id),
     })
     if (error || !data) throw new Error("Learning profile persistence failed")
+    await applyLearningProfileToProject(supabase, user.id, project.id, {
+      direction: result.data.direction,
+      current_level: result.data.currentLevel,
+      weekly_hours: result.data.weeklyHours,
+    })
 
     revalidateInterviewPaths(project.id)
     return { status: "success", interview: toInterviewView(data), code: "INTERVIEW_PROFILE_READY" }
@@ -322,6 +332,32 @@ export async function completeProjectInterviewAction(
     }
     return { status: "error", code: getInterviewErrorCode(error) }
   }
+}
+
+export async function applySuggestedGoalAction(
+  projectId: string,
+  expectedGoal: string,
+): Promise<InterviewActionResult> {
+  const context = await getOwnedProject(projectId)
+  if (!context) return { status: "error", code: "INTERVIEW_PROJECT_UNAVAILABLE" }
+  const { project, supabase, user } = context
+  const parsedExpectedGoal = z.string().trim().min(10).max(1000).safeParse(expectedGoal)
+  if (!parsedExpectedGoal.success) return { status: "error", code: "INTERVIEW_DATA_INVALID" }
+  const { data: interview } = await getProjectInterview(supabase, user.id, project.id)
+  const validation = goalValidationOutputSchema.safeParse(interview?.validator_result)
+  if (!interview || interview.status !== "failed" || !validation.success || validation.data.isValid)
+    return { status: "error", code: "INTERVIEW_NOT_READY" }
+  const suggestedGoal = validation.data.normalizedGoal
+  const { data, error } = await applySuggestedLearningProjectGoal(
+    supabase,
+    user.id,
+    project.id,
+    parsedExpectedGoal.data,
+    suggestedGoal,
+  )
+  if (error || !data) return { status: "error", code: "INTERVIEW_GOAL_UPDATE_FAILED" }
+  revalidateInterviewPaths(project.id)
+  return { status: "success", interview: toInterviewView(interview), code: "INTERVIEW_SUGGESTED_GOAL_APPLIED" }
 }
 
 function prepareAnswers(interview: ProjectInterview | null, answers: unknown, requireAll: boolean) {

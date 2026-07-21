@@ -16,8 +16,8 @@ import {
   type ProjectStatus,
 } from "@learn2future/core"
 
-import { projectFormSchema, projectIdSchema } from "./project.schema"
-import { toLearningProjectInput } from "./project.service"
+import { createProjectSchema, projectFormSchema, projectIdSchema } from "./project.schema"
+import { toInitialLearningProjectInput, toLearningProjectInput } from "./project.service"
 import type { ProjectActionResult } from "./project-action.types"
 
 async function getActionUser() {
@@ -40,7 +40,7 @@ function revalidateProjectPages(projectId?: string) {
 }
 
 export async function createProjectAction(input: unknown): Promise<ProjectActionResult> {
-  const parsed = projectFormSchema.safeParse(input)
+  const parsed = createProjectSchema.safeParse(input)
   if (!parsed.success) return { status: "error", code: "PROJECT_VALIDATION_FAILED" }
 
   const { supabase, user } = await getActionUser()
@@ -49,7 +49,7 @@ export async function createProjectAction(input: unknown): Promise<ProjectAction
   const { data, error } = await createLearningProject(
     supabase,
     user.id,
-    toLearningProjectInput(parsed.data),
+    toInitialLearningProjectInput(parsed.data),
   )
   if (error || !data) return { status: "error", code: "PROJECT_CREATE_FAILED" }
 

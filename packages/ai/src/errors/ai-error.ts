@@ -11,6 +11,7 @@ export const AI_ERROR_CODES = [
   "AI_PROVIDER_UNAUTHORIZED",
   "AI_PROVIDER_AUTHENTICATION",
   "AI_PROVIDER_PAYMENT_REQUIRED",
+  "AI_PROVIDER_REQUEST_INVALID",
   "AI_PROVIDER_UNAVAILABLE",
   "AI_PROVIDER_RATE_LIMITED",
   "AI_PROVIDER_UNSUPPORTED_SCHEMA",
@@ -47,6 +48,7 @@ const publicMessages: Record<AiErrorCode, string> = {
   AI_PROVIDER_UNAUTHORIZED: "AI is temporarily unavailable.",
   AI_PROVIDER_AUTHENTICATION: "AI is temporarily unavailable.",
   AI_PROVIDER_PAYMENT_REQUIRED: "AI is temporarily unavailable.",
+  AI_PROVIDER_REQUEST_INVALID: "AI is temporarily unavailable.",
   AI_PROVIDER_UNAVAILABLE: "AI is temporarily unavailable.",
   AI_PROVIDER_RATE_LIMITED: "AI is temporarily busy. Please try again later.",
   AI_PROVIDER_UNSUPPORTED_SCHEMA: "AI is temporarily unavailable.",
@@ -78,6 +80,7 @@ export class AiRouterError extends Error {
   readonly contentType?: "string" | "array" | "null" | "object"
   readonly contentLength?: number
   readonly openRouterErrorCode?: string | undefined
+  readonly openRouterErrorMessage?: string | undefined
 
   constructor(code: AiErrorCode, options: {
     retryable?: boolean
@@ -87,6 +90,7 @@ export class AiRouterError extends Error {
     contentType?: "string" | "array" | "null" | "object"
     contentLength?: number
     openRouterErrorCode?: string | undefined
+    openRouterErrorMessage?: string | undefined
   } = {}) {
     super(publicMessages[code])
     this.name = "AiRouterError"
@@ -98,6 +102,8 @@ export class AiRouterError extends Error {
     if (options.contentType !== undefined) this.contentType = options.contentType
     if (options.contentLength !== undefined) this.contentLength = options.contentLength
     if (options.openRouterErrorCode !== undefined) this.openRouterErrorCode = options.openRouterErrorCode
+    if (options.openRouterErrorMessage !== undefined)
+      this.openRouterErrorMessage = options.openRouterErrorMessage
   }
 }
 

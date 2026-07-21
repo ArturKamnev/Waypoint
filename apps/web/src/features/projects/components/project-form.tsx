@@ -26,7 +26,7 @@ import {
 import { Textarea } from "@learn2future/ui/components/ui/textarea"
 
 import { createProjectAction, updateProjectAction } from "../actions"
-import { projectFormSchema, type ProjectFormValues } from "../project.schema"
+import { createProjectSchema, projectFormSchema, type CreateProjectValues, type ProjectFormValues } from "../project.schema"
 import { PROJECT_DIRECTIONS, PROJECT_LEVELS } from "../project.types"
 import type { Locale } from "@/i18n"
 import { getLearnerMessages } from "@/i18n/learner"
@@ -51,6 +51,24 @@ export function ProjectForm({
   onSuccess,
   locale,
 }: ProjectFormProps) {
+  if (!projectId)
+    return <CreateProjectForm locale={locale} {...(onSuccess ? { onSuccess } : {})} />
+  return (
+    <EditProjectForm
+      initialValues={initialValues}
+      projectId={projectId}
+      locale={locale}
+      {...(onSuccess ? { onSuccess } : {})}
+    />
+  )
+}
+
+function EditProjectForm({
+  initialValues = defaultValues,
+  projectId,
+  onSuccess,
+  locale,
+}: ProjectFormProps & { projectId: string }) {
   const copy = getLearnerMessages(locale).project
   const errors = getLearnerMessages(locale).errors
   const router = useRouter()
@@ -71,17 +89,15 @@ export function ProjectForm({
     return code && code in messages ? messages[code as keyof typeof messages] : errors.validation
   }
   async function onSubmit(values: ProjectFormValues) {
-    const result = projectId
-      ? await updateProjectAction(projectId, values)
-      : await createProjectAction(values)
+    if (!projectId) return
+    const result = await updateProjectAction(projectId, values)
     if (result.status === "error") {
       toast.error(errors[result.code === "AUTH_SESSION_EXPIRED" ? "session" : result.code === "PROJECT_VALIDATION_FAILED" ? "validation" : "saveFailed"])
       return
     }
     toast.success(errors[result.code === "PROJECT_CREATED" ? "projectCreated" : "projectUpdated"])
     onSuccess?.()
-    if (result.projectId && !projectId) router.push(`/projects/${result.projectId}/setup`)
-    else router.refresh()
+    router.refresh()
   }
   return (
     <Form {...form}>
@@ -193,9 +209,56 @@ export function ProjectForm({
         <Button type="submit" className="min-h-11" disabled={form.formState.isSubmitting}>
           {form.formState.isSubmitting
             ? copy.saving
-            : projectId
-              ? copy.saveChanges
-              : copy.saveAndContinue}
+            : copy.saveChanges}
+        </Button>
+      </form>
+    </Form>
+  )
+}
+
+function CreateProjectForm({ locale, onSuccess }: Pick<ProjectFormProps, "locale" | "onSuccess">) {
+  const copy = getLearnerMessages(locale).project
+  const errors = getLearnerMessages(locale).errors
+  const router = useRouter()
+  const form = useForm<CreateProjectValues>({
+    resolver: zodResolver(createProjectSchema),
+    defaultValues: { rawGoal: "" },
+  })
+  async function onSubmit(values: CreateProjectValues) {
+    const result = await createProjectAction(values)
+    if (result.status === "error") {
+      toast.error(errors[result.code === "AUTH_SESSION_EXPIRED" ? "session" : result.code === "PROJECT_VALIDATION_FAILED" ? "validation" : "saveFailed"])
+      return
+    }
+    toast.success(errors.projectCreated)
+    onSuccess?.()
+    if (result.projectId) router.push(`/projects/${result.projectId}/setup`)
+  }
+  const rawGoalError = form.formState.errors.rawGoal?.message
+  const validationMessage = rawGoalError === "PROJECT_GOAL_TOO_SHORT"
+    ? copy.goalTooShort
+    : rawGoalError === "PROJECT_GOAL_TOO_LONG"
+      ? copy.goalTooLong
+      : errors.validation
+  return (
+    <Form {...form}>
+      <form className="space-y-6" onSubmit={form.handleSubmit(onSubmit)} noValidate>
+        <FormField
+          control={form.control}
+          name="rawGoal"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>{copy.goal}</FormLabel>
+              <FormControl>
+                <Textarea className="min-h-32" placeholder={copy.goalPlaceholder} autoFocus {...field} />
+              </FormControl>
+              <FormDescription>{copy.goalHint}</FormDescription>
+              {rawGoalError ? <FormMessage>{validationMessage}</FormMessage> : null}
+            </FormItem>
+          )}
+        />
+        <Button type="submit" className="min-h-11" disabled={form.formState.isSubmitting}>
+          {form.formState.isSubmitting ? copy.saving : copy.createProject}
         </Button>
       </form>
     </Form>

@@ -7,7 +7,6 @@ import { useState } from "react"
 import type { LucideIcon } from "lucide-react"
 import {
   BookOpen,
-  ChartNoAxesColumnIncreasing,
   Ellipsis,
   GraduationCap,
   House,
@@ -223,14 +222,7 @@ function Navigation({
       ? [{ href: `/projects/${project.id}/roadmap`, label: copy.route, icon: Route }]
       : []),
     ...(project?.hasAcceptedRoute
-      ? [
-          { href: project.nextActionUrl, label: copy.current, icon: BookOpen },
-          {
-            href: `/projects/${project.id}/roadmap`,
-            label: copy.progress,
-            icon: ChartNoAxesColumnIncreasing,
-          },
-        ]
+      ? [{ href: project.nextActionUrl, label: copy.current, icon: BookOpen }]
       : []),
   ]
 
