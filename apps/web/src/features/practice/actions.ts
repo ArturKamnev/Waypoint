@@ -27,7 +27,7 @@ import {
 } from "@learn2future/database/server"
 import { AiRouterError } from "@learn2future/ai/server"
 import { executeConfiguredStructuredAiTask } from "@/features/ai/runtime-config"
-import { getCurrentAiLocale } from "@/features/ai/locale"
+import { getCurrentAiLocale, getPersistedContentLocale } from "@/features/ai/locale"
 
 import { fallbackFailureCode, shouldUseDeterministicFallback } from "../ai/deterministic-fallback"
 import { learningProfileOutputSchema } from "../interviews/interview.schemas"
@@ -167,7 +167,9 @@ async function generatePracticeTask(
 ): Promise<PracticeActionResult> {
   const trusted = createServiceSupabaseClient()
   const requestId = crypto.randomUUID()
-  const outputLocale = await getCurrentAiLocale(context.user.id)
+  const outputLocale =
+    getPersistedContentLocale(context.lesson.content_locale) ??
+    (await getCurrentAiLocale(context.user.id))
   let reservation: PracticeTask | null = retry
   try {
     if (retry) {

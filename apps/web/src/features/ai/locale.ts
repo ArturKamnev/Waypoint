@@ -7,7 +7,7 @@ import { createServerSupabaseClient } from "@learn2future/database/server"
 import type { AiTaskInput } from "@learn2future/ai/server"
 
 import { getCurrentLocale } from "@/i18n/server"
-import type { Locale } from "@/i18n/config"
+import { isLocale, type Locale } from "@/i18n/config"
 
 const getProfileLocale = cache(async (userId: string): Promise<Locale | undefined> => {
   const supabase = await createServerSupabaseClient()
@@ -18,6 +18,11 @@ const getProfileLocale = cache(async (userId: string): Promise<Locale | undefine
 /** Resolves AI locale through the same cookie > profile > browser > default order as the UI. */
 export async function getCurrentAiLocale(userId: string): Promise<Locale> {
   return getCurrentLocale({ profileLanguage: await getProfileLocale(userId) })
+}
+
+/** Returns a persisted entity locale when it is valid, without rewriting old content. */
+export function getPersistedContentLocale(value: string | null | undefined): Locale | undefined {
+  return isLocale(value) ? value : undefined
 }
 
 /** The sole language contract appended to every AI task. */

@@ -23,7 +23,7 @@ import {
 } from "@learn2future/database/server"
 import { AiRouterError } from "@learn2future/ai/server"
 import { executeConfiguredStructuredAiTask } from "@/features/ai/runtime-config"
-import { getCurrentAiLocale } from "@/features/ai/locale"
+import { getCurrentAiLocale, getPersistedContentLocale } from "@/features/ai/locale"
 
 import { fallbackFailureCode, shouldUseDeterministicFallback } from "../ai/deterministic-fallback"
 import { learningProfileOutputSchema } from "../interviews/interview.schemas"
@@ -85,6 +85,7 @@ async function getLessonContext(projectId: string, nodeId: string) {
     roadmap,
     node,
     profile: profile.data,
+    contentLocale: getPersistedContentLocale(interview?.content_locale),
     prerequisites,
     completedNodes,
   }
@@ -119,7 +120,13 @@ export async function ensureLessonAction(
   const trusted = createServiceSupabaseClient()
   if (existing?.status === "generating")
     await updateLessonFromServer(trusted, existing.id, { status: "failed" })
-  return generateLesson(context, existing?.status === "failed" ? existing : null)
+  return generateLesson(
+    context,
+    existing?.status === "failed" ? existing : null,
+    undefined,
+    undefined,
+    getPersistedContentLocale(existing?.content_locale),
+  )
 }
 
 export async function regenerateLessonAction(
@@ -147,7 +154,13 @@ export async function regenerateLessonAction(
   const { error: archiveError } = await archiveLessonFromServer(trusted, existing.id)
   if (archiveError)
     return { status: "error", code: "LESSON_REGENERATION_PREPARE_FAILED" }
-  return generateLesson(context, null, parsedReason.data, existing.generation_version + 1)
+  return generateLesson(
+    context,
+    null,
+    parsedReason.data,
+    existing.generation_version + 1,
+    getPersistedContentLocale(existing.content_locale),
+  )
 }
 
 async function generateLesson(
@@ -155,10 +168,12 @@ async function generateLesson(
   retry: Lesson | null,
   reason?: LessonRegenerationReason,
   requestedVersion?: number,
+  persistedContentLocale?: "ru" | "en",
 ): Promise<LessonActionResult> {
   const trusted = createServiceSupabaseClient()
   const requestId = crypto.randomUUID()
-  const contentLocale = await getCurrentAiLocale(context.user.id)
+  const contentLocale =
+    persistedContentLocale ?? context.contentLocale ?? (await getCurrentAiLocale(context.user.id))
   let reservation: Lesson | null = retry
   try {
     if (retry) {
@@ -248,7 +263,7 @@ async function generateLesson(
           ...context.node,
           previousTopics: context.completedNodes,
         },
-        await getCurrentAiLocale(context.user.id),
+        contentLocale,
       )
       const { data: saved, error: fallbackSaveError } = await updateLessonFromServer(
         trusted,
