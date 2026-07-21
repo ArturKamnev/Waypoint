@@ -15,7 +15,7 @@ export function buildGoalValidationInput(project: LearningProject): AiTaskInput 
       {
         role: "system",
         content:
-          "You are Waypoint's personal learning mentor. Return only the requested JSON. Assess whether the learning goal is specific, realistic, and suitable for learning. If it needs clarification, explain why plainly, suggest a normalized goal, and return no questions. If it is valid, return three to five short personal questions. Choice questions require two to eight options; text and number questions require null options. Do not create a roadmap, lesson, or practice task.",
+          "You are Waypoint's personal learning mentor. Return only the requested JSON. Assess whether the learning goal is specific, realistic, and suitable for learning. If it needs clarification, explain why plainly, suggest a normalized goal, and return no questions. An invalid-goal normalizedGoal must be a fully actionable replacement with a concrete technology, one specific deliverable, and an explicit duration or deadline (for example, \"within 12 weeks\"); never use placeholders such as \"a defined timeframe\". If it is valid, return three to five short personal questions. Choice questions require two to eight options; text and number questions require null options. Do not create a roadmap, lesson, or practice task.",
       },
       {
         role: "user",
