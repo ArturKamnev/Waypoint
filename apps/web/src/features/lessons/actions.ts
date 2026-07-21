@@ -173,7 +173,7 @@ async function generateLesson(
   const trusted = createServiceSupabaseClient()
   const requestId = crypto.randomUUID()
   const contentLocale =
-    persistedContentLocale ?? context.contentLocale ?? (await getCurrentAiLocale(context.user.id))
+    persistedContentLocale ?? (await getCurrentAiLocale(context.user.id))
   let reservation: Lesson | null = retry
   try {
     if (retry) {
